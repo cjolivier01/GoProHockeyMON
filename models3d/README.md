@@ -25,8 +25,14 @@ prints and automation; the model is presented as the HockeyMON camera case.
 
 ## Build
 
-GNU Make 4.3 or newer and Blender are required for printable geometry. From
-the repository root:
+Use GNU Make 4.3+ for printable geometry. The default `all` build needs Blender
+5.2+ and Shapely 2.1+ in Blender's own Python environment. When both a PATH
+installation and `~/Apps/Blender/blender` exist, Make uses the first that meets
+these requirements, checking PATH first. Set `BLENDER=/path/to/blender` to
+select a specific executable. See the [dependency setup](../README.md#development-dependencies)
+for the Python packages used by the dimension guides.
+
+Run these commands from the repository root.
 
 ```sh
 make -C models3d                 # list model and documentation targets
