@@ -1734,6 +1734,8 @@ HINGE_LID_PRE_RELEASE_BLOCK_ANGLE_DEGREES = 60.0
 HINGE_LID_PRE_RELEASE_SWEEP_STEP_DEGREES = 5.0
 HINGE_LID_RELEASE_PATH_SAMPLES = 17
 HINGE_OPEN_SWEEP_STEP_DEGREES = 1.0
+# Rounded to 38 mm from the sliced rigid/TPU lids and installed pad at 102°.
+HINGE_OPEN_LOADED_CG_ARM = 38.0
 HINGE_PIN_DIAMETER = HINGE_ROD_DIAMETER
 HINGE_PIN_FLAT_CHORD_Z = -1.12
 # Four expanded lid banks alternate with five base knuckles. The compact
@@ -7451,12 +7453,39 @@ def exterior_rib_profile(wall):
             (tip, top - EXTERIOR_RIB_END_RAMP), (root, top))
 
 
+def rotated_heel_face_yz():
+    angle = math.radians(180 - HINGE_OPEN_SWEEP_MAX_ANGLE_DEGREES)
+    return tuple((y * math.cos(angle) - z * math.sin(angle),
+                  y * math.sin(angle) + z * math.cos(angle)) for y, z in HINGE_HEEL_FACE)
+
+
+def hinge_seating_offsets(open_angle):
+    """One collision-free path to the gravity-loaded lid and pin centers (YZ)."""
+    if not EXPANDED_ACCESSORY_STORAGE or open_angle <= 80:
+        return (0.0, 0.0), (0.0, 0.0)
+    (y0, z0), (y1, z1) = rotated_heel_face_yz()
+    length = math.hypot(y1 - y0, z1 - z0)
+    ny, nz = (z1 - z0) / length, (y0 - y1) / length
+    # Moment equilibrium about the pin with unit lid weight. A reaction
+    # through the middle of the land gives a broad bearing at full opening.
+    moment_arm = ((y0 + y1) * nz - (z0 + z1) * ny) / 2
+    stop_force = HINGE_OPEN_LOADED_CG_ARM / moment_arm
+    fy, fz = stop_force * ny, stop_force * nz - 1
+    magnitude = math.hypot(fy, fz)
+    # Take up play from 80° to 88°, before the heel enters the slot. The
+    # bore radii at the polygon flats keep a true round dowel clear.
+    fraction = min(1.0, (open_angle - 80) / 8)
+    uy, uz = fy * fraction / magnitude, fz * fraction / magnitude
+    base_play = (HINGE_BASE_HOLE_DIAMETER * math.cos(math.radians(1.5)) - HINGE_ROD_DIAMETER) / 2
+    lid_play = (HINGE_LID_RECEIVER_DIAMETER * math.cos(math.radians(2)) - HINGE_ROD_DIAMETER) / 2
+    total = base_play + lid_play
+    return (uy * total, uz * total), (uy * base_play, uz * base_play)
+
+
 def open_stop_face_yz():
-    """Ends of the rotating heel's flat bearing face at full opening."""
-    a = math.radians(180 - HINGE_OPEN_SWEEP_MAX_ANGLE_DEGREES)
-    return tuple((HINGE_AXIS_Y + y * math.cos(a) - z * math.sin(a),
-                  BASE_HEIGHT + y * math.sin(a) + z * math.cos(a))
-                 for y, z in HINGE_HEEL_FACE)
+    """Machine the four flat lands where the loaded heel actually bears."""
+    (dy, dz), _ = hinge_seating_offsets(HINGE_OPEN_SWEEP_MAX_ANGLE_DEGREES)
+    return tuple((HINGE_AXIS_Y + dy + y, BASE_HEIGHT + dz + z) for y, z in rotated_heel_face_yz())
 
 
 def create_base(material):
@@ -8805,6 +8834,12 @@ def create_accessory_organizer(material):
             2.0, (x1 - 1.0, y))
         difference_from(tray, scallop)
     add_organizer_battery_storage(tray, floor, z1)
+    # The strip between remote rows stays visible with all four spares seated.
+    for text, y in (("FACE >", -13.5), ("BUTTON EDGE UP", -18.0)):
+        legend = add_text_mesh("Remote_Pocket_Orientation", text, 3.6, 45.0,
+            (80.25, y, floor + ACCESSORY_REMOTE_SLOT_DEPTH - 0.4),
+            0.6, outline_offset=0.10)
+        difference_from(tray, legend)
     envelope = add_rounded_prism("Organizer_Rounded_Shell_Clearance",
         CASE_WIDTH - 2 * (WALL_THICKNESS + EQUIPMENT_TRAY_SIDE_CLEARANCE),
         CASE_DEPTH - 2 * (WALL_THICKNESS + EQUIPMENT_TRAY_SIDE_CLEARANCE),
@@ -13858,11 +13893,12 @@ def installed_lid_pose(open_angle_degrees, lift=0.0):
         math.sin(rotation_x) * local_axis_y
         + math.cos(rotation_x) * local_axis_z
     )
+    (seating_y, seating_z), _ = hinge_seating_offsets(open_angle_degrees)
     return (
         (
             -LID_DISPLAY_OFFSET_X,
-            HINGE_AXIS_Y - rotated_axis_y,
-            BASE_HEIGHT - rotated_axis_z + lift,
+            HINGE_AXIS_Y - rotated_axis_y + seating_y,
+            BASE_HEIGHT - rotated_axis_z + lift + seating_z,
         ),
         (rotation_x, 0.0, 0.0),
     )
@@ -14091,6 +14127,25 @@ def validate_blind_hinge_slot_walls(base):
             bpy.data.objects.remove(liner, do_unlink=True)
 
 
+def validate_loaded_dowel_clearance(base, lid):
+    """Fit the same full-length round pin through both eccentric bearings."""
+    rod = add_cylinder_x("CHECK_Loaded_Stainless_Dowel", HINGE_ROD_DIAMETER / 2,
+        HINGE_ROD_X1 - HINGE_ROD_X0, (0, 0, 0), vertices=180)
+    try:
+        for angle in range(80, math.ceil(HINGE_OPEN_SWEEP_MAX_ANGLE_DEGREES) + 1):
+            _, (dy, dz) = hinge_seating_offsets(angle)
+            pin_location = (0, HINGE_AXIS_Y + dy, BASE_HEIGHT + dz)
+            lid_location, rotation = installed_lid_pose(angle)
+            for part, pose, tilt in ((base, (0, 0, 0), (0, 0, 0)), (lid, lid_location, rotation)):
+                volume = exact_transformed_intersection(part, rod, first_location=pose,
+                    first_rotation=tilt, second_location=pin_location,
+                    second_rotation=rod.rotation_euler)[1]
+                if volume > 1e-5:
+                    raise ValueError(f"Loaded dowel meets {part.name} at {angle} degrees: {volume}")
+    finally:
+        bpy.data.objects.remove(rod, do_unlink=True)
+
+
 def validate_installed_case_hinge_sweep(parts) -> None:
     """Reject positive-volume base/lid collision through the working sweep."""
     sweep_steps = math.ceil(
@@ -14127,6 +14182,7 @@ def validate_installed_case_hinge_sweep(parts) -> None:
         if HINGE_ROD_X1 - HINGE_ROD_X0 != 151 or HINGE_ROD_DIAMETER != 3.8:
             raise ValueError("Expanded hinge must take the existing stainless dowel")
         validate_blind_hinge_slot_walls(parts["base"])
+        validate_loaded_dowel_clearance(parts["base"], parts["lid"])
         # Each slot must independently stop the lid beyond its working sweep.
         location, rotation = installed_lid_pose(HINGE_OPEN_SWEEP_MAX_ANGLE_DEGREES + 1)
         (y0, z0), (y1, z1) = open_stop_face_yz()
@@ -20478,10 +20534,11 @@ def configure_assembled_scene_visibility(parts, reference_objects):
     pose_lid_variant(parts, reference_objects, LID_VARIANT_RIGID, lid_pad_key)
     pose_lid_variant(parts, reference_objects, LID_VARIANT_TPU_68D, lid_pad_key)
     hinge_pin = parts["hinge_pin"]
+    _, (pin_y, pin_z) = hinge_seating_offsets(ASSEMBLED_LID_OPEN_ANGLE_DEGREES)
     hinge_pin.location = (
         0.0,
-        HINGE_AXIS_Y,
-        BASE_HEIGHT + HINGE_PIN_FLAT_CHORD_Z,
+        HINGE_AXIS_Y + pin_y,
+        BASE_HEIGHT + HINGE_PIN_FLAT_CHORD_Z + pin_z,
     )
     hinge_pin.rotation_euler = (0.0, 0.0, 0.0)
 

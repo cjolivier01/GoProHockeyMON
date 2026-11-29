@@ -36,6 +36,23 @@ def main():
     for key, obj in parts.items():
         case.validate_built_part(key, obj)
 
+    # Both orientation legends must be recessed into a continuous shelf.
+    # A missing inscription and a cut through the shelf fail opposite gauges.
+    shelf_z = (case.ACCESSORY_ORGANIZER_BOTTOM_Z + case.FAN_CASE_PAIR_STORAGE_BIN_FLOOR
+               + case.ACCESSORY_REMOTE_SLOT_DEPTH)
+    tray = parts['accessory_organizer']
+    for text, y in (('FACE >', -13.5), ('BUTTON EDGE UP', -18.0)):
+        letters = case.add_text_mesh('CHECK_Remote_Orientation_Letters', text, 3.6, 45.0,
+            (80.25, y, shelf_z - .25), .1)
+        try:
+            if overlap(tray, letters) > .001:
+                raise ValueError('Remote orientation inscription is filled: ' + text)
+            letters.location.z -= .4
+            if overlap(tray, letters) < .99 * case.mesh_object_volume(letters):
+                raise ValueError('Remote orientation inscription lacks a floor: ' + text)
+        finally:
+            case.bpy.data.objects.remove(letters, do_unlink=True)
+
     def check(changed=None, references=None):
         case.validate_accessory_remote_slots(
             {**parts, **(changed or {})}, refs if references is None else references, overlap)

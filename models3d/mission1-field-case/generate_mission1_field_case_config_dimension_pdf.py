@@ -2185,6 +2185,8 @@ def dimension_value(entry):
     dimension card, which is what ``--check-sync`` matches the two page crops
     against.
     """
+    if entry.name in ("ORGANIZER_BATTERY_POSES", "ORGANIZER_DOOR_POSES"):
+        return " / ".join(f"({fmt(x)},{fmt(y)})mm {fmt(angle)}°" for x, y, angle in entry.value)
     leaves = entry.leaves
     suffix = UNIT_LABELS[entry.unit]
     if leaves is None:

@@ -92,6 +92,9 @@ def main():
 
     def pose(angle):
         location, rotation = case.installed_lid_pose(angle)
+        _, (pin_y, pin_z) = case.hinge_seating_offsets(angle)
+        pin.location.y = case.HINGE_AXIS_Y + pin_y
+        pin.location.z = case.BASE_HEIGHT + pin_z
         lid.matrix_world = (Matrix.Translation(location) @ Euler(rotation).to_matrix().to_4x4()
                             @ Matrix.Translation((0, 0, -case.LID_DOME_RISE)))
         bpy.context.view_layer.update()

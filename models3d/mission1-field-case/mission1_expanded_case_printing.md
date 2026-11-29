@@ -15,7 +15,9 @@ Make target remains available for previously printed compact parts.
 
 The lid rests at **102°**, 12° behind vertical. Four 22 mm-wide hinge leaves
 turn into blind slots in the rear wall. Each leaf has a solid heel joined to
-the lid shoulder. At full opening the heel bears against the end of its slot.
+the lid shoulder. At full opening the heel bears flat against the end of its slot.
+The stop positions account for the clearance the steel pin takes up under the
+weight of the lid and roof pad.
 The dowel passes through five fixed knuckles. The wall between each slot and
 the interior stays solid up to the lid seam.
 
@@ -156,9 +158,9 @@ height, with the narrower ribs, rim guards and supported tray rails.
 | --- | ---: |
 | Main shell width × depth × bottom-to-rim height | 234 × 180 × 160 mm |
 | Nominal internal width × depth × floor-to-rim height | 225 × 171 × 156.8 mm |
-| Base printed envelope, including projections | 246 × 247.61 × 174.24 mm |
-| Rigid lid printed envelope | 244 × 207.8 × 39.8 mm |
-| TPU lid printed envelope | 244 × 209.44 × 39.64 mm |
+| Base printed envelope, including projections | 246 × 214.64 × 165 mm |
+| Rigid lid printed envelope | 244 × 224.80 × 43.50 mm |
+| TPU lid printed envelope | 244 × 224.80 × 43.25 mm |
 | Closed case height, bottom to lid top | 195 mm |
 | Equipment contact face in closed lid | Z = 165 mm |
 
@@ -178,7 +180,8 @@ Every part fits within 250 × 250 mm and below 250 mm tall. The project turns th
 base and compound lids 90° in plan to clear the printer's excluded corner.
 Keep this placement and check any brim against the remaining bed margin.
 Print the base upright, the lid crown-down and the pad contact-face-down with
-its shaped body upward. Exterior ramps stay within 45°; the latch bays and hinge
+its shaped body upward. The four hinge-stop undersides rise 3.85 mm across 5.93 mm, or 57° from
+vertical. The other exterior ramps stay within 45°. The latch bays and hinge
 receivers retain short bridges. The project uses 0.20 mm layers and keeps
 supports globally disabled. Per-object support is enabled only for both lid
 alternatives, the lid-latch coupon, and the latch levers and hooks. The lids and
@@ -337,8 +340,7 @@ Pack from the bottom upward:
 1. Seat the lower TPU insert and the existing complete camera/fan assemblies,
    small cables and PWM plugs.
 2. Fit the lower front utility bin. It retains approximately **217 × 37.5 ×
-   24.7 mm** of nominal usable storage beneath the mount tray. Its two local
-   return walls displace approximately 0.5 mL from that rectangular envelope.
+   24.7 mm** of nominal usable storage beneath the mount tray. Both straight fan covers clear the bin.
 3. Fit the TPU 95A mount tray and lay the assembled mount flat inside it. The
    tray rests on the rear cradle ledges and the front utility bin's side walls.
 4. Fit the one-piece TPU 95A upper organizer. Put the rolled cord in the large
@@ -453,7 +455,7 @@ form-fitting roof pad uses TPU 95A with sparse gyroid infill.
 
 ![Lid lip thickness comparison](renderings/mission1_lid_lip_thickness.png)
 
-![Upward-facing TPU snap entrance](renderings/mission1_hardcase_tpu_hinge.png)
+[See the current TPU bearing and upward-facing snap entrance in section.](renderings/mission1_supported_hinge.png)
 
 ![Printable lower insert underside](renderings/mission1_hardcase_insert_underside.png)
 

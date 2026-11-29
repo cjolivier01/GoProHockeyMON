@@ -486,13 +486,15 @@ def assert_complete_lids_are_assembled(case_variant):
         )
 
     hinge_pin = profile["parts"]["hinge_pin"]
+    _, (pin_y, pin_z) = function_globals["hinge_seating_offsets"](
+        function_globals["ASSEMBLED_LID_OPEN_ANGLE_DEGREES"])
     assert_vector_close(
         hinge_pin.location,
         (
             0.0,
-            function_globals["HINGE_AXIS_Y"],
+            function_globals["HINGE_AXIS_Y"] + pin_y,
             function_globals["BASE_HEIGHT"]
-            + function_globals["HINGE_PIN_FLAT_CHORD_Z"],
+            + function_globals["HINGE_PIN_FLAT_CHORD_Z"] + pin_z,
         ),
         f"{case_variant}/hinge pin location",
     )

@@ -33,6 +33,8 @@ def main():
     refs = [obj for obj in bpy.context.scene.objects
             if obj.name.startswith(('REFERENCE_ONLY_Fan_Case_', 'REFERENCE_ONLY_Field_Accessory_'))]
     accessory_refs = [obj for obj in refs if obj.name.startswith('REFERENCE_ONLY_Field_Accessory_')]
+    batteries = [obj for obj in refs if obj.name.startswith('REFERENCE_ONLY_Fan_Case_Enduro_Battery_')]
+    covers = [obj for obj in refs if obj.name.startswith('REFERENCE_ONLY_Fan_Case_Battery_Door_')]
     for obj in bpy.context.scene.objects:
         obj.hide_render = True
     shell = (.25, .32, .42, 1)
@@ -134,12 +136,14 @@ def main():
     for obj in accessory_refs:
         if 'Mount' not in obj.name:
             copy(obj, coil if 'Coil' in obj.name else remote)
+    for obj in (*batteries, *covers):
+        copy(obj, (.94, .56, .13, 1) if obj in batteries else (.8, .22, .15, 1))
     render('mission1_expanded_organizer.png', (0, 0, 500), (0, 0, 140), 270,
            [('COIL + THREE CUSTOM + TWO OEM REMOTES', -124, 98, 4.6),
             ('154 mm coil allowance', -98, 5, 3.9),
             ('42 mm deep', -77, -3, 3.6),
             ('2 OEM', 58, 71, 3.1), ('3 custom', 55, -78, 3.1),
-            ('Integral TPU-85A slots / rounded 223 x 169 x 46.3 mm tray', -124, -98, 3.5)])
+            ('TPU 95A / two batteries and two door covers sit flush', -124, -98, 3.5)])
     clear()
 
     section = ((-52, 0, 100), (3, 250, 202))
@@ -171,7 +175,9 @@ def main():
     copy(parts['fan_case_pair_insert'], tray)
     copy(parts['fan_case_pair_storage_bin'], tray)
     for obj in refs:
-        if obj not in accessory_refs:
+        if obj in batteries or obj in covers:
+            copy(obj, (.94, .56, .13, 1) if obj in batteries else (.8, .22, .15, 1), (0, 0, 125))
+        elif obj not in accessory_refs:
             copy(obj, (.40, .52, .62, 1))
     copy(parts['fan_case_pair_carrier'], tray, (0, 0, 45))
     copy(parts['accessory_organizer'], pad, (0, 0, 125))

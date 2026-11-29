@@ -277,8 +277,7 @@ the broad lower cradle ledges. Lift the front tray for batteries and cables;
 remove both trays before lifting the long doors or cameras. Do not stack the
 trays on one another.
 
-Across the complete handed fan-angle range, the rear tray's nominal usable
-interior remains 217 x 106.98 x 23.13 mm (537 mL); the front tray's remains
+With the straight rear fans, the rear tray's nominal usable interior measures 217 x 106.98 x 23.13 mm (537 mL); the front tray's remains
 217 x 26.52 x 50.84 mm (293 mL). Together they provide approximately 830 mL
 to the rims, before allowing for rounded corners and the open finger scallops.
 The straight rear fan needs no local cover-clearance passages or inward
