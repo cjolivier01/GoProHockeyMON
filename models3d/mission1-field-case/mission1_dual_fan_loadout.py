@@ -33,15 +33,15 @@ def build_loadout(namespace, parts, material):
     f.difference_from(cradle, pocket)
     f.translate_object(cradle, (0, 0, f.FAN_CRADLE_INSTALLED_Z))
 
-    # Reuse the proven camera, door, battery and storage-pocket molds. Move
-    # their complete layout into the extra 22 mm of shell depth together.
+    # Keep the camera molds and extend both cord pockets through the former
+    # accessory rows. The six batteries and covers travel in the organizer.
     changes = {
         "CAMERA_PLACEMENTS": f.DUAL_FAN_CAMERA_PLACEMENTS,
-        "BATTERY_CENTERS": f.DUAL_FAN_BATTERY_CENTERS,
-        "SIDE_STORAGE_POCKET_CENTERS": tuple((x, y + shift)
-                                            for x, y in f.SIDE_STORAGE_POCKET_CENTERS),
-        "BATTERY_DOOR_SLOT_CENTERS": tuple((x, y + shift)
-                                          for x, y in f.BATTERY_DOOR_SLOT_CENTERS),
+        "BATTERY_CENTERS": (),
+        "BATTERY_DOOR_SLOT_CENTERS": (),
+        # Merge the freed battery and door rows into the existing cord wells.
+        "SIDE_STORAGE_POCKET_CENTERS": f.DUAL_FAN_CORD_WELL_CENTERS,
+        "SIDE_STORAGE_POCKET_SIZE": f.DUAL_FAN_CORD_WELL_SIZE,
         # Open through the front edge so a bolted mount passes during lifting.
         # The 30 mm thumb head ends 7.6 mm left of the pivot. Include
         # its entire outside face, with 2 mm clearance during extraction.
@@ -72,18 +72,8 @@ def build_loadout(namespace, parts, material):
                 silhouette, minimum.z, tray_z + f.TRAY_HEIGHT + .4)
             f.difference_from(tray, cutter)
             refs.append(obj)
-        for index, center in enumerate(changes["BATTERY_CENTERS"], 1):
-            obj = f.add_rounded_prism(f"REFERENCE_ONLY_Enduro2_{index}",
-                f.BATTERY_THICKNESS, f.BATTERY_WIDTH,
-                tray_z + f.BATTERY_FLOOR_Z,
-                tray_z + f.BATTERY_FLOOR_Z + f.BATTERY_HEIGHT, 1.6, center)
-            refs.append(obj)
-        for index, center in enumerate(changes["BATTERY_DOOR_SLOT_CENTERS"], 1):
-            obj = f.add_rounded_prism(f"REFERENCE_ONLY_MISSION1_Battery_Cage_Door_{index}",
-                f.BATTERY_DOOR_SIZE[0], f.BATTERY_DOOR_SIZE[1],
-                tray_z + f.BATTERY_DOOR_SLOT_FLOOR_Z,
-                tray_z + f.BATTERY_DOOR_SLOT_FLOOR_Z + f.BATTERY_DOOR_SIZE[2], 1.3, center)
-            refs.append(obj)
+        refs.extend(f.organizer_contents(len(f.ORGANIZER_BATTERY_POSES),
+                    "REFERENCE_ONLY_Enduro2_", "REFERENCE_ONLY_MISSION1_Battery_Cage_Door_"))
     finally:
         namespace.update(old)
 

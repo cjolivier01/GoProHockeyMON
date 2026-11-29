@@ -140,14 +140,14 @@ CATEGORY_PREFIXES = (
 
 
 EXACT_DESCRIPTIONS = {
-    "FAN_ANGLE_HORIZONTAL_DEG": "Signed fan-axis angle in the X/Y projection, from rearward (-Y) toward +X. Range -45 to +45 degrees; both mounting faces and all four through-bores rotate together.",
-    "FAN_ANGLE_VERTICAL_DEG": "Signed fan-axis angle in the Y/Z projection, from rearward (-Y) toward +Z. Range -45 to +45 degrees. Both angles apply together without added roll.",
+    "FAN_ANGLE_HORIZONTAL_DEG": "Rear fan yaw is fixed at zero. The mounting axis points straight back along -Y.",
+    "FAN_ANGLE_VERTICAL_DEG": "Rear fan pitch is fixed at zero. The mounting bores run parallel to the fan axis.",
     "REAR_FAN_ADAPTER_ENABLED": "Builds and exports the separate case-pattern to standard-fan offset horn adapter.",
     "REAR_FAN_SIZE_MM": "Nominal standard square-fan frame size selected from fan_size_presets.py: 40, 60, 80 or 120 mm.",
-    "REAR_FAN_OFFSET_X_MM": "Horizontal shift from the case-fan center to the rear-fan center in the adapter's local X frame; it rotates with the angled mount.",
-    "REAR_FAN_OFFSET_Z_MM": "Vertical shift from the case-fan center to the rear-fan center in the adapter's local Z frame; it rotates with the angled mount.",
+    "REAR_FAN_OFFSET_X_MM": "Horizontal shift from the case-fan center to the rear-fan center along the adapter's X axis.",
+    "REAR_FAN_OFFSET_Z_MM": "Vertical shift from the case-fan center to the rear-fan center along the adapter's Z axis.",
     "REAR_FAN_ADAPTER_DUCT_LENGTH_Y": "Clear axial transition length between the case-side and rear-fan flange inner faces.",
-    "REAR_FAN_ADAPTER_SOURCE_CAPTIVE_NUTS_ENABLED": "Uses side-loaded captive M3 nuts at the case/source flange. False selects self-tapping pilots. Source screws enter from inside the open case at every fan angle.",
+    "REAR_FAN_ADAPTER_SOURCE_CAPTIVE_NUTS_ENABLED": "Uses side-loaded captive M3 nuts at the case/source flange. False selects self-tapping pilots. Source screws enter from inside the open case.",
     "REAR_FAN_ADAPTER_TARGET_CAPTIVE_NUTS_ENABLED": "Uses side-loaded captive M3 nuts at the fan/target flange; False selects back-case-style self-tapping fan-screw pilots.",
     "REAR_FAN_ADAPTER_FLANGE_THICKNESS_Y": "Axial thickness of each captive-nut flange; self-tapping ends instead mirror the back face plus short fan-hole boss depth.",
     "REAR_FAN_ADAPTER_HORN_WALL_THICKNESS": "Radial thickness of the hollow circular transition wall.",

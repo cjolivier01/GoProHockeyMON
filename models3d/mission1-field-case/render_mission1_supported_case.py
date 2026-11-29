@@ -1,0 +1,152 @@
+"""Render the revised hinge and packing from the production STL exports.
+
+    blender -b -P models3d/mission1-field-case/render_mission1_supported_case.py
+"""
+import math
+import sys
+import tempfile
+from pathlib import Path
+
+import bpy
+from mathutils import Euler, Matrix, Vector
+from PIL import Image, ImageDraw, ImageFont
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import mission1_field_case_blender as case
+
+
+def main():
+    case.clear_scene()
+    scene = bpy.context.scene
+    scene.render.engine = "BLENDER_WORKBENCH"
+    scene.render.resolution_x, scene.render.resolution_y = 920, 580
+    scene.render.resolution_percentage = 100
+    scene.render.image_settings.file_format = "PNG"
+    scene.render.film_transparent = True
+    scene.display.shading.light = "STUDIO"
+    scene.display.shading.studio_light = "paint.sl"
+    scene.display.shading.color_type = "OBJECT"
+    scene.display.shading.show_cavity = True
+    scene.display.shading.cavity_type = "BOTH"
+    scene.display.shading.curvature_ridge_factor = 1.3
+    scene.display.render_aa = "32"
+    scene.view_settings.view_transform = "Standard"
+    camera = bpy.data.objects.new("Review_Camera", bpy.data.cameras.new("Review_Camera"))
+    bpy.context.collection.objects.link(camera)
+    camera.data.type, camera.data.clip_end = "ORTHO", 3000
+    scene.camera = camera
+    shell, lid_color = (.20, .37, .46, 1), (.89, .51, .18, 1)
+    insert_color, remote_color = (.40, .52, .54, 1), (.13, .32, .48, 1)
+    battery_color, door_color = (.94, .56, .13, 1), (.80, .22, .15, 1)
+    directory = HERE / "renderings"
+    directory.mkdir(exist_ok=True)
+
+    def mesh(filename, color):
+        bpy.ops.wm.stl_import(filepath=str(HERE / filename))
+        obj = bpy.context.selected_objects[0]
+        obj.color = color
+        return obj
+
+    def view(objects, direction, path, focus=None, width=None):
+        for obj in scene.objects:
+            if obj.type == "MESH":
+                obj.hide_render = obj not in objects
+        bpy.context.view_layer.update()
+        camera.rotation_euler = (-Vector(direction)).to_track_quat("-Z", "Y").to_euler()
+        axes = camera.rotation_euler.to_matrix()
+        points = [axes.transposed() @ (obj.matrix_world @ v.co) for obj in objects for v in obj.data.vertices]
+        minimum = Vector([min(p[i] for p in points) for i in range(3)])
+        maximum = Vector([max(p[i] for p in points) for i in range(3)])
+        center = Vector(focus) if focus else axes @ ((minimum + maximum) * .5)
+        camera.location = center + Vector(direction).normalized() * 1000
+        camera.data.ortho_scale = width or 1.10 * max(maximum.x - minimum.x,
+            (maximum.y - minimum.y) * scene.render.resolution_x / scene.render.resolution_y)
+        scene.render.filepath = str(path)
+        bpy.ops.render.render(write_still=True)
+        with Image.open(path) as source:
+            panel = Image.new("RGB", source.size, "#edf1f1")
+            panel.paste(source, mask=source.convert("RGBA").getchannel("A"))
+        return panel
+
+    def sheet(filename, columns, panels):
+        width, height = scene.render.resolution_x, scene.render.resolution_y
+        rows = math.ceil(len(panels) / columns)
+        page = Image.new("RGB", (columns * width, rows * (height + 92)), "#ffffff")
+        draw = ImageDraw.Draw(page)
+        font = ImageFont.truetype("DejaVuSans.ttf", 25)
+        title = ImageFont.truetype("DejaVuSans-Bold.ttf", 33)
+        for i, (panel, heading, detail) in enumerate(panels):
+            x, y = (i % columns) * width, (i // columns) * (height + 92)
+            page.paste(panel, (x, y))
+            draw.text((x + 24, y + height + 6), heading, font=title, fill="#122e38")
+            draw.text((x + 24, y + height + 51), detail, font=font, fill="#35505a")
+        page.save(directory / filename, optimize=True)
+
+    base = mesh(case.BASE_STL_NAME, shell)
+    lid = mesh(case.LID_STL_NAME, lid_color)
+
+    pin = mesh(case.HINGE_PIN_STL_NAME, (.22, .24, .24, 1))
+    pin.location = (0, 180 + case.HINGE_AXIS_Y, case.BASE_HEIGHT + case.HINGE_PIN_FLAT_CHORD_Z)
+
+    def pose(angle):
+        location, rotation = case.installed_lid_pose(angle)
+        lid.matrix_world = (Matrix.Translation(location) @ Euler(rotation).to_matrix().to_4x4()
+                            @ Matrix.Translation((0, 0, -case.LID_DOME_RISE)))
+        bpy.context.view_layer.update()
+
+    with tempfile.TemporaryDirectory() as temp:
+        image = Path(temp) / "view.png"
+        pose(0)
+        closed = view([base, lid], (.3, 1, .44), image, (0, 103, 154), 215)
+        pose(case.HINGE_OPEN_SWEEP_MAX_ANGLE_DEGREES)
+        opened = view([base, lid], (1, -.35, .18), image)
+        # A physical slice through the right stop exposes the loaded faces.
+        section = []
+        for obj in (base, lid, pin):
+            cut = obj.copy()
+            cut.data = obj.data.copy()
+            bpy.context.collection.objects.link(cut)
+            case.boolean_apply(cut, case.add_rounded_box("Section",
+                (5, 560, 540), (case.HINGE_OPEN_STOP_X[-1], 0, 180), bevel=0), "INTERSECT")
+            section.append(cut)
+        stop = view(section, (1, .09, .035), image, (61, 110, 161), 92)
+        snap = mesh(case.TPU_SNAP_LID_STL_NAME, (.60, .38, .27, 1))
+        snap.matrix_world = lid.matrix_world.copy()
+        snap_detail = view([snap, pin], (-.25, .93, -.20), image, (0, case.HINGE_AXIS_Y, case.BASE_HEIGHT + 1), 185)
+        sheet("mission1_supported_hinge.png", 2, [
+            (opened, "Lid resting at 102°", "Side view of the rigid lid and matching base"),
+            (closed, "Four supported hinge banks", "Rear view with the rigid lid closed"),
+            (snap_detail, "TPU snap-lid bearings", "Twelve clips spread across four banks on the 179 mm pin"),
+            (stop, "Crown bearing on its stop", "Section through the right stop and hinge pin axis")])
+
+        organizer = mesh(case.ACCESSORY_ORGANIZER_STL_NAME, insert_color)
+        empty = view([organizer], (.15, -.58, 1.2), image)
+        contents = case.organizer_contents(6, "Battery_", "Cover_")
+        for obj in contents:
+            obj.color = battery_color if obj.name.startswith("Battery") else door_color
+        refs = case.create_accessory_reference_mockups(case.make_material("Contents", (.5,.5,.5)))
+        remotes = [obj for obj in refs if "remote_slot" in obj]
+        for obj in remotes:
+            obj.color = remote_color
+        for obj in (*contents, *remotes):
+            obj.location.z -= case.ACCESSORY_ORGANIZER_BOTTOM_Z
+        loaded = view([organizer, *contents, *remotes], (.18, -.52, 1.4), image)
+        dual = mesh(case.EQUIPMENT_TRAY_STL_NAME, insert_color)
+        fan = mesh(case.FAN_CASE_PAIR_INSERT_STL_NAME, insert_color)
+        sheet("mission1_repacked_trays.png", 2, [
+            (empty, "Shared organizer", "Six battery wells around the cord bay and remote slots"),
+            (loaded, "Organizer loaded", "Gold batteries, red door stack and five blue remotes"),
+            (view([dual], (.2, -.55, 1.1), image), "Dual-fan camera tray",
+             "Two 47 × 143 mm cord wells flank the cameras"),
+            (view([fan], (.25, -.85, 1.1), image), "Straight-fan camera insert",
+             "Connected leads share the open front cable well")])
+
+        back = mesh("../fan-case/gopro_fan_case_back.stl", shell)
+        sheet("mission1_straight_fan_back.png", 2, [
+            (view([back], (.30, -1, .25), image), "GoPro fan-case back", "Straight rear mounting face"),
+            (view([back], (1, -.25, .20), image), "Rear pad in profile", "0° horizontal and vertical rotation")])
+
+
+if __name__ == "__main__":
+    main()

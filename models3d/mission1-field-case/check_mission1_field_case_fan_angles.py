@@ -13,25 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import mission1_field_case_blender as case
 
 
-EXPECTED_STORAGE_ANGLES = ((-7.5, 0.0), (7.5, 0.0))
-EXPECTED_SUPPORTED_ANGLES = (
-    (
-        (0.0, 0.0), (-1.25, 0.0), (-2.5, 0.0), (-3.75, 0.0),
-        (-5.0, 0.0), (-6.25, 0.0), (-7.5, 0.0), (-8.75, 0.0),
-        (-10.0, 0.0), (-11.25, 0.0), (-12.5, 0.0), (-13.75, 0.0),
-        (-15.0, 0.0),
-    ),
-    (
-        (0.0, 0.0), (1.25, 0.0), (2.5, 0.0), (3.75, 0.0),
-        (5.0, 0.0), (6.25, 0.0), (7.5, 0.0), (8.75, 0.0),
-        (10.0, 0.0), (11.25, 0.0), (12.5, 0.0), (13.75, 0.0),
-        (15.0, 0.0),
-    ),
-)
-EXPECTED_NOMINAL_SAMPLE_INDEX = 6
-# Off-grid probe resolution for the front-bin cover notch, owned by this
-# regression rather than borrowed from the rear-relief feature's constant.
-PROBE_STEP_DEGREES = 0.05
+EXPECTED_STORAGE_ANGLES = ((0.0, 0.0), (0.0, 0.0))
 
 
 def source_config():
@@ -79,7 +61,7 @@ def build_references_from_source_default(material, horizontal, vertical):
                 case.fan_case, "build_gopro_fan_case", side_effect=capture_real_build):
             references = case.create_fan_case_pair_reference_mockups(*([material] * 7))
         assert tuple(observed_build_angles) == EXPECTED_STORAGE_ANGLES, (
-            "Fan-case source builder did not receive the explicit -7.5/+7.5 storage "
+            "Fan-case source builder did not receive the straight storage "
             f"poses: source_default={(horizontal, vertical)!r} "
             f"observed={observed_build_angles!r}"
         )
@@ -116,124 +98,13 @@ def check_failed_source_build_restores_config(material):
             else:
                 raise AssertionError("The injected source-build failure was not propagated")
         assert observed_build_angles == [EXPECTED_STORAGE_ANGLES[1]], (
-            "A failed source build did not use the explicit +7.5-degree storage pose"
+            "A failed source build did not use the straight storage pose"
         )
         assert source_config() == configured, (
             "Failed source build leaked its temporary companion configuration"
         )
     finally:
         restore_source_config(previous)
-
-
-def expect_configuration_failure(message_fragment):
-    try:
-        case.validate_configuration()
-    except ValueError as error:
-        assert message_fragment in str(error), (
-            f"Unexpected configuration rejection: {error}"
-        )
-    else:
-        raise AssertionError(
-            f"Invalid fan-angle configuration was accepted: {message_fragment}"
-        )
-
-
-def check_tray_split_independent_of_preview():
-    """Preview cable movement must not resize already-printed tray interfaces."""
-    original = case.fan_case_pair_overhead_storage_geometry()
-    moved_routes = tuple(
-        tuple((x, y + 5.0, z) for x, y, z in route)
-        for route in case.FAN_CASE_PAIR_STORAGE["cable_route_points"]
-    )
-    with patch.dict(case.FAN_CASE_PAIR_STORAGE, cable_route_points=moved_routes):
-        assert case.fan_case_pair_overhead_storage_geometry() == original
-    bounds = original["bin_bounds"]
-    assert math.isclose(
-        bounds[3] - bounds[2],
-        43.52492 if case.EXPANDED_ACCESSORY_STORAGE else 32.52492,
-        abs_tol=0.00001,
-    ), "Printed front-bin depth changed"
-
-
-def check_reference_pose_guard():
-    """Prove the reference pair cannot silently leave the sampled grids.
-
-    The pair drives the preview cable exits, and it
-    is resolved inside both sweeps by value, so every way it can come loose
-    has to be rejected rather than silently molded.
-    """
-    fragment = "must sit strictly inside"
-    original = {
-        name: getattr(case, name)
-        for name in (
-            "FAN_CASE_STORAGE_FAN_YAW_DEGREES",
-            "FAN_CASE_STORAGE_FAN_ANGLES",
-            "FAN_CASE_STORAGE_CABLE_ROUTE_STEP_DEGREES",
-            "FAN_CASE_STORAGE_CABLE_ROUTE_FAN_ANGLES",
-        )
-    }
-    rejected = []
-    try:
-        # Either endpoint of the range, and any pose off the sample grid.
-        for bad in (
-            case.FAN_CASE_STORAGE_MIN_FAN_YAW_DEGREES,
-            case.FAN_CASE_STORAGE_MAX_FAN_YAW_DEGREES,
-            case.FAN_CASE_STORAGE_FAN_YAW_DEGREES
-            + case.FAN_CASE_STORAGE_FAN_YAW_SAMPLE_STEP_DEGREES / 2.0,
-        ):
-            case.FAN_CASE_STORAGE_FAN_YAW_DEGREES = bad
-            case.FAN_CASE_STORAGE_FAN_ANGLES = tuple(
-                side[0] for side in case.handed_storage_fan_angles((bad,))
-            )
-            expect_configuration_failure(fragment)
-            rejected.append(bad)
-        case.FAN_CASE_STORAGE_FAN_YAW_DEGREES = original[
-            "FAN_CASE_STORAGE_FAN_YAW_DEGREES"
-        ]
-        case.FAN_CASE_STORAGE_FAN_ANGLES = original["FAN_CASE_STORAGE_FAN_ANGLES"]
-        # A cable-route grid that divides the range and is finer than the
-        # sample step, but still misses sampled poses: 0.6 reproduces only 2
-        # of the 13, so the tuple.index() lookup in
-        # validate_supported_fan_case_source_pose would raise mid-build.
-        for bad_step in (1.0, 0.6):
-            case.FAN_CASE_STORAGE_CABLE_ROUTE_STEP_DEGREES = bad_step
-            case.FAN_CASE_STORAGE_CABLE_ROUTE_FAN_ANGLES = (
-                case.fan_case_storage_fan_angles_at_step(bad_step)
-            )
-            expect_configuration_failure(fragment)
-            rejected.append(bad_step)
-    finally:
-        for name, value in original.items():
-            setattr(case, name, value)
-    case.validate_configuration()
-
-    # The sample lookup must reject an absent pose rather than return 0.
-    try:
-        case.fan_case_storage_nominal_sample_index(((99.0, 0.0),), 1)
-    except ValueError as error:
-        assert "must be one of the sampled yaw poses" in str(error), (
-            f"Unexpected sample-lookup rejection: {error}"
-        )
-    else:
-        raise AssertionError("An absent nominal pose escaped the sample lookup")
-
-    # The handed helper must not consume a one-shot iterable.
-    generated = case.handed_storage_fan_angles(x for x in (0.0, 30.0))
-    assert generated == (
-        ((0.0, 0.0), (-30.0, 0.0)),
-        ((0.0, 0.0), (30.0, 0.0)),
-    ), f"handed_storage_fan_angles consumed its argument twice: {generated}"
-
-    # The magnitude grid must reject a step that does not divide the range.
-    try:
-        case.storage_yaw_magnitudes(0.7)
-    except ValueError as error:
-        assert "must divide the supported range" in str(error), (
-            f"Unexpected sampling-step rejection: {error}"
-        )
-    else:
-        raise AssertionError("A step that does not divide the range was accepted")
-    return len(rejected)
 
 
 class PreviewModeMustNotBeRead:
@@ -273,9 +144,9 @@ def check_profile_minimum_feature_closing():
     return broad_gap_clearance
 
 
-def check_front_bin_cover_sweep_and_return(storage_bin):
-    """Prove off-grid cover clearance and the finished bin's inward return."""
-    from shapely.geometry import Polygon, box
+def check_front_bin_cover_clearance_and_return(storage_bin):
+    """Prove straight cover clearance and the finished bin's inward return."""
+    from shapely.geometry import box
 
     clearance, _clearance_z0, _clearance_z1 = (
         case.fan_case_supported_cover_tray_clearance_region()
@@ -293,49 +164,20 @@ def check_front_bin_cover_sweep_and_return(storage_bin):
     maximum_missing = 0.0
     minimum_clearance = math.inf
     checked = 0
-    # The notch is built from the coarse 1.25-degree sample grid, so probe the
-    # configured range on this much finer grid to measure the interpolation
-    # sagitta between samples. Deriving the domain (not the step) from the
-    # configuration means narrowing or widening the supported yaw cannot leave
-    # poses unchecked. Both sides evaluate the shared straight pose.
-    probe_magnitudes = case.storage_yaw_magnitudes(PROBE_STEP_DEGREES)
-    for index, side in enumerate((-1.0, 1.0)):
-        offset = case.Vector(case.FAN_CASE_PAIR_STORAGE["placements"][index])
-        for magnitude in probe_magnitudes:
-            angle = side * magnitude if magnitude else 0.0
-            transform = case.fan_case_storage_mount_transform(angle, 0.0)
-            points = []
-            for x, y in (
-                (cover_x0, cover_y0),
-                (cover_x1, cover_y0),
-                (cover_x1, cover_y1),
-                (cover_x0, cover_y1),
-            ):
-                point = transform @ case.Vector((x, y, 0.0)) + offset
-                points.append((point.x, point.y))
-            cover = Polygon(points)
-            required = cover.buffer(
-                case.FAN_CASE_PAIR_CARRIER_ASSEMBLY_CLEARANCE,
-                quad_segs=16,
-                join_style="round",
-            )
-            maximum_missing = max(
-                maximum_missing,
-                required.difference(clearance).area,
-            )
-            minimum_clearance = min(
-                minimum_clearance,
-                clearance.boundary.distance(cover),
-            )
-            checked += 1
+    for x, y, _ in case.FAN_CASE_PAIR_STORAGE["placements"]:
+        cover = box(x + cover_x0, y + cover_y0, x + cover_x1, y + cover_y1)
+        required = cover.buffer(case.FAN_CASE_PAIR_CARRIER_ASSEMBLY_CLEARANCE)
+        maximum_missing = max(maximum_missing, required.difference(clearance).area)
+        minimum_clearance = min(minimum_clearance, clearance.boundary.distance(cover))
+        checked += 1
     assert maximum_missing <= 1e-7, (
-        "Cover tray notch misses an off-grid clearance envelope: "
+        "Cover tray notch misses the straight cover clearance envelope: "
         f"area={maximum_missing:.9f}"
     )
     assert minimum_clearance >= (
         case.FAN_CASE_PAIR_CARRIER_ASSEMBLY_CLEARANCE - 0.001
     ), (
-        "Cover tray notch loses its running clearance between angle samples: "
+        "Cover tray notch loses its running clearance around the straight cover: "
         f"clearance={minimum_clearance:.6f}"
     )
 
@@ -351,7 +193,7 @@ def check_front_bin_cover_sweep_and_return(storage_bin):
         .intersection(interior)
     )
     if probe_region.is_empty:
-        # The 0–15-degree sweep clears the preserved bin entirely. No local
+        # The straight cover clears the preserved bin entirely. No local
         # return is needed; verify that the ordinary rear wall stays solid.
         # Only accept this path if even the full return collar misses the bay
         # and the clearance envelope misses the entire outer bin footprint.
@@ -654,45 +496,16 @@ def check_blocked_complete_assembly_lift(parts, references, profiles):
 
 
 def check_loadout():
-    check_tray_split_independent_of_preview()
     case.clear_scene()
     original_config = source_config()
-    assert case.FAN_CASE_STORAGE_FAN_ANGLES == EXPECTED_STORAGE_ANGLES, (
-        "Storage must retain explicit outward -7.5/+7.5-degree reference poses"
-    )
-    assert case.FAN_CASE_STORAGE_SUPPORTED_FAN_ANGLES == EXPECTED_SUPPORTED_ANGLES, (
-        "Storage sweep must cover both handed 0-through-15-degree ranges"
-    )
-    # Tuple equality and dict/index lookups all treat -0.0 as 0.0, so the
-    # assertion above cannot see a signed zero. It only reaches the printed
-    # yaw labels, where it would read "-0.00"; keep the straight pose unsigned.
-    # Only applies while the range starts at zero.
-    assert all(
-        assembly_angles[0][0] != 0.0
-        or math.copysign(1.0, assembly_angles[0][0]) > 0.0
-        for assembly_angles in case.FAN_CASE_STORAGE_SUPPORTED_FAN_ANGLES
-    ), "The straight storage pose kept a signed zero"
-    # The reference pair is a sampled pose, so the sweep never rebuilds it.
-    assert all(
-        case.fan_case_storage_nominal_sample_index(assembly_angles, index)
-        == EXPECTED_NOMINAL_SAMPLE_INDEX
-        for index, assembly_angles in enumerate(
-            case.FAN_CASE_STORAGE_SUPPORTED_FAN_ANGLES, start=1
-        )
-    ), "The -7.5/+7.5-degree reference pair left the sampled yaw grid"
+    assert case.FAN_CASE_STORAGE_FAN_ANGLES == EXPECTED_STORAGE_ANGLES
+    assert case.FAN_CASE_STORAGE_SUPPORTED_FAN_ANGLES == (((0.0, 0.0),),) * 2
     case.validate_configuration()
-    rejected_reference_poses = check_reference_pose_guard()
     broad_gap_clearance = check_profile_minimum_feature_closing()
     material = case.make_material("Angle_Check", (0.5, 0.5, 0.5))
 
-    # Keep the angle-zero build for the loadout. Build and discard a second
-    # nonzero/non-storage-default source to prove neither companion default is
-    # inherited by the two storage assemblies.
     references = build_references_from_source_default(material, 0.0, 0.0)
-    alternate_references = build_references_from_source_default(material, 31.0, -4.0)
-    remove_objects(alternate_references)
     assert source_config() == original_config
-
     parts = {
         "base": case.create_base(material),
         "fan_case_pair_carrier": case.create_fan_case_pair_overhead_carrier(material),
@@ -719,7 +532,7 @@ def check_loadout():
             for value, target in zip(actual, expected)
         ), f"{key} outer dimensions changed: actual={actual} expected={expected}"
     notch_checks, notch_clearance, return_separation, return_fill = (
-        check_front_bin_cover_sweep_and_return(
+        check_front_bin_cover_clearance_and_return(
             parts["fan_case_pair_storage_bin"]
         )
     )
@@ -750,16 +563,16 @@ def check_loadout():
 
     for name, obj in parts.items():
         case.validate_built_part(name, obj)
-    with patch.object(
-        case,
-        "fan_case_assembly_extraction_profile",
-        side_effect=AssertionError("Loadout validation rebuilt supplied profiles"),
-    ):
-        case.validate_fan_case_pair_loadout(
-            parts,
-            references,
-            extraction_profiles=profiles,
-        )
+    # Caps have a separate vertical extraction check. Whole camera profiles
+    # must still be reused after the insert is molded.
+    with patch.object(case, "fan_case_assembly_extraction_profile",
+                      wraps=case.fan_case_assembly_extraction_profile) as projection:
+        case.validate_fan_case_pair_loadout(parts, references, extraction_profiles=profiles)
+        for call in projection.call_args_list:
+            objects = call.args[0]
+            assert len(objects) == 1 and "Lens_Cap" in objects[0].name, (
+                "Loadout validation rebuilt a complete camera extraction profile"
+            )
     check_blocked_complete_assembly_lift(parts, references, profiles)
     check_blocked_door(references)
     check_bad_fan_pose(references)
@@ -769,7 +582,7 @@ def check_loadout():
     assert (case.CASE_WIDTH, case.CASE_DEPTH, case.BASE_HEIGHT) == ((234.0, 180.0, 160.0) if case.EXPANDED_ACCESSORY_STORAGE else (234.0, 158.0, 97.8))
     print(
         "FIELD_CASE_FAN_ANGLE_REGRESSION_PASS "
-        "preview_yaws=-7.5,+7.5 supported_yaws=0..-15,0..+15 source_defaults=0,31 "
+        "yaw=0 pitch=0 "
         f"runtime_profile_delta={profile_delta:.3f} "
         f"projection_oracle_deviation={projection_deviation:.6f} "
         "rear_depth_allowances="
@@ -777,11 +590,11 @@ def check_loadout():
         + " "
         f"finished_relief_overlap={finished_relief_overlap:.6f} "
         f"synthetic_broad_gap_clearance={broad_gap_clearance:.3f} "
-        f"notch_off_grid_checks={notch_checks} "
+        f"cover_notch_checks={notch_checks} "
         f"notch_clearance={notch_clearance:.3f} "
         f"return_separation={return_separation:.3f} "
         f"return_fill={return_fill:.6f} "
-        f"reference_pose_mutations_rejected={rejected_reference_poses} "
+        "production_poses=2 "
         "preview_independent=True references_reused=True bad_pose_rejected=True "
         "blocked_door_lift_rejected=True blocked_assembly_lift_rejected=True "
         "tray_envelopes_preserved=True source_config_restored=True",

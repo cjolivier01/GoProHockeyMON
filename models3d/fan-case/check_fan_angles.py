@@ -25,7 +25,7 @@ def check_cli():
     case.apply_command_line_arguments([])
     assert (case.FAN_ANGLE_HORIZONTAL_DEG, case.FAN_ANGLE_VERTICAL_DEG) == configured
     for option in ("--fan-angle-horizontal", "--fan-angle-vertical"):
-        for value in ("-45.01", "45.01", "nan", "inf", "-inf", "nonsense"):
+        for value in ("-1", "15", "-45.01", "45.01", "nan", "inf", "-inf", "nonsense"):
             try:
                 with redirect_stderr(StringIO()):
                     case.apply_command_line_arguments([f"{option}={value}"])
@@ -33,18 +33,16 @@ def check_cli():
                 assert error.code == 2
             else:
                 raise AssertionError(f"Accepted invalid argument: {option}={value}")
-    case.apply_command_line_arguments(["--fan-angle-horizontal", "-45", "--fan-angle-vertical", "45"])
-    assert (case.FAN_ANGLE_HORIZONTAL_DEG, case.FAN_ANGLE_VERTICAL_DEG) == (-45, 45)
-    case.BACK_DOME_ENABLED = False
+    case.apply_command_line_arguments(["--fan-angle-horizontal", "0", "--fan-angle-vertical", "0"])
+    case.FAN_ANGLE_HORIZONTAL_DEG = 1
     try:
         case.validate_config()
     except ValueError as error:
-        assert "BACK_DOME_ENABLED" in str(error)
+        assert "0 degrees" in str(error)
     else:
-        raise AssertionError("Accepted nonzero angles without the dome")
+        raise AssertionError("Accepted a nonzero rear fan mount")
     finally:
-        case.BACK_DOME_ENABLED = True
-    # Inside fastening supports the same adapter/nut choices at all angles.
+        case.FAN_ANGLE_HORIZONTAL_DEG = 0
     case.REAR_FAN_ADAPTER_SOURCE_CAPTIVE_NUTS_ENABLED = True
     original_flange = case.REAR_FAN_ADAPTER_FLANGE_THICKNESS_Y
     case.REAR_FAN_ADAPTER_FLANGE_THICKNESS_Y = 4.5
@@ -53,63 +51,6 @@ def check_cli():
     case.REAR_FAN_ADAPTER_SOURCE_CAPTIVE_NUTS_ENABLED = False
     assert not case.BAFFLE_CARTRIDGE_ENABLED
     print("FAN_ANGLE_CLI PASS", flush=True)
-
-
-def capture_cavity_wall_samples(back):
-    """Record material behind the original cavity, away from intentional holes.
-
-    Sample triangle interiors and edge midpoints at two wall depths. Keeping
-    these points solid catches a cavity breaking through an otherwise manifold
-    shell, including the complete tilted inner mounting face. Samples follow the
-    deformation instead of requiring the former inner square to stay fixed.
-    """
-    reference = case.mesh_bvh(back)
-    cavity = case.create_back_dome_cavity(case.socket_corner_radius())
-    samples = []
-    try:
-        cavity.data.calc_loop_triangles()
-        for triangle in cavity.data.loop_triangles:
-            a, b, c = (cavity.data.vertices[index].co for index in triangle.vertices)
-            for point in ((a + b + c) / 3.0, (a + b) / 2.0, (b + c) / 2.0, (c + a) / 2.0):
-                if point.y >= case.dome_inner_transition_y():
-                    continue
-                for depth in (0.25, case.BACK_FACE_THICKNESS / 2.0):
-                    sample = point + triangle.normal * depth
-                    # Avoid points on another surface (groove datums, bore
-                    # edges, etc.), whose inside result depends on rounding.
-                    nearest = reference.find_nearest(sample)
-                    if nearest[3] > 0.05 and case.bvh_point_is_inside(reference, sample):
-                        samples.append(sample)
-    finally:
-        mesh = cavity.data
-        bpy.data.objects.remove(cavity, do_unlink=True)
-        bpy.data.meshes.remove(mesh)
-    assert len(samples) > 1000, "Insufficient protected cavity-wall coverage"
-    return samples
-
-
-def check_cavity_walls(back, samples):
-    bvh = case.mesh_bvh(back)
-    protected = []
-    for coordinates in case.deform_fan_points(samples):
-        point = Vector(coordinates)
-        # The existing three perimeter screws retain straight access while
-        # the dome bends. These deliberate cuts are checked separately.
-        in_access = False
-        if case.CASE_FASTENERS_ENABLED and point.y <= case.BOOLEAN_OVERLAP:
-            for x, z in case.CASE_FASTENER_POSITIONS_XZ:
-                if case.BACK_FASTENER_HEX_RETENTION_ENABLED:
-                    in_access |= case.point_in_polygon_xz((point.x - x, point.z - z), case.back_fastener_hex_loop())
-                else:
-                    in_access |= math.hypot(point.x - x, point.z - z) < case.BACK_FASTENER_HOLE_DIAMETER / 2.0
-        if not in_access:
-            protected.append(point)
-    missing = [point for point in protected if not case.bvh_point_is_inside(bvh, point)]
-    assert not missing, (
-        f"Angled dome lost {len(missing)} of {len(samples)} protected cavity-wall samples; "
-        f"first={tuple(round(value, 3) for value in missing[0])}"
-    )
-    print(f"ANGLE_CAVITY_WALLS PASS protected_material_samples={len(protected)}", flush=True)
 
 
 def check_compact_pad(back):
@@ -269,7 +210,7 @@ def check_no_self_intersections(obj):
     print("ANGLE_SELF_INTERSECTIONS PASS", flush=True)
 
 
-def check_assembly(horizontal, vertical, wall_samples=()):
+def check_assembly(horizontal, vertical):
     case.FAN_ANGLE_HORIZONTAL_DEG = horizontal
     case.FAN_ANGLE_VERTICAL_DEG = vertical
     print(f"ANGLE_ASSEMBLY horizontal={horizontal} vertical={vertical}", flush=True)
@@ -283,8 +224,6 @@ def check_assembly(horizontal, vertical, wall_samples=()):
                  side * (case.baffle_tpu_back_tab_toe_tip_abs_z() + 0.3))
         assert not case.bvh_point_is_inside(bvh, point), "Baffle retaining toe remains"
     check_no_self_intersections(back)
-    if wall_samples:
-        check_cavity_walls(back, wall_samples)
     adapter = bpy.data.objects["GoPro_Fan_Case_Rear_Fan_Adapter"]
     bpy.context.view_layer.update()
     rotation = adapter.matrix_world.to_3x3()
@@ -330,21 +269,11 @@ def check_export_and_layout(adapter):
 
 def main():
     check_cli()
-    check_assembly(0, 0)
-    wall_samples = capture_cavity_wall_samples(bpy.data.objects["GoPro_Fan_Case_Back"])
-    for angles in (
-        (.01, .01), (1, 0), (0, 1), (15, 0), (30, -20),
-        (-45, 0), (45, 0), (0, -45), (0, 45),
-        (-45, -45), (-45, 45), (45, -45), (45, 45),
-    ):
-        adapter = check_assembly(*angles, wall_samples=wall_samples)
+    adapter = check_assembly(0, 0)
     check_export_and_layout(adapter)
     case.LAYOUT_MODE = "assembled"
     case.set_back_material_mode("RIGID")
-    # Compare each material against its own straight reference.
     check_assembly(0, 0)
-    wall_samples = capture_cavity_wall_samples(bpy.data.objects["GoPro_Fan_Case_Back"])
-    check_assembly(-30, 20, wall_samples=wall_samples)
     print("FAN_ANGLE_CHECKS PASS", flush=True)
 
 

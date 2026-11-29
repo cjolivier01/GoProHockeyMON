@@ -148,41 +148,9 @@ direct-mounted 40 x 40 x 20 mm rear fan, and the current
 and their 10 mm-diameter, nominally 2.5 mm-thick low-profile thumb-nuts.
 Generation temporarily disables the fan-case generator's
 optional 60 mm rear adapter because the 40 mm fan uses the shell's direct
-32 x 32 mm mounting pattern. Using the current angled companion generator,
-the left fan may point from straight ahead through 15 degrees left and the
-right fan from straight ahead through 15 degrees right, always with zero
-vertical tilt. The visible reference pair remains at the mid-range -7.5/+7.5
-degrees, independently of the companion's default angle; a straight pair
-would hide the handed layout. The upper-tray split stays fixed at Y = -40.97508 mm
-to preserve the printed bin and carrier dimensions as the preview angle changes.
-The insert cavity is cut from live source builds every 1.25
-degrees from 0 through 15 degrees on each side, plus a 0.05 mm interpolation
-allowance. The farthest cover corner moves less than the 1 mm running clearance
-between each sample and the midpoint to its neighbor. Each shell, fan, cover, and
-cable exit uses its sampled pad transform. Temporary source settings are
-restored even when generation fails. The nominal assembly envelope is
-approximately 97.77 x 98.92 x 68.57 mm per assembly at the preview pose.
-Both fit side-by-side with the existing internal width, depth, and height
-unchanged. The angle-capable companion is included in this revision, so a clean
-checkout generates the same handed loadout without editing its default pose.
-
-![Supported handed fan-angle range](renderings/mission1_fan_angle_range.png)
-
-The historical comparison below shows the earlier expansion from 15–30 degrees
-to 0–30 degrees. That revision released 4.47 cm3 of TPU from the cradle walls
-and shared cable mouth; its reported volumes do not describe the current
-0–15-degree insert. The current case envelope, assembly centers, and tray
-dimensions remain preserved. To compare an archived 15–30-degree lower insert
-against the current one, regenerate a scene and run:
-
-```sh
-blender --background --factory-startup --python-exit-code 1 \
-  --python models3d/mission1-field-case/render_mission1_insert_sweep_comparison.py -- \
-  --scene current-case.blend \
-  --baseline-insert previous/mission1_field_case_fan_case_pair_lower_insert_tpu.stl
-```
-
-![Historical comparison: 15–30-degree versus 0–30-degree inserts, before the current 0–15-degree range](renderings/mission1_fan_angle_insert_comparison.png)
+32 x 32 mm mounting pattern. Both cameras use straight rear fans at 0° yaw
+and pitch. Their live assembly profiles determine the insert openings. The
+upper-tray split stays at Y = −40.97508 mm.
 
 The bolt length is resolved from the fan-case geometry rather than represented
 by a generic front allowance. The current captured hex-head bearing seat is at
@@ -207,8 +175,8 @@ cradles rise to 58 mm and engage 54.5 mm of each assembly. Broad, curved support
 masses fill all four spaces beside the rear domes, on the outer sides and
 between cameras. They grow continuously from the deck rather than forming
 thin rings around rectangular voids. The cavity is cut from the evaluated
-meshes of each complete generated assembly: the union of its thirteen curved,
-non-convex XY outlines is expanded by the 1 mm running clearance and extended
+meshes of each complete straight-fan assembly. Its curved XY outline is
+expanded by the 1 mm running clearance and extended
 vertically for straight-up removal. Internal
 shell/grille holes are filled in the cutting profile, preventing TPU posts
 inside hollow components. A 6 mm rolling-diameter cleanup rounds out narrow
@@ -217,9 +185,7 @@ preserving the much larger dome-side curves. No dome dimensions or contour
 points are copied into the field-case generator. Source dimension changes rebuild the mold; changes
 that cannot fit the preserved case fail validation instead of resizing it.
 In addition to the 1 mm running clearance, the back edge of each rectangular
-fan-inlet slot extends **1.5 mm farther outward along every fan axis from 0
-through ±15 degrees**. A dense analytical sweep fills the angles between the
-thirteen live source poses. This accepts a fan that is 1.5 mm deeper than the
+fan-inlet slot extends **1.5 mm farther along the straight fan axis**. This accepts a fan that is 1.5 mm deeper than the
 nominal 20 mm reference without flexing the insert. The camera seats, assembly
 locations, and the case's internal width, depth, and height remain unchanged.
 About 14 mm of assembly remains exposed for lifting. Local 1.4 mm-floor
@@ -232,17 +198,15 @@ The former two 64 x 36 mm wells are joined into one 182 x 36 mm cable bay,
 with no center divider through the bay. Each side still carries a coiled fan
 lead, and the open center accepts the connected 12-inch USB-A Y cable beneath
 two short 45-degree retaining lips. The door holders sit along the front
-perimeter, leaving the coil accessible from above. See [cap and shared cable dimensions](mission1_expanded_case_printing.md#capped-lenses-and-connected-fan-cables)
-for the coil and connector allowances. The modeled fan cable
+perimeter, leaving the coil accessible from above. The modeled fan cable
 centerline is 52 x 28 mm with a 4 mm corner radius, for 153.1 mm of path around
 the loop versus the required 152.4 mm (6 inches). Both bottom-corner exits on
 each fan have an 8 mm-wide, rounded, upward-open relief to that fan's well.
 The two reliefs join in a shared rounded mouth, removing the narrow upright
 strip that separate slots would leave in front of the fan. The broad curved
 dome-side supports remain connected to the outer and center cradle masses.
-Routes use the live sleeve dimensions and absolute `CABLE_NOTCH_OFFSET`, then
-pad transforms every 1.25 degrees from 0 through -15 and 0 through +15.
-Their shared mouths cover every live source pose. Each lead passes beneath its cover
+Routes use the live sleeve dimensions and absolute `CABLE_NOTCH_OFFSET`.
+Each lead passes beneath its cover
 before descending into the well; it no longer loops over the fan. There is
 approximately 12.9 mm between the cover bottom and the cradle's cavity floor,
 not an empty 13 mm layer beneath the entire loadout. The insert sits directly
@@ -275,14 +239,8 @@ leave 7 mm proud, and use the same 0.15 mm local retention. Their floors are
 25.56 mm above the insert underside and their retaining rims reach 36.56 mm.
 Each sideways door now tops out at 43.56 mm, exactly level with the top of its
 adjacent inserted battery and 11.76 mm above the previous door position.
-The raised door pockets change only the lower TPU insert. The earlier
-0–30-degree range required local cover-clearance passages with inward return
-walls at the front tray's rear rim. With the current 0–15-degree range and
-preserved tray split, the cover-clearance envelope misses the bin entirely,
-so the regenerated bin retains its ordinary rear wall. The tray outer
-dimensions, case shell, camera seats, lid pad, and lids remain unchanged.
-Existing trays remain compatible; reprint the lower insert for the revised
-fan sweep. In the expanded case, the mount tray and organizer remain reusable.
+The compact camera insert retains the perimeter door holders and the tray split.
+The straight cover clears the ordinary rear wall of the bin.
 
 ![Perimeter battery-door pockets](renderings/mission1_shared_cable_retaining_lips.png)
 
@@ -323,7 +281,7 @@ Across the complete handed fan-angle range, the rear tray's nominal usable
 interior remains 217 x 106.98 x 23.13 mm (537 mL); the front tray's remains
 217 x 26.52 x 50.84 mm (293 mL). Together they provide approximately 830 mL
 to the rims, before allowing for rounded corners and the open finger scallops.
-The current 0–15-degree sweep needs no local cover-clearance passages or inward
+The straight rear fan needs no local cover-clearance passages or inward
 return walls in the bin; their displacement is zero. The tray split and every
 outer dimension remain unchanged.
 The legacy `overhead_carrier` filename now contains the complete shallow rear
@@ -380,10 +338,7 @@ blender --background --factory-startup --threads 8 --python-exit-code 1 \
 Do not stack any of these four alternate parts with a dual-fan-loadout insert.
 
 The exact references are built directly from the current local fan-case,
-MISSION 1 dummy, and wrapping-cover generators. The production Make target
-builds fifty complete fan-case source poses to form the two handed sweeps
-and checks every pose against the fixed case/tray stack, both cable exits, and
-the rigid case base, for 100 angle/exit configurations. The visible loadout includes two cameras,
+MISSION 1 dummy, and wrapping-cover generators. The build checks each of the two straight assemblies and all four bottom cable exits. The visible loadout includes two cameras,
 two direct 40 x 40 x 20 mm fans, two wrapping covers, six
 M3 x 40 bolts, six 10 mm thumb-nuts, two batteries, two battery doors, both
 cable coils, and both PWM plugs for fit, guide engagement, retention, and
@@ -402,15 +357,9 @@ A source change that no longer fits the preserved shell fails generation
 instead of silently producing an incompatible storage insert.
 
 Finished-mesh probes check both visible fans' seating planes, all eight
-shell-pad corners, and both cover grille planes against their handed mount
-transforms. The swept profile and cable checks use every 1.25-degree live
-source pose from 0 through 15 degrees on both sides. The rear-depth band uses
-a 0.05-degree analytical sweep with segment hulls between samples. The tray
-notch regression runs 602 handed cover checks at 0.05-degree spacing, covering
-601 distinct poses because both sides share the straight one; it measures its
-minimum 0.7 mm running clearance and verifies the finished rear wall. Where a
-notch is required, it instead checks the 2 mm inward return. Run the handed-loadout regression,
-including intentional bad fan placement, an intentionally blocked door-removal
+shell-pad corners, and both cover grille planes against the straight mount axis.
+The tray check verifies the 0.7 mm running clearance and the finished rear wall.
+Run the loadout regression, including intentional bad fan placement, an intentionally blocked door-removal
 path, and source-setting restoration after a build failure, with:
 
 ```sh

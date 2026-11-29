@@ -9,6 +9,8 @@ import json
 from pathlib import Path
 import sys
 
+from mathutils import Euler, Vector
+
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import mission1_field_case_blender as case
 from check_mission1_field_case_latch import validate_fixed_part_compatibility
@@ -22,6 +24,27 @@ def must_reject(action, expected):
         print('LID_LIP_HINGE_REGRESSION_REJECTED', str(error), flush=True)
     else:
         raise AssertionError(f'Regression accepted: {expected}')
+
+
+def check_open_bearing_faces(base, lid):
+    """Measure the actual mating surfaces near all four corners and the center."""
+    angle = case.HINGE_OPEN_SWEEP_MAX_ANGLE_DEGREES
+    assert 100 <= angle <= 105
+    location, rotation = case.installed_lid_pose(angle)
+    to_lid = Euler(rotation).to_matrix().transposed()
+    (y0, z0), (y1, z1) = case.open_stop_face_yz()
+    normal = Vector((0, z1 - z0, y0 - y1)).normalized()
+    for x in case.HINGE_OPEN_STOP_X:
+        for offset in (-.45, 0, .45):
+            for fraction in (.05, .5, .95):
+                world = Vector((x + offset * case.HINGE_OPEN_STOP_WIDTH,
+                                y0 + fraction * (y1 - y0), z0 + fraction * (z1 - z0)))
+                targets = ((base, world, normal),
+                           (lid, to_lid @ (world - Vector(location)), -(to_lid @ normal)))
+                for part, target, inward in targets:
+                    hit, point, _, _ = part.ray_cast(target - inward * .5, inward, distance=1)
+                    if not hit or (point - target).length > .004:
+                        raise ValueError(f"Missing open bearing surface on {part.name} at {world}")
 
 
 def main():
@@ -50,6 +73,8 @@ def main():
         lid = parts[key]
         profile = (case.HINGE_PROFILE_RIGID_SLIDE if key == 'lid'
                    else case.HINGE_PROFILE_TPU_68D_SNAP)
+        if case.EXPANDED_ACCESSORY_STORAGE:
+            check_open_bearing_faces(parts['base'], lid)
         case.validate_built_part(key, lid)
         case.validate_lid_hinge_reinforcement(parts['base'], lid, profile)
         case.validate_built_lid_capture_rails(lid)
@@ -86,6 +111,20 @@ def main():
                     parts['base'], weak, profile), 'Shoulder_Join')
             finally:
                 case.bpy.data.objects.remove(weak, do_unlink=True)
+    if case.EXPANDED_ACCESSORY_STORAGE:
+        # Removing one stop must fail even though the other can still block overtravel.
+        base = parts['base'].copy()
+        base.data = base.data.copy()
+        case.bpy.context.collection.objects.link(base)
+        (y0, z0), (y1, z1) = case.open_stop_face_yz()
+        cutter = case.add_rounded_box('REGRESSION_Missing_Right_Bearing',
+            (case.HINGE_OPEN_STOP_WIDTH + 2, y1 - y0 + 6, z1 - z0 + 2),
+            (case.HINGE_OPEN_STOP_X[-1], (y0 + y1) / 2, (z0 + z1) / 2), bevel=0)
+        case.difference_from(base, cutter)
+        try:
+            must_reject(lambda: check_open_bearing_faces(base, parts['lid']), 'Missing open bearing')
+        finally:
+            case.bpy.data.objects.remove(base, do_unlink=True)
     case.validate_tpu_snap_lid(parts['tpu_snap_lid'])
     case.validate_tpu_hinge_coupon(parts['tpu_hinge_coupon'])
     wide = parts['tpu_snap_lid'].copy()

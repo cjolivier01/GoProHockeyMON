@@ -24,8 +24,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import mission1_field_case_blender as case
 
 
-# Two assemblies x 25 sampled yaw poses x both bottom-corner exits.
-EXPECTED_ROUTE_COUNT = 100
+# Two assemblies x one straight pose x both bottom-corner exits.
+EXPECTED_ROUTE_COUNT = 4
 
 PART_OBJECT_NAMES = {
     "base": "Field_Case_Base",

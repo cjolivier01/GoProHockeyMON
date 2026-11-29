@@ -52,22 +52,26 @@ def main():
             case.bpy.data.objects.remove(obj, do_unlink=True)
 
     check()
+    custom = case.accessory_remote_specs()[0]
+    x, y, _ = custom["center"]
+    width, length, _ = custom["size"]
+    guide = (x + width / 2 + .85, y - length / 2 + 3)
     # Remove one actual nub while preserving the surrounding deep slot walls.
     mutate('accessory_organizer', 'REGRESSION_Missing_Nub', (8.2, 1.2, 3.2),
-           (60.75, -70.05, 139), 'DIFFERENCE', 'retention nub missing')
+           next(case.accessory_remote_nub_specs(custom))['center'], 'DIFFERENCE', 'retention nub missing')
     # Four-corner probes must reject absent or shallow side walls.
     mutate('accessory_organizer', 'REGRESSION_Missing_Side_Wall', (1.5, 3, 22),
-           (69.85, -66.75, 134), 'DIFFERENCE', 'full-depth side support')
+           (*guide, custom['seat'] + 13), 'DIFFERENCE', 'full-depth side support')
     mutate('accessory_organizer', 'REGRESSION_Shallow_Side_Wall', (1.5, 3, 6),
-           (69.85, -66.75, 143), 'DIFFERENCE', 'full-depth side support')
+           (*guide, custom['seat'] + 22), 'DIFFERENCE', 'full-depth side support')
     # Cut the lengthwise guide strips, keeping all squeeze nubs and the four
     # side-support probes intact: the separate tipping check must catch it.
     tipping = parts['accessory_organizer'].copy()
     tipping.data = parts['accessory_organizer'].data.copy()
     case.bpy.context.collection.objects.link(tipping)
-    for x in (55.5, 68.0):
+    for side in (-1, 1):
         tool = case.add_rounded_box('REGRESSION_End_Guide_Tunnel',
-            (0.9, 52, 24), (x, -47, 134.5), bevel=0)
+            (0.9, 52, 24), (x + side * (width / 2 - 1), y, custom['seat'] + 13.5), bevel=0)
         case.difference_from(tipping, tool)
     try:
         must_reject(lambda: check({'accessory_organizer': tipping}),
