@@ -86,8 +86,9 @@ def main():
     base = mesh(case.BASE_STL_NAME, shell)
     lid = mesh(case.LID_STL_NAME, lid_color)
 
-    pin = mesh(case.HINGE_PIN_STL_NAME, (.22, .24, .24, 1))
-    pin.location = (0, 180 + case.HINGE_AXIS_Y, case.BASE_HEIGHT + case.HINGE_PIN_FLAT_CHORD_Z)
+    pin = case.add_cylinder_x("Stainless_Dowel", case.HINGE_ROD_DIAMETER / 2,
+        case.HINGE_ROD_X1 - case.HINGE_ROD_X0, (0, case.HINGE_AXIS_Y, case.BASE_HEIGHT))
+    pin.color = (.47, .49, .49, 1)
 
     def pose(angle):
         location, rotation = case.installed_lid_pose(angle)
@@ -101,28 +102,41 @@ def main():
         closed = view([base, lid], (.3, 1, .44), image, (0, 103, 154), 215)
         pose(case.HINGE_OPEN_SWEEP_MAX_ANGLE_DEGREES)
         opened = view([base, lid], (1, -.35, .18), image)
-        # A physical slice through the right stop exposes the loaded faces.
-        section = []
-        for obj in (base, lid, pin):
-            cut = obj.copy()
-            cut.data = obj.data.copy()
-            bpy.context.collection.objects.link(cut)
-            case.boolean_apply(cut, case.add_rounded_box("Section",
-                (5, 560, 540), (sum(case.lid_hinge_bank_bounds()[-1])/2, 0, 180), bevel=0), "INTERSECT")
-            section.append(cut)
-        stop = view(section, (1, .09, .035), image, (53, 96, 151), 56)
+        def hinge_section(parts, x):
+            # Work on copies so subsequent views use the intact production meshes.
+            section = []
+            for obj in parts:
+                cut = obj.copy()
+                cut.data = obj.data.copy()
+                bpy.context.collection.objects.link(cut)
+                case.boolean_apply(cut, case.add_rounded_box("Hinge_Section",
+                    (4, 560, 540), (x, 0, 180), bevel=0), "INTERSECT")
+                section.append(cut)
+            return section
+
+        last_bank = case.lid_hinge_bank_bounds()[-1]
+        x = sum(last_bank) / 2
+        stop = view(hinge_section([base, lid, pin], x), (1, .09, .035),
+                    image, (x, 96, 151), 56)
         snap = mesh(case.TPU_SNAP_LID_STL_NAME, (.60, .38, .27, 1))
         snap.matrix_world = lid.matrix_world.copy()
-        snap_detail = view([snap, pin], (-.25, .93, -.20), image, (0, case.HINGE_AXIS_Y, case.BASE_HEIGHT + 1), 185)
+        snap_detail = view([snap, pin], (-.25, .93, -.20), image,
+                           (0, case.HINGE_AXIS_Y, case.BASE_HEIGHT + 1), 185)
+        slots = view([base], (.25, 1, .80), image, (0, 94, 152), 183)
+        clip_x = sum(case.tpu_hinge_bank_segments(*last_bank)[-1]) / 2
+        clip = view(hinge_section([snap, pin], clip_x), (1, .05, .02), image,
+                    (clip_x, case.HINGE_AXIS_Y, case.BASE_HEIGHT - 2), 40)
         sheet("mission1_supported_hinge.png", 2, [
             (opened, "Lid resting at 102°", "Side view of the rigid lid and matching base"),
             (closed, "Four supported hinge banks", "Rear view with the rigid lid closed"),
-            (snap_detail, "TPU snap-lid bearings", "Thick snap jaws on the original 151 × 3.8 mm dowel"),
-            (stop, "Heel seated in the rear slot", "Cut through the pin, heel, stop and solid inner wall")])
+            (slots, "Blind slots in the base", "The rear wall continues behind each slot"),
+            (stop, "Heel seated in the rear slot", "Cut through the pin, heel, stop and solid inner wall"),
+            (snap_detail, "TPU snap-lid bearings", "Four banks share the original 151 × 3.8 mm dowel"),
+            (clip, "Section through one snap clip", "Both jaws retain at least 4.6 mm beside the mouth")])
 
         organizer = mesh(case.ACCESSORY_ORGANIZER_STL_NAME, insert_color)
         empty = view([organizer], (.15, -.58, 1.2), image)
-        contents = case.organizer_contents(2, "Battery_", "Cover_")
+        contents = case.organizer_contents("Battery_", "Cover_")
         for obj in contents:
             obj.color = battery_color if obj.name.startswith("Battery") else door_color
         refs = case.create_accessory_reference_mockups(case.make_material("Contents", (.5,.5,.5)))

@@ -72,8 +72,7 @@ def build_loadout(namespace, parts, material):
                 silhouette, minimum.z, tray_z + f.TRAY_HEIGHT + .4)
             f.difference_from(tray, cutter)
             refs.append(obj)
-        refs.extend(f.organizer_contents(len(f.ORGANIZER_BATTERY_POSES),
-                    "REFERENCE_ONLY_Enduro2_", "REFERENCE_ONLY_MISSION1_Battery_Cage_Door_"))
+        refs.extend(f.organizer_contents("REFERENCE_ONLY_Enduro2_", "REFERENCE_ONLY_MISSION1_Battery_Cage_Door_"))
     finally:
         namespace.update(old)
 

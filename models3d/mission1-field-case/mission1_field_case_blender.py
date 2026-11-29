@@ -1644,16 +1644,14 @@ GASKET_INTERLOCK_BOUNDARY_AVOIDANCE = 0
 # lid slides diagonally up/forward off the rod at 70 degrees open.
 HINGE_AXIS_Y = CASE_DEPTH / 2.0 + (7.8 if EXPANDED_ACCESSORY_STORAGE else 3.8)
 HINGE_OUTER_DIAMETER = 10.0
-# Expanded receivers have 6.34 mm of radial material around the pin seat.
+# Expanded receivers have 6.225 mm of radial material around the pin seat.
 HINGE_LID_OUTER_DIAMETER = 17.0 if EXPANDED_ACCESSORY_STORAGE else 9.6
 HINGE_LID_MOUTH_TIP_DISTANCE = 2.4
 HINGE_LID_SEGMENT_END_TRIM = 0.4
 HINGE_LID_ROOT_CASEWARD_OFFSET = 4.2
 HINGE_LID_ROOT_FLOOR_Z = 0.20
 HINGE_LID_ROOT_SPINE_OFFSET = 3.1
-# Continue the expanded lid's shoulder buttress into the roof-side half of
-# each receiver. Keep its outboard edge at the existing mouth tip so the
-# fixed base's swing pockets and the overall print footprint stay unchanged.
+# Continue the expanded shoulder web into the barrel on the roof side.
 HINGE_LID_SHOULDER_JOIN_Z = LID_WALL_HEIGHT - HINGE_LID_OUTER_DIAMETER / 2.0 / math.sqrt(2.0)
 HINGE_LID_RIM_RADIAL_CLEARANCE = 0.7
 HINGE_LID_RIM_AXIAL_CLEARANCE = 0.6
@@ -7122,7 +7120,7 @@ def lid_shoulder_feet():
 
 
 def lid_hinge_bank_bounds():
-    """Return the two trimmed production-lid hinge bank bounds."""
+    """Axial extents of the finished production lid bearings."""
     return tuple(
         (x0 + HINGE_LID_SEGMENT_END_TRIM, x1 - HINGE_LID_SEGMENT_END_TRIM)
         for x0, x1 in HINGE_LID_SEGMENTS
@@ -7243,14 +7241,16 @@ def hinge_slot_loop_yz(
     slot_t0 = -0.2
     slot_t1 = max(HINGE_OUTER_DIAMETER, HINGE_LID_OUTER_DIAMETER) / 2.0 + 0.8
     if profile == HINGE_PROFILE_RIGID_SLIDE:
-        profile_points = (
-            (slot_t0, -HINGE_LID_SLOT_WIDTH / 2.0),
-            *((((2.4, -HINGE_LID_SLOT_WIDTH / 2.0),
-                (slot_t1, -HINGE_LID_SLOT_WIDTH / 2.0 - (slot_t1 - 2.4))))
-              if EXPANDED_ACCESSORY_STORAGE else ((slot_t1, -HINGE_LID_SLOT_WIDTH / 2.0),)),
-            (slot_t1, HINGE_LID_SLOT_WIDTH / 2.0),
-            (slot_t0, HINGE_LID_SLOT_WIDTH / 2.0),
-        )
+        half_width = HINGE_LID_SLOT_WIDTH / 2
+        # Keep a short straight gauge at the bore. Beyond it the roof of the
+        # expanded rigid mouth opens on a 45° ramp for layer support.
+        roof = [(slot_t0, -half_width)]
+        if EXPANDED_ACCESSORY_STORAGE:
+            roof.append((HINGE_LID_MOUTH_TIP_DISTANCE, -half_width))
+            roof.append((slot_t1, -half_width - (slot_t1 - HINGE_LID_MOUTH_TIP_DISTANCE)))
+        else:
+            roof.append((slot_t1, -half_width))
+        profile_points = (*roof, (slot_t1, half_width), (slot_t0, half_width))
     elif profile == HINGE_PROFILE_TPU_68D_SNAP:
         throat_width = (
             TPU_HINGE_SNAP_THROAT_WIDTH
@@ -7488,7 +7488,7 @@ def create_base(material):
         CASE_CORNER_RADIUS + BASE_BUMPER_OUTSET, CASE_CORNER_RADIUS - 0.4,
     ))
 
-    # Leave the original rear hinge bank envelope intact. A continuous bumper
+    # Leave the rear hinge banks clear. A continuous bumper
     # in this region would intersect the receiver's opening/release sweep.
     difference_from(bumper, add_rounded_box(
         "Base_Bumper_Rear_Hinge_Bank_Clearance", (CASE_WIDTH + 20.0, 20.0, 10.0),
@@ -8736,11 +8736,11 @@ def organizer_prism(name, pose, size, z0, z1, radius):
     return translate_object(obj, (x, y, 0))
 
 
-def organizer_contents(battery_count, battery_prefix, door_prefix):
+def organizer_contents(battery_prefix, door_prefix):
     top = FAN_CASE_PAIR_OVERHEAD_STORAGE["organizer_bounds"][5]
     return [organizer_prism(f"{prefix}{i}", pose, size[:2], top - size[2], top, radius)
             for prefix, poses, size, radius in (
-                (battery_prefix, ORGANIZER_BATTERY_POSES[:battery_count],
+                (battery_prefix, ORGANIZER_BATTERY_POSES,
                  (BATTERY_WIDTH, BATTERY_THICKNESS, BATTERY_HEIGHT), 1.6),
                 (door_prefix, ORGANIZER_DOOR_POSES, BATTERY_DOOR_SIZE, 1.3))
             for i, pose in enumerate(poses, 1)]
@@ -9050,13 +9050,14 @@ def validate_mount_tray_air_channels(parts, volume):
 
 def validate_loaded_organizer(parts, refs, volume):
     """Seat and extract every battery and cover with all five remotes and the roll present."""
+    if len(ORGANIZER_BATTERY_POSES) != 2 or len(ORGANIZER_DOOR_POSES) != 2:
+        raise ValueError("The shared organizer needs two battery wells and two individual door wells")
     tray = parts["accessory_organizer"]
-    packed = organizer_contents(len(ORGANIZER_BATTERY_POSES), "TEST_Battery_", "TEST_Cover_")
+    packed = organizer_contents("TEST_Battery_", "TEST_Cover_")
     try:
         validate_accessory_remote_slots(parts, [*refs, *packed], volume)
-        for i, item in enumerate(packed):
-            support = tray
-            if volume(item, support, lift=-.05) < 1 or volume(item, tray, lift=.01) > 1e-5:
+        for item in packed:
+            if volume(item, tray, lift=-.05) < 1 or volume(item, tray, lift=.01) > 1e-5:
                 raise ValueError("Organizer seat or running clearance lost for " + item.name)
             others = [other for other in packed if other != item]
             if any(volume(item, other) > 1e-5 for other in (*refs, *others)):
@@ -10232,12 +10233,12 @@ def create_lid(
     # around X places it on the base's +Y hinge line.  Union each barrel into
     # the complete flared rim, cut a round 4.55 mm receiver, then open that
     # receiver through its rear side with a 4.4 mm slot.  The installed escape
-    # vector remains blocked by the unchanged base through 60 degrees.  At 70
+    # vector remains blocked by the base through 60 degrees.  At 70
     # degrees the lid slides diagonally up/forward off the already-installed 3.8
     # mm base rod. The narrow receiver roofs bridge across their short axial
     # spans; the new shoulder webs carry their roots continuously from the bed.
     if hinge_profile == HINGE_PROFILE_TPU_68D_SNAP:
-        # Both production banks use the exact same constructor as all four
+        # All production banks use the exact same constructor as all four
         # coupon samples, including their independent clips and shared spines.
         for bank_index, (bank_x0, bank_x1) in enumerate(
             lid_hinge_bank_bounds(),
@@ -10288,7 +10289,7 @@ def create_lid(
     # knuckles.  The rod ends inside those faces, so these lid-mounted
     # stops pass outside the rod during drop-on installation and then block
     # axial walk-off in either direction.  Their smaller 6 mm diameter clears
-    # the unchanged base rear wall while remaining deeply bonded into the lid
+    # the base rear wall while remaining deeply bonded into the lid
     # rim around the hinge axis.
     for side, base_outer_face in (
         (-1.0, HINGE_BASE_SEGMENTS[0][0]),
@@ -14077,6 +14078,19 @@ def validate_installed_lid_hinge_release(parts) -> None:
     )
 
 
+def validate_blind_hinge_slot_walls(base):
+    for x0, x1 in lid_hinge_bank_bounds():
+        # Section the remaining wall up to the parting lip behind each
+        # pocket. A through-slot at any bank fails this volumetric gauge.
+        liner = add_rounded_box("Blind_Slot_Inner_Wall_Gauge", (x1-x0, 2.8, 19.9),
+            ((x0+x1)/2, CASE_DEPTH/2 - WALL_THICKNESS + 1.5, BASE_HEIGHT-10), bevel=0)
+        try:
+            if static_objects_overlap(base, liner) < .999 * mesh_object_volume(liner):
+                raise ValueError("Through-hole in rear wall behind lid hinge slot")
+        finally:
+            bpy.data.objects.remove(liner, do_unlink=True)
+
+
 def validate_installed_case_hinge_sweep(parts) -> None:
     """Reject positive-volume base/lid collision through the working sweep."""
     sweep_steps = math.ceil(
@@ -14102,7 +14116,7 @@ def validate_installed_case_hinge_sweep(parts) -> None:
         if overlap > maximum_overlap[0]:
             maximum_overlap = (overlap, open_angle)
         # At exact tangency float32 meshes can report a sub-micron contact sliver
-        # across the two 240 mm² faces. Keep the clearance sweep strict.
+        # across the four bearing faces. Keep the clearance sweep strict.
         tolerance = .002 if EXPANDED_ACCESSORY_STORAGE and sample_index == sweep_steps else 1e-6
         if overlap > tolerance:
             raise ValueError(
@@ -14112,16 +14126,7 @@ def validate_installed_case_hinge_sweep(parts) -> None:
     if EXPANDED_ACCESSORY_STORAGE:
         if HINGE_ROD_X1 - HINGE_ROD_X0 != 151 or HINGE_ROD_DIAMETER != 3.8:
             raise ValueError("Expanded hinge must take the existing stainless dowel")
-        for x0, x1 in lid_hinge_bank_bounds():
-            # Section the remaining wall up to the parting lip behind each
-            # pocket. A through-slot at any bank fails this volumetric gauge.
-            liner = add_rounded_box("Blind_Slot_Inner_Wall_Gauge", (x1-x0, 2.8, 19.9),
-                ((x0+x1)/2, CASE_DEPTH/2 - WALL_THICKNESS + 1.5, BASE_HEIGHT-10), bevel=0)
-            try:
-                if static_objects_overlap(parts["base"], liner) < .999 * mesh_object_volume(liner):
-                    raise ValueError("Through-hole in rear wall behind lid hinge slot")
-            finally:
-                bpy.data.objects.remove(liner, do_unlink=True)
+        validate_blind_hinge_slot_walls(parts["base"])
         # Each slot must independently stop the lid beyond its working sweep.
         location, rotation = installed_lid_pose(HINGE_OPEN_SWEEP_MAX_ANGLE_DEGREES + 1)
         (y0, z0), (y1, z1) = open_stop_face_yz()
@@ -14129,11 +14134,11 @@ def validate_installed_case_hinge_sweep(parts) -> None:
             x = (x0 + x1) / 2
             # A thin witness just behind the designed bearing belongs to the
             # base at rest and is penetrated by the lid during overtravel.
+            inset = .3
+            rise = inset * (z1-z0) / (y1-y0)
             probe = extrude_loop_x("Open_Stop_Contact_Probe",
-                ((y0+.3, z0+(z1-z0)*.3/(y1-y0)+.01),
-                 (y1-.3, z1-(z1-z0)*.3/(y1-y0)+.01),
-                 (y1-.3, z1-(z1-z0)*.3/(y1-y0)+.045),
-                 (y0+.3, z0+(z1-z0)*.3/(y1-y0)+.045)),
+                ((y0 + inset, z0 + rise + .01), (y1 - inset, z1 - rise + .01),
+                 (y1 - inset, z1 - rise + .045), (y0 + inset, z0 + rise + .045)),
                 x - 9, x + 9)
             try:
                 expected = mesh_object_volume(probe)
@@ -14381,7 +14386,7 @@ def validate_lid_hinge_reinforcement(base, lid, profile):
     for index, (x0, x1) in enumerate(lid_hinge_segments(), start=1):
         # A cylinder encloses the rotating barrel through the complete sweep.
         # Growing it radially AND axially by 0.5 mm tests clearance to the
-        # unchanged base, beyond merely checking nominal surface collision.
+        # mating base, beyond merely checking nominal surface collision.
         probe = add_cylinder_x(
             f"TEMPORARY_Lid_Hinge_{index}_Half_mm_Running_Envelope",
             HINGE_LID_OUTER_DIAMETER / 2.0 + 0.5,
@@ -15127,7 +15132,7 @@ def create_fan_case_pair_reference_mockups(
         objects.append(battery)
 
     if EXPANDED_ACCESSORY_STORAGE:
-        packed = organizer_contents(FAN_CASE_BATTERY_COUNT, "REFERENCE_ONLY_Fan_Case_Enduro_Battery_",
+        packed = organizer_contents("REFERENCE_ONLY_Fan_Case_Enduro_Battery_",
                                     "REFERENCE_ONLY_Fan_Case_Battery_Door_")
         for obj in packed:
             assign_material(obj, battery_material)
@@ -19409,8 +19414,7 @@ def validate_3mf_project(path: Path) -> None:
                 box[3] - origin_y,
             )
             if local_box[0] < 18.0 and local_box[2] < 28.0:
-                # The stop towers extend the base bounding box across the
-                # excluded corner. Check the actual projected mesh there.
+                # Check the actual shell silhouette at the excluded bed corner.
                 from shapely.geometry import MultiPoint, box as rectangle
                 dx, dy = translation[0] - origin_x, translation[1] - origin_y
                 excluded = rectangle(-dx, -dy, 18.0 - dx, 28.0 - dy)

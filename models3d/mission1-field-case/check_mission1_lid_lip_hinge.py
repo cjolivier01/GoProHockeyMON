@@ -34,6 +34,10 @@ def check_open_bearing_faces(base, lid):
     to_lid = Euler(rotation).to_matrix().transposed()
     (y0, z0), (y1, z1) = case.open_stop_face_yz()
     normal = Vector((0, z0 - z1, y1 - y0)).normalized()
+    for profile in (case.HINGE_PROFILE_RIGID_SLIDE, case.HINGE_PROFILE_TPU_68D_SNAP):
+        dy, dz = case.lid_hinge_escape_global_yz(angle, profile)
+        if (-normal).dot(Vector((0, dy, dz))) > 1e-5:
+            raise ValueError("Stop reaction pries the lid toward its release path")
     for x0, x1 in case.lid_hinge_bank_bounds():
         x = (x0 + x1) / 2
         for offset in (-.45, 0, .45):
@@ -103,9 +107,9 @@ def main():
             # Reintroduce a local gap in the old shoulder-to-barrel neck.
             # The jaw and plate-root probes still pass; continuity must fail.
             cutter = case.add_rounded_box('REGRESSION_Notched_Hinge_Shoulder',
-                (x1 - x0 - .6, 3.0, 2.0),
+                (x1 - x0 - .6, 19.0, 2.0),
                 (case.LID_DISPLAY_OFFSET_X + (x0 + x1) / 2,
-                 -case.HINGE_AXIS_Y - 1.2, case.LID_DOME_RISE + 2.0), bevel=0)
+                 -case.HINGE_AXIS_Y - 9.0, case.LID_DOME_RISE + 2.0), bevel=0)
             case.difference_from(weak, cutter)
             try:
                 must_reject(lambda: case.validate_lid_hinge_reinforcement(
@@ -125,6 +129,17 @@ def main():
         case.difference_from(base, cutter)
         try:
             must_reject(lambda: check_open_bearing_faces(base, parts['lid']), 'Missing open bearing')
+        finally:
+            case.bpy.data.objects.remove(base, do_unlink=True)
+        base = parts['base'].copy()
+        base.data = base.data.copy()
+        case.bpy.context.collection.objects.link(base)
+        cutter = case.add_rounded_box("REGRESSION_Open_Hinge_Slot",
+            (5, 20, 6), ((x0 + x1) / 2, case.CASE_DEPTH / 2, case.BASE_HEIGHT - 5),
+            bevel=0)
+        case.difference_from(base, cutter)
+        try:
+            must_reject(lambda: case.validate_blind_hinge_slot_walls(base), "Through-hole")
         finally:
             case.bpy.data.objects.remove(base, do_unlink=True)
     case.validate_tpu_snap_lid(parts['tpu_snap_lid'])
