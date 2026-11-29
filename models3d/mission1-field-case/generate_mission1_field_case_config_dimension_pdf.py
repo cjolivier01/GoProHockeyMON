@@ -1467,10 +1467,11 @@ EXACT_DESCRIPTIONS = {
     "BOOLEAN_CLEANUP_DISTANCE": "Merge distance used after each Boolean cut.",
     "FAN_CASE_STORAGE_LAYOUT_DEPTH": "Case depth the fan-case storage layout is drawn for.",
     "CAMERA_PLACEMENTS": "Compact-layout camera placements; expanded dual-fan positions add the storage Y shift.",
-    "BATTERY_CENTERS": "Four compact-layout battery centers; expanded dual-fan positions use six shifted centers.",
+    "BATTERY_CENTERS": "Compact-layout battery centers. Both expanded loadouts store batteries in the upper organizer.",
     "EQUIPMENT_TRAY_INSTALLED_Z": "Compact tray seat and expanded riser bottom above the case-floor datum.",
     "DUAL_FAN_CAMERA_PLACEMENTS": "Resolved expanded dual-fan camera positions and plan rotations.",
-    "DUAL_FAN_BATTERY_CENTERS": "Resolved positions of all six expanded dual-fan battery wells.",
+    "ORGANIZER_BATTERY_POSES": "Two battery centers and planar orientations in the upper organizer.",
+    "ORGANIZER_DOOR_POSES": "Centers and orientations of the two independent door wells in the upper organizer.",
     "DUAL_FAN_TRAY_INSTALLED_Z": "Expanded dual-fan camera tray bottom above the case-floor datum.",
     "DUAL_FAN_RISER_BOTTOM_Z": "Riser bottom on the existing shell ledges, above the case-floor datum.",
     "DUAL_FAN_RISER_TOP_Z": "Riser top supporting the camera tray, above the case-floor datum.",
@@ -1623,7 +1624,7 @@ PART_PATHS = {part: HERE / name for part, name in PART_STLS.items()}
 PART_TITLES = {
     "lens_cap": "MISSION 1 lens cap (TPU for AMS)",
     "dual_cradle": "Dual-fan floor cradle",
-    "dual_camera_tray": "Dual-fan camera / six battery tray",
+    "dual_camera_tray": "Dual-fan camera and cord tray",
     "dual_riser": "Dual-fan tray riser",
     "dual_spacer": "Dual-fan shared-organizer spacer",
     "base": "Case base shell",
@@ -1911,7 +1912,8 @@ PART_ROUTES = (
     (("FAN_CASE_SHARED_", "FAN_CASE_Y_", "FAN_CASE_USB_A_", "FAN_CASE_CABLE_LIP_",
       "FAN_CASE_CABLE_REAR_BEARING_", "FAN_CASE_CABLE_FRONT_BEARING_",
       "FAN_CASE_BATTERY_CENTERS"), "fan_insert"),
-    (("DUAL_FAN_CAMERA_", "DUAL_FAN_BATTERY_", "DUAL_FAN_TRAY_"), "dual_camera_tray"),
+    (("ORGANIZER_BATTERY_", "ORGANIZER_DOOR_"), "organizer"),
+    (("DUAL_FAN_CAMERA_", "DUAL_FAN_CORD_", "DUAL_FAN_TRAY_"), "dual_camera_tray"),
     (("DUAL_FAN_RISER_",), "dual_riser"),
     (("DUAL_FAN_SPACER_",), "dual_spacer"),
     (("DUAL_FAN_MOUNT_",), "dual_camera_tray"),
@@ -2183,6 +2185,8 @@ def dimension_value(entry):
     dimension card, which is what ``--check-sync`` matches the two page crops
     against.
     """
+    if entry.name in ("ORGANIZER_BATTERY_POSES", "ORGANIZER_DOOR_POSES"):
+        return " / ".join(f"({fmt(x)},{fmt(y)})mm {fmt(angle)}°" for x, y, angle in entry.value)
     leaves = entry.leaves
     suffix = UNIT_LABELS[entry.unit]
     if leaves is None:

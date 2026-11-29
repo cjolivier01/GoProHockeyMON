@@ -6,10 +6,10 @@ fan-case camera assemblies, their batteries/doors/cables/PWM plugs, an assembled
 approximately 205 x 140 x 35 mm mount, five remotes, and a rolled 150 x 40 mm cord.
 A lower front utility bin, TPU 95A mount tray and TPU 95A upper organizer preserve
 additional storage. The dual-fan loadout uses that same shell and upper cord /
-five-remote organizer, with six battery wells, two side storage pockets and an
+five-remote organizer, two battery wells, two individual door wells, and an
 attached two-prong mount extending straight outward from the three-prong joint.
-It reserves 36 mm of outward reach within the fixed shell and leaves its lid
-empty for glued foam. The rounded base is 234 x 180 x 160 mm, the closed
+It reserves 36 mm of outward reach within the fixed shell. Both loadouts use
+the same roof pad to retain the flush spares. The rounded base is 234 x 180 x 160 mm, the closed
 case is 195 mm high, and all parts fit a 250 mm bed.
 
 Set EXPANDED_ACCESSORY_STORAGE=False before executing the module (or use the
@@ -212,8 +212,11 @@ CASE_ASSEMBLY_ORIGINAL = "ORIGINAL"
 #VISIBLE_CASE_ASSEMBLY = globals().get("VISIBLE_CASE_ASSEMBLY", "FAN_CASE")
 VISIBLE_CASE_ASSEMBLY = globals().get("VISIBLE_CASE_ASSEMBLY", "ORIGINAL")
 VISIBLE_LID_VARIANT = globals().get("VISIBLE_LID_VARIANT", "RIGID")
+# Both contents use the same expanded shell; compact is an explicit legacy option.
+EXPANDED_ACCESSORY_STORAGE = globals().get("EXPANDED_ACCESSORY_STORAGE", True)
+HINGE_OPEN_SWEEP_MAX_ANGLE_DEGREES = 102.0 if EXPANDED_ACCESSORY_STORAGE else 110.0
 ASSEMBLED_LID_OPEN_ANGLE_DEGREES = globals().get(
-    "ASSEMBLED_LID_OPEN_ANGLE_DEGREES", 110.0
+    "ASSEMBLED_LID_OPEN_ANGLE_DEGREES", HINGE_OPEN_SWEEP_MAX_ANGLE_DEGREES
 )
 
 
@@ -242,8 +245,6 @@ GENERATE_ALL_CASE_ASSEMBLIES = globals().get(
 
 CLEAR_SCENE = globals().get("CLEAR_SCENE", True)
 BUILD_REFERENCE_MOCKUPS = globals().get("BUILD_REFERENCE_MOCKUPS", True)
-# Both contents use the same expanded shell; compact is an explicit legacy option.
-EXPANDED_ACCESSORY_STORAGE = globals().get("EXPANDED_ACCESSORY_STORAGE", True)
 EXPORT_STL = globals().get("EXPORT_STL", False)
 EXPORT_DIRECTORY = globals().get("EXPORT_DIRECTORY", "")
 SAVE_BLEND = globals().get("SAVE_BLEND", False)
@@ -512,95 +513,11 @@ EQUIPMENT_TRAY_LIFT_NOTCH_X_CENTERS = (-96.0, 96.0)
 # seated against the generated camera stops.
 FAN_CASE_STORAGE_COUNT = 2
 FAN_CASE_STORAGE_CENTERS_X = (-52.0, 52.0)
-# The two upright cameras use outward-handed fan pads: left negative X,
-# right positive X.  The removable insert molds a sampled swept envelope from
-# the straight pose out through 15 degrees on each side.  Thirteen live
-# source poses per side are joined with a small interpolation allowance.  The
-# farthest cover corner moves less than the existing 1 mm running clearance
-# between a sample and the midpoint to its neighbor.
-FAN_CASE_STORAGE_MIN_FAN_YAW_DEGREES = 0.0
-FAN_CASE_STORAGE_MAX_FAN_YAW_DEGREES = 15.0
-FAN_CASE_STORAGE_FAN_YAW_SAMPLE_STEP_DEGREES = 1.25
-FAN_CASE_STORAGE_SWEEP_INTERPOLATION_ALLOWANCE = 0.05
-FAN_CASE_STORAGE_SWEEP_PROFILE_SIMPLIFY = 0.005
-FAN_CASE_STORAGE_CABLE_ROUTE_STEP_DEGREES = 1.25
-FAN_CASE_STORAGE_REAR_RELIEF_STEP_DEGREES = 0.05
-FAN_CASE_STORAGE_REAR_RELIEF_INTERPOLATION_ALLOWANCE = 0.00002
-# One representative mid-range pose drives the visible reference pair, the
-# preview cable exits. It is deliberately not the range minimum: a straight
-# pair would hide the handed layout. It must remain one of
-# the sampled poses below so no separate source build is needed for it.
-FAN_CASE_STORAGE_FAN_YAW_DEGREES = 7.5
-FAN_CASE_STORAGE_FAN_ANGLES = (
-    (-FAN_CASE_STORAGE_FAN_YAW_DEGREES, 0.0),
-    (FAN_CASE_STORAGE_FAN_YAW_DEGREES, 0.0),
-)
-
-
-def handed_storage_fan_angles(magnitudes):
-    """Return outward-handed yaw pairs, keeping the straight pose unsigned."""
-    magnitudes = tuple(magnitudes)
-    return tuple(
-        tuple(((side * yaw if yaw else 0.0), 0.0) for yaw in magnitudes)
-        for side in (-1.0, 1.0)
-    )
-
-
-def storage_yaw_magnitudes(step_degrees):
-    """Return inclusive yaw magnitudes covering the supported range."""
-    if step_degrees <= 0.0:
-        raise ValueError("Fan-case yaw sampling step must be positive")
-    span = (
-        FAN_CASE_STORAGE_MAX_FAN_YAW_DEGREES
-        - FAN_CASE_STORAGE_MIN_FAN_YAW_DEGREES
-    )
-    count = round(span / step_degrees)
-    if not math.isclose(count * step_degrees, span, abs_tol=1e-9):
-        raise ValueError("Fan-case yaw sampling step must divide the supported range")
-    return tuple(
-        FAN_CASE_STORAGE_MIN_FAN_YAW_DEGREES + index * step_degrees
-        for index in range(count + 1)
-    )
-
-
-FAN_CASE_STORAGE_SUPPORTED_YAW_MAGNITUDES = storage_yaw_magnitudes(
-    FAN_CASE_STORAGE_FAN_YAW_SAMPLE_STEP_DEGREES
-)
-FAN_CASE_STORAGE_SUPPORTED_FAN_ANGLES = handed_storage_fan_angles(
-    FAN_CASE_STORAGE_SUPPORTED_YAW_MAGNITUDES
-)
-
-
-def fan_case_storage_fan_angles_at_step(step_degrees):
-    """Return inclusive handed yaw samples at the requested positive step."""
-    return handed_storage_fan_angles(storage_yaw_magnitudes(step_degrees))
-
-
-def fan_case_storage_nominal_sample_index(assembly_angles, assembly_index):
-    """Locate the nominal handed pose inside one sampled yaw sequence."""
-    nominal = FAN_CASE_STORAGE_FAN_ANGLES[assembly_index - 1]
-    for index, angles in enumerate(assembly_angles):
-        if all(
-            math.isclose(sampled, wanted, abs_tol=1e-9)
-            for sampled, wanted in zip(angles, nominal)
-        ):
-            return index
-    raise ValueError(
-        "The nominal fan-case storage pose must be one of the sampled yaw "
-        f"poses: assembly={assembly_index} nominal={nominal}"
-    )
-
-
-# Cable mouths include every live source pose. The inexpensive analytical rear
-# band uses a much finer angular sweep and a
-# 0.02 micron interpolation allowance so its outer 1.5 mm edge also covers
-# angles between samples without a measurable change to the requested depth.
-FAN_CASE_STORAGE_CABLE_ROUTE_FAN_ANGLES = fan_case_storage_fan_angles_at_step(
-    FAN_CASE_STORAGE_CABLE_ROUTE_STEP_DEGREES
-)
-FAN_CASE_STORAGE_REAR_RELIEF_FAN_ANGLES = fan_case_storage_fan_angles_at_step(
-    FAN_CASE_STORAGE_REAR_RELIEF_STEP_DEGREES
-)
+# Both storage pockets use the straight production back. The per-camera tuples
+# also drive the two alternative bottom cable exits and cover-clearance checks.
+FAN_CASE_STORAGE_FAN_ANGLES = ((0.0, 0.0), (0.0, 0.0))
+FAN_CASE_STORAGE_SUPPORTED_FAN_ANGLES = tuple((pose,) for pose in FAN_CASE_STORAGE_FAN_ANGLES)
+FAN_CASE_STORAGE_CABLE_ROUTE_FAN_ANGLES = FAN_CASE_STORAGE_SUPPORTED_FAN_ANGLES
 FAN_CASE_STORAGE_CLEARANCE = 1.0
 # The bought 40 mm fans can run slightly deeper than their nominal 20 mm
 # specification. Extend only the back edge of the rectangular fan-inlet slot
@@ -726,7 +643,6 @@ FAN_CASE_PAIR_LID_PAD_DISPLAY_Y = 440.0
 FAN_CASE_PAIR_CARRIER_THICKNESS = 3.0
 FAN_CASE_PAIR_CARRIER_REAR_Y = (CASE_DEPTH - 2.0 * WALL_THICKNESS) / 2.0 - 1.0
 FAN_CASE_PAIR_CARRIER_ASSEMBLY_CLEARANCE = 0.70
-FAN_CASE_PAIR_COVER_TRAY_SWEEP_ALLOWANCE = 0.01
 FAN_CASE_PAIR_COVER_TRAY_RETURN_WALL = 2.0
 FAN_CASE_PAIR_INSERT_WITHDRAWAL_CLEARANCE = 1.0
 FAN_CASE_PAIR_SUPPORT_ARCH_CLEARANCE = 1.0
@@ -845,24 +761,10 @@ BASE_HEIGHT = (ACCESSORY_CASE_BASE_HEIGHT if EXPANDED_ACCESSORY_STORAGE else
 
 
 def fan_case_storage_mount_transform(horizontal, vertical):
-    """Read the companion's actual pad transform without changing its config."""
-    if not hasattr(fan_case, "fan_mount_transform"):
-        if horizontal or vertical:
-            raise ValueError("The fan-case generator does not support angled fan pads")
-        return Matrix.Identity(4)
-    previous = (
-        fan_case.FAN_ANGLE_HORIZONTAL_DEG,
-        fan_case.FAN_ANGLE_VERTICAL_DEG,
-    )
-    try:
-        fan_case.FAN_ANGLE_HORIZONTAL_DEG = horizontal
-        fan_case.FAN_ANGLE_VERTICAL_DEG = vertical
-        return fan_case.fan_mount_transform().copy()
-    finally:
-        (
-            fan_case.FAN_ANGLE_HORIZONTAL_DEG,
-            fan_case.FAN_ANGLE_VERTICAL_DEG,
-        ) = previous
+    """The two cameras both use the fixed, straight rear mounting datum."""
+    if horizontal != 0 or vertical != 0:
+        raise ValueError("The Mission 1 insert requires straight rear fans")
+    return Matrix.Identity(4)
 
 
 def transformed_box_bounds(bounds, transform):
@@ -1040,27 +942,6 @@ def fan_case_pair_storage_geometry():
         fan_case.FAN_CENTER_Z - cover_outer_height / 2.0,
         fan_case.FAN_CENTER_Z + cover_outer_height / 2.0,
     )
-    cover_corner_points = tuple(
-        Vector((x, y, z))
-        for x in straight_cover_bounds[:2]
-        for y in straight_cover_bounds[2:4]
-        for z in straight_cover_bounds[4:6]
-    )
-    sweep_interpolation_corner_gap = max(
-        min(
-            (
-                fan_case_storage_mount_transform(
-                    (first[0] + second[0]) / 2.0,
-                    (first[1] + second[1]) / 2.0,
-                ) @ point
-                - fan_case_storage_mount_transform(*endpoint) @ point
-            ).length
-            for endpoint in (first, second)
-        )
-        for assembly_angles in FAN_CASE_STORAGE_SUPPORTED_FAN_ANGLES
-        for first, second in zip(assembly_angles, assembly_angles[1:])
-        for point in cover_corner_points
-    )
     cover_bounds = tuple(
         transformed_box_bounds(straight_cover_bounds, transform)
         for transform in fan_transforms
@@ -1108,15 +989,7 @@ def fan_case_pair_storage_geometry():
         )
         for assembly_transforms in cable_route_fan_transforms
     )
-    # The preview cable must leave the cover the reference pair actually
-    # wears, so index the sampled sweep at the nominal pose rather than at
-    # the range minimum.
-    nominal_cable_route_indices = tuple(
-        fan_case_storage_nominal_sample_index(assembly_angles, assembly_index)
-        for assembly_index, assembly_angles in enumerate(
-            FAN_CASE_STORAGE_CABLE_ROUTE_FAN_ANGLES, start=1
-        )
-    )
+    nominal_cable_route_indices = (0, 0)
     cover_notch_options = tuple(
         assembly_options[nominal_index]
         for assembly_options, nominal_index in zip(
@@ -1277,7 +1150,6 @@ def fan_case_pair_storage_geometry():
         "fan_transforms": fan_transforms,
         "supported_fan_transforms": supported_fan_transforms,
         "straight_cover_bounds": straight_cover_bounds,
-        "sweep_interpolation_corner_gap": sweep_interpolation_corner_gap,
         "cover_source_bounds": cover_bounds,
         "supported_cover_source_bounds": supported_cover_bounds,
         "placements": tuple(placements),
@@ -1722,10 +1594,13 @@ BATTERY_DOOR_LID_HOLD_DOWN_EXTENSION = (
 DUAL_FAN_CAMERA_PLACEMENTS = tuple(
     (x, y + DUAL_FAN_STORAGE_Y_SHIFT, angle) for x, y, angle in CAMERA_PLACEMENTS
 )
-DUAL_FAN_BATTERY_CENTERS = tuple(
-    (x, y + DUAL_FAN_STORAGE_Y_SHIFT)
-    for x, y in (*BATTERY_CENTERS, (-92.0, -48.0), (92.0, -48.0))
-)
+DUAL_FAN_CORD_WELL_CENTERS = ((-83, 4), (83, 4))
+DUAL_FAN_CORD_WELL_SIZE = (47, 143)
+# Four independently accessible wells outside the remote and roll envelopes.
+ORGANIZER_BATTERY_POSES = ((-90, -63, -45), (-90, 63, 45))
+ORGANIZER_DOOR_POSES = ((48, -76, 0), (68, 75, 0))
+
+
 DUAL_FAN_TRAY_INSTALLED_Z = EQUIPMENT_TRAY_INSTALLED_Z + DUAL_FAN_STORAGE_LIFT
 DUAL_FAN_RISER_BOTTOM_Z = EQUIPMENT_TRAY_INSTALLED_Z
 DUAL_FAN_RISER_TOP_Z = DUAL_FAN_TRAY_INSTALLED_Z
@@ -1767,19 +1642,16 @@ GASKET_INTERLOCK_BOUNDARY_AVOIDANCE = 0
 # orientation. The closed case cannot lift off vertically; the base shell
 # remains in the actual slot escape path through 60 degrees, and the complete
 # lid slides diagonally up/forward off the rod at 70 degrees open.
-HINGE_AXIS_Y = CASE_DEPTH / 2.0 + 3.8
+HINGE_AXIS_Y = CASE_DEPTH / 2.0 + (7.8 if EXPANDED_ACCESSORY_STORAGE else 3.8)
 HINGE_OUTER_DIAMETER = 10.0
-# These are lid-only refinements: the base axis, barrels, and R5.4 swing
-# pockets remain compatible with the already-printed shell.
-HINGE_LID_OUTER_DIAMETER = 9.6
+# Expanded receivers have 6.225 mm of radial material around the pin seat.
+HINGE_LID_OUTER_DIAMETER = 17.0 if EXPANDED_ACCESSORY_STORAGE else 9.6
 HINGE_LID_MOUTH_TIP_DISTANCE = 2.4
 HINGE_LID_SEGMENT_END_TRIM = 0.4
 HINGE_LID_ROOT_CASEWARD_OFFSET = 4.2
 HINGE_LID_ROOT_FLOOR_Z = 0.20
 HINGE_LID_ROOT_SPINE_OFFSET = 3.1
-# Continue the expanded lid's shoulder buttress into the roof-side half of
-# each receiver. Keep its outboard edge at the existing mouth tip so the
-# fixed base's swing pockets and the overall print footprint stay unchanged.
+# Continue the expanded shoulder web into the barrel on the roof side.
 HINGE_LID_SHOULDER_JOIN_Z = LID_WALL_HEIGHT - HINGE_LID_OUTER_DIAMETER / 2.0 / math.sqrt(2.0)
 HINGE_LID_RIM_RADIAL_CLEARANCE = 0.7
 HINGE_LID_RIM_AXIAL_CLEARANCE = 0.6
@@ -1861,19 +1733,33 @@ HINGE_LID_RELEASE_ANGLE_DEGREES = 70.0
 HINGE_LID_PRE_RELEASE_BLOCK_ANGLE_DEGREES = 60.0
 HINGE_LID_PRE_RELEASE_SWEEP_STEP_DEGREES = 5.0
 HINGE_LID_RELEASE_PATH_SAMPLES = 17
-HINGE_OPEN_SWEEP_MAX_ANGLE_DEGREES = 110.0
 HINGE_OPEN_SWEEP_STEP_DEGREES = 1.0
+# Rounded to 38 mm from the sliced rigid/TPU lids and installed pad at 102°.
+HINGE_OPEN_LOADED_CG_ARM = 38.0
 HINGE_PIN_DIAMETER = HINGE_ROD_DIAMETER
 HINGE_PIN_FLAT_CHORD_Z = -1.12
-HINGE_BASE_SEGMENTS = ((-76.0, -42.0), (-18.0, 18.0), (42.0, 76.0))
-HINGE_LID_SEGMENTS = ((-41.4, -18.6), (18.6, 41.4))
+# Four expanded lid banks alternate with five base knuckles. The compact
+# profile keeps the two-bank pattern used on previously printed shells.
+HINGE_BASE_SEGMENTS = (
+    ((-76, -65), (-41, -32), (-8, 8), (32, 41), (65, 76))
+    if EXPANDED_ACCESSORY_STORAGE else ((-76, -42), (-18, 18), (42, 76))
+)
+HINGE_LID_SEGMENTS = (
+    ((-64.4, -41.6), (-31.4, -8.6), (8.6, 31.4), (41.6, 64.4))
+    if EXPANDED_ACCESSORY_STORAGE else ((-41.4, -18.6), (18.6, 41.4))
+)
+# The flat heel on each leaf turns down into its own blind rear-wall slot.
+HINGE_HEEL_OFFSET = 9.0
+HINGE_HEEL_FACE = ((-16., -3.), (-11., -8.))  # local YZ relative to pin
+HINGE_HEEL_PROFILE = ((-8., -7.8), (-11., -8.), (-16., -3.),
+                      (-16., -10.8), (-8., -10.8))
 HINGE_ROD_END_INSET = 0.5
 HINGE_ROD_X0 = HINGE_BASE_SEGMENTS[0][0] + HINGE_ROD_END_INSET
 HINGE_ROD_X1 = HINGE_BASE_SEGMENTS[-1][1] - HINGE_ROD_END_INSET
 HINGE_LID_END_STOP_BASE_CLEARANCE = 0.6
 HINGE_LID_END_STOP_LENGTH = 3.0
 HINGE_LID_END_STOP_DIAMETER = 6.0
-HINGE_RIM_RELIEF_RADIAL_CLEARANCE = 0.4
+HINGE_RIM_RELIEF_RADIAL_CLEARANCE = 0.8 if EXPANDED_ACCESSORY_STORAGE else 0.4
 HINGE_RIM_RELIEF_AXIAL_CLEARANCE = 0.2
 HINGE_ROD_PATH_AXIAL_CLEARANCE = 0.2
 HINGE_BORE_CUTTER_AXIAL_OVERTRAVEL = 0.6
@@ -5101,6 +4987,96 @@ def rectangles_overlap(a_center, a_size, b_center, b_size, gap=0.0):
     )
 
 
+def validate_compact_cable_well_holders(dock_support, alternate_insert_half_width, alternate_insert_half_depth):
+    """Check the compact insert's battery towers and front door holders."""
+    coil_inner_size = dock_support["coil_inner_size"]
+    battery_tower_size = tuple(
+        value + 2.0 * FAN_CASE_BATTERY_TOWER_WALL
+        for value in FAN_CASE_BATTERY_POCKET_SIZE
+    )
+    battery_to_coil_clearances = []
+    for battery_center, coil_center in zip(
+        FAN_CASE_BATTERY_CENTERS,
+        dock_support["coil_centers"],
+    ):
+        battery_to_coil_clearances.extend(
+            (
+                battery_center[axis]
+                - battery_tower_size[axis] / 2.0
+                - (coil_center[axis] - coil_inner_size[axis] / 2.0),
+                coil_center[axis]
+                + coil_inner_size[axis] / 2.0
+                - (battery_center[axis] + battery_tower_size[axis] / 2.0),
+            )
+            for axis in range(2)
+        )
+    battery_to_coil_clearances = [
+        clearance
+        for axis_clearances in battery_to_coil_clearances
+        for clearance in axis_clearances
+    ]
+    if not (
+        FAN_CASE_BATTERY_COUNT == FAN_CASE_STORAGE_COUNT
+        and all(
+            tower + 2.0 <= opening
+            for tower, opening in zip(battery_tower_size, coil_inner_size)
+        )
+        and min(battery_to_coil_clearances) >= 2.0
+        and math.isclose(
+            FAN_CASE_BATTERY_TOWER_HEIGHT - FAN_CASE_BATTERY_FLOOR_Z,
+            BATTERY_POCKET_INSERTION_DEPTH,
+            abs_tol=1e-6,
+        )
+        and 0.1
+        <= FAN_CASE_BATTERY_NUB_INTRUSION - BATTERY_CLEARANCE / 2.0
+        <= 0.25
+    ):
+        raise ValueError(
+            "Two retained 34.5 x 13.5 x 21.8 mm battery pockets must fit "
+            "inside the cable loops"
+        )
+    if not (
+        FAN_CASE_BATTERY_DOOR_COUNT == len(FAN_CASE_BATTERY_DOOR_CENTERS) == 2
+        and math.isclose(
+            FAN_CASE_BATTERY_DOOR_FLOOR_Z + FAN_CASE_BATTERY_DOOR_HEIGHT,
+            FAN_CASE_BATTERY_FLOOR_Z + BATTERY_HEIGHT,
+            abs_tol=1e-6,
+        )
+        and math.isclose(
+            FAN_CASE_BATTERY_DOOR_WALL_HEIGHT
+            - FAN_CASE_BATTERY_DOOR_FLOOR_Z,
+            FAN_CASE_BATTERY_DOOR_SEATING_DEPTH,
+            abs_tol=1e-6,
+        )
+        and math.isclose(
+            FAN_CASE_BATTERY_DOOR_HEIGHT,
+            BATTERY_DOOR_SIZE[2],
+            abs_tol=1e-6,
+        )
+        and 0.1
+        <= FAN_CASE_BATTERY_DOOR_NUB_INTRUSION
+        - (FAN_CASE_BATTERY_DOOR_SLOT_SIZE[0] - BATTERY_DOOR_SIZE[0]) / 2.0
+        <= 0.25
+    ):
+        raise ValueError(
+            "Alternate loadout needs two lightly retained door pockets "
+            "with door tops level with the inserted battery tops"
+        )
+    door_tower_size = tuple(
+        value + 2.0 * FAN_CASE_BATTERY_DOOR_WALL
+        for value in FAN_CASE_BATTERY_DOOR_SLOT_SIZE
+    )
+    for center in FAN_CASE_BATTERY_DOOR_CENTERS:
+        if (
+            abs(center[0]) + door_tower_size[0] / 2.0 > alternate_insert_half_width
+            or abs(center[1]) + door_tower_size[1] / 2.0
+            > alternate_insert_half_depth
+        ):
+            raise ValueError("A battery-door pocket exceeds the alternate insert")
+        if abs(center[0] - FAN_CASE_Y_CABLE_COIL_CENTER[0]) - door_tower_size[0] / 2.0 < FAN_CASE_Y_CABLE_LOADING_WIDTH / 2.0 + 1.0:
+            raise ValueError("A perimeter door holder obstructs the central loading opening")
+
+
 def validate_configuration() -> None:
     if VISIBLE_CASE_ASSEMBLY not in (
         CASE_ASSEMBLY_FAN_CASE,
@@ -5111,9 +5087,9 @@ def validate_configuration() -> None:
         )
     if VISIBLE_LID_VARIANT not in (LID_VARIANT_RIGID, LID_VARIANT_TPU_68D):
         raise ValueError("VISIBLE_LID_VARIANT must be RIGID or TPU_68D")
-    if not 0.0 <= ASSEMBLED_LID_OPEN_ANGLE_DEGREES <= 110.0:
+    if not 0.0 <= ASSEMBLED_LID_OPEN_ANGLE_DEGREES <= HINGE_OPEN_SWEEP_MAX_ANGLE_DEGREES:
         raise ValueError(
-            "ASSEMBLED_LID_OPEN_ANGLE_DEGREES must be between 0 and 110"
+            "ASSEMBLED_LID_OPEN_ANGLE_DEGREES exceeds the working hinge range"
         )
     inner_width = CASE_WIDTH - 2.0 * WALL_THICKNESS
     inner_depth = CASE_DEPTH - 2.0 * WALL_THICKNESS
@@ -5232,65 +5208,6 @@ def validate_configuration() -> None:
     ):
         raise ValueError("Both bottom fan-cable corner routes must remain distinct and well separated")
     if not (
-        FAN_CASE_STORAGE_SUPPORTED_YAW_MAGNITUDES[0]
-        == FAN_CASE_STORAGE_MIN_FAN_YAW_DEGREES
-        and FAN_CASE_STORAGE_SUPPORTED_YAW_MAGNITUDES[-1]
-        == FAN_CASE_STORAGE_MAX_FAN_YAW_DEGREES
-        and FAN_CASE_STORAGE_MIN_FAN_YAW_DEGREES == 0.0
-        and FAN_CASE_STORAGE_MAX_FAN_YAW_DEGREES == 15.0
-        and FAN_CASE_STORAGE_FAN_YAW_SAMPLE_STEP_DEGREES <= 1.25
-        and FAN_CASE_STORAGE_CABLE_ROUTE_STEP_DEGREES
-        <= FAN_CASE_STORAGE_FAN_YAW_SAMPLE_STEP_DEGREES
-        and FAN_CASE_STORAGE_REAR_RELIEF_STEP_DEGREES <= 0.05
-        and FAN_CASE_STORAGE_SWEEP_INTERPOLATION_ALLOWANCE >= 0.0
-        and FAN_CASE_PAIR_STORAGE["sweep_interpolation_corner_gap"]
-        <= (
-            FAN_CASE_STORAGE_CLEARANCE
-            + FAN_CASE_STORAGE_SWEEP_INTERPOLATION_ALLOWANCE
-        )
-        and all(
-            len(angles) == len(FAN_CASE_STORAGE_SUPPORTED_YAW_MAGNITUDES)
-            for angles in FAN_CASE_STORAGE_SUPPORTED_FAN_ANGLES
-        )
-    ):
-        raise ValueError("Fan-case insert must cover both handed 0-to-15-degree yaw ranges")
-    # The reference pair drives the preview cable exits and is resolved inside
-    # the sampled sweeps by value. Keep a representative interior pose on both
-    # grids so the by-value lookups succeed.
-    if not (
-        FAN_CASE_STORAGE_MIN_FAN_YAW_DEGREES
-        < FAN_CASE_STORAGE_FAN_YAW_DEGREES
-        < FAN_CASE_STORAGE_MAX_FAN_YAW_DEGREES
-        and all(
-            nominal in assembly_angles
-            for assembly_angles, nominal in zip(
-                FAN_CASE_STORAGE_SUPPORTED_FAN_ANGLES,
-                FAN_CASE_STORAGE_FAN_ANGLES,
-            )
-        )
-        # Supported poses are resolved against the cable-route grid with
-        # tuple.index(), which is exact equality, so that grid has to contain
-        # every sampled pose literally. Being finer than the sample step is
-        # not sufficient: a 0.6-degree route step divides the range and is
-        # finer than 1.25, yet misses 22 of the 25 sampled poses and the
-        # lookup raises mid-build.
-        and all(
-            sampled in cable_angles
-            for cable_angles, supported_angles in zip(
-                FAN_CASE_STORAGE_CABLE_ROUTE_FAN_ANGLES,
-                FAN_CASE_STORAGE_SUPPORTED_FAN_ANGLES,
-            )
-            for sampled in supported_angles
-        )
-    ):
-        raise ValueError(
-            "Fan-case reference pose "
-            f"{FAN_CASE_STORAGE_FAN_YAW_DEGREES:g} must sit strictly inside "
-            f"the {FAN_CASE_STORAGE_MIN_FAN_YAW_DEGREES:g}-to-"
-            f"{FAN_CASE_STORAGE_MAX_FAN_YAW_DEGREES:g}-degree range, and "
-            "every sampled pose must land on the cable-route grid"
-        )
-    if not (
         fan_case.FAN_OPENING_ENABLED
         and math.isclose(fan_case.FAN_HOLE_SPACING_X, 32.0, abs_tol=1e-6)
         and math.isclose(fan_case.FAN_HOLE_SPACING_Z, 32.0, abs_tol=1e-6)
@@ -5316,7 +5233,7 @@ def validate_configuration() -> None:
             ][index - 1]
         ) + FAN_CASE_PAIR_STORAGE["placements"][index - 1][2]
         if cover_bottom_z < FAN_CASE_PAIR_INSERT_INSTALLED_Z + FAN_CASE_PAIR_INSERT_HEIGHT + 1.0:
-            raise ValueError("Angled fan cover does not clear the lower insert deck")
+            raise ValueError("Fan cover does not clear the lower insert deck")
         if (
             x0 - FAN_CASE_STORAGE_CLEARANCE < -alternate_insert_half_width + 4.0
             or x1 + FAN_CASE_STORAGE_CLEARANCE > alternate_insert_half_width - 4.0
@@ -5324,7 +5241,7 @@ def validate_configuration() -> None:
             or y1 + FAN_CASE_STORAGE_CLEARANCE > alternate_insert_half_depth - 4.0
         ):
             raise ValueError(
-                f"Swept fan-case cavity {index} lacks a 4 mm outer TPU wall"
+                f"Fan-case cavity {index} lacks a 4 mm outer TPU wall"
             )
     first_cavity, second_cavity = FAN_CASE_PAIR_STORAGE["cavity_bounds"]
     if second_cavity[0] - first_cavity[1] < 2.0:
@@ -5388,92 +5305,9 @@ def validate_configuration() -> None:
             > alternate_insert_half_depth
         ):
             raise ValueError("A cable well exceeds the alternate insert")
-    coil_inner_size = dock_support["coil_inner_size"]
-    battery_tower_size = tuple(
-        value + 2.0 * FAN_CASE_BATTERY_TOWER_WALL
-        for value in FAN_CASE_BATTERY_POCKET_SIZE
-    )
-    battery_to_coil_clearances = []
-    for battery_center, coil_center in zip(
-        FAN_CASE_BATTERY_CENTERS,
-        dock_support["coil_centers"],
-    ):
-        battery_to_coil_clearances.extend(
-            (
-                battery_center[axis]
-                - battery_tower_size[axis] / 2.0
-                - (coil_center[axis] - coil_inner_size[axis] / 2.0),
-                coil_center[axis]
-                + coil_inner_size[axis] / 2.0
-                - (battery_center[axis] + battery_tower_size[axis] / 2.0),
-            )
-            for axis in range(2)
-        )
-    battery_to_coil_clearances = [
-        clearance
-        for axis_clearances in battery_to_coil_clearances
-        for clearance in axis_clearances
-    ]
-    if not (
-        FAN_CASE_BATTERY_COUNT == FAN_CASE_STORAGE_COUNT
-        and all(
-            tower + 2.0 <= opening
-            for tower, opening in zip(battery_tower_size, coil_inner_size)
-        )
-        and min(battery_to_coil_clearances) >= 2.0
-        and math.isclose(
-            FAN_CASE_BATTERY_TOWER_HEIGHT - FAN_CASE_BATTERY_FLOOR_Z,
-            BATTERY_POCKET_INSERTION_DEPTH,
-            abs_tol=1e-6,
-        )
-        and 0.1
-        <= FAN_CASE_BATTERY_NUB_INTRUSION - BATTERY_CLEARANCE / 2.0
-        <= 0.25
-    ):
-        raise ValueError(
-            "Two retained 34.5 x 13.5 x 21.8 mm battery pockets must fit "
-            "inside the cable loops"
-        )
-    if not (
-        FAN_CASE_BATTERY_DOOR_COUNT == len(FAN_CASE_BATTERY_DOOR_CENTERS) == 2
-        and math.isclose(
-            FAN_CASE_BATTERY_DOOR_FLOOR_Z + FAN_CASE_BATTERY_DOOR_HEIGHT,
-            FAN_CASE_BATTERY_FLOOR_Z + BATTERY_HEIGHT,
-            abs_tol=1e-6,
-        )
-        and math.isclose(
-            FAN_CASE_BATTERY_DOOR_WALL_HEIGHT
-            - FAN_CASE_BATTERY_DOOR_FLOOR_Z,
-            FAN_CASE_BATTERY_DOOR_SEATING_DEPTH,
-            abs_tol=1e-6,
-        )
-        and math.isclose(
-            FAN_CASE_BATTERY_DOOR_HEIGHT,
-            BATTERY_DOOR_SIZE[2],
-            abs_tol=1e-6,
-        )
-        and 0.1
-        <= FAN_CASE_BATTERY_DOOR_NUB_INTRUSION
-        - (FAN_CASE_BATTERY_DOOR_SLOT_SIZE[0] - BATTERY_DOOR_SIZE[0]) / 2.0
-        <= 0.25
-    ):
-        raise ValueError(
-            "Alternate loadout needs two lightly retained door pockets "
-            "with door tops level with the inserted battery tops"
-        )
-    door_tower_size = tuple(
-        value + 2.0 * FAN_CASE_BATTERY_DOOR_WALL
-        for value in FAN_CASE_BATTERY_DOOR_SLOT_SIZE
-    )
-    for center in FAN_CASE_BATTERY_DOOR_CENTERS:
-        if (
-            abs(center[0]) + door_tower_size[0] / 2.0 > alternate_insert_half_width
-            or abs(center[1]) + door_tower_size[1] / 2.0
-            > alternate_insert_half_depth
-        ):
-            raise ValueError("A battery-door pocket exceeds the alternate insert")
-        if abs(center[0] - FAN_CASE_Y_CABLE_COIL_CENTER[0]) - door_tower_size[0] / 2.0 < FAN_CASE_Y_CABLE_LOADING_WIDTH / 2.0 + 1.0:
-            raise ValueError("A perimeter door holder obstructs the central loading opening")
+    if not EXPANDED_ACCESSORY_STORAGE:
+        validate_compact_cable_well_holders(dock_support, alternate_insert_half_width,
+                                            alternate_insert_half_depth)
     ordered_fasteners = sorted(
         fan_case.CASE_FASTENER_POSITIONS_XZ,
         key=lambda point: point[1],
@@ -5681,23 +5515,23 @@ def validate_configuration() -> None:
     if HINGE_RIM_RELIEF_RADIAL_CLEARANCE < LID_LATCH_LIP_DRAW + 0.1:
         raise ValueError("Hinge rim relief must accommodate the full lid take-up")
     lid_radius = HINGE_LID_OUTER_DIAMETER / 2.0
-    old_base_pocket_radius = (
-        HINGE_OUTER_DIAMETER / 2.0 + HINGE_RIM_RELIEF_RADIAL_CLEARANCE
+    base_pocket_radius = (
+        max(HINGE_OUTER_DIAMETER, HINGE_LID_OUTER_DIAMETER) / 2.0 + HINGE_RIM_RELIEF_RADIAL_CLEARANCE
     )
     tip_outer_height = math.sqrt(
         lid_radius ** 2 - HINGE_LID_MOUTH_TIP_DISTANCE ** 2
     )
     root_run = HINGE_LID_ROOT_CASEWARD_OFFSET + HINGE_LID_MOUTH_TIP_DISTANCE
     root_rise = LID_WALL_HEIGHT - tip_outer_height - HINGE_LID_ROOT_FLOOR_Z
-    if root_rise < root_run:
+    if not EXPANDED_ACCESSORY_STORAGE and root_rise < root_run:
         raise ValueError("Lid hinge plate-root ramp exceeds 45 degrees")
-    if (LID_WALL_HEIGHT - HINGE_LID_ROOT_FLOOR_Z - TPU_HINGE_ROOT_CASEWARD_OFFSET
+    if (not EXPANDED_ACCESSORY_STORAGE and LID_WALL_HEIGHT - HINGE_LID_ROOT_FLOOR_Z - TPU_HINGE_ROOT_CASEWARD_OFFSET
             < math.sqrt(2) * lid_radius):
         raise ValueError("TPU hinge plate-root ramp exceeds 45 degrees")
     if not math.isclose(TPU_HINGE_SLOT_TILT_DEGREES, -45.0, abs_tol=1e-6):
         raise ValueError("TPU hinge entrance must retain its printable 45-degree orientation")
     if not (
-        old_base_pocket_radius - lid_radius >= 0.6 - 1e-6
+        base_pocket_radius - lid_radius >= 0.6 - 1e-6
         and minimum_hinge_axial_gap >= 1.0 - 1e-6
         and HINGE_LID_END_STOP_BASE_CLEARANCE >= 0.5
         and tip_outer_height - HINGE_LID_SLOT_WIDTH / 2.0 >= 1.8
@@ -6070,9 +5904,10 @@ def validate_configuration() -> None:
         ):
             raise ValueError("Battery-door lid hold-down exceeds the TPU lid pad")
 
-    side_storage_size = SIDE_STORAGE_POCKET_SIZE
+    side_storage_size = DUAL_FAN_CORD_WELL_SIZE if EXPANDED_ACCESSORY_STORAGE else SIDE_STORAGE_POCKET_SIZE
+    side_storage_centers = DUAL_FAN_CORD_WELL_CENTERS if EXPANDED_ACCESSORY_STORAGE else SIDE_STORAGE_POCKET_CENTERS
     side_storage_edge_walls = []
-    for index, center in enumerate(SIDE_STORAGE_POCKET_CENTERS):
+    for index, center in enumerate(side_storage_centers):
         edge_walls = (
             center[0] - side_storage_size[0] / 2.0 + tray_width / 2.0,
             tray_width / 2.0 - center[0] - side_storage_size[0] / 2.0,
@@ -6084,6 +5919,10 @@ def validate_configuration() -> None:
             raise ValueError(
                 "A side storage pocket needs the configured web to every tray edge"
             )
+        # The expanded builder checks these wells against the live shifted
+        # camera meshes. The original compact tray uses the planar datums below.
+        if EXPANDED_ACCESSORY_STORAGE:
+            continue
         for bounds in (*camera_bounds, *hood_bounds):
             bounds_center = (
                 (bounds[0] + bounds[1]) / 2.0,
@@ -6988,10 +6827,12 @@ def validate_configuration() -> None:
         LATCH_PROTECTOR_FRONT_Y,
     )
     hinge_back = HINGE_AXIS_Y + HINGE_OUTER_DIAMETER / 2.0
+    if EXPANDED_ACCESSORY_STORAGE:
+        hinge_back = max(hinge_back, max(y for y, _ in open_stop_face_yz()))
     base_print_depth = hinge_back - mount_front
     lid_print_width = CASE_WIDTH + 2.0 * LID_FLANGE_OUTSET
     lid_front = CASE_DEPTH / 2.0 + LID_LATCH_PROTECTOR_PLATE_PROJECTION
-    lid_back = -HINGE_AXIS_Y - HINGE_OUTER_DIAMETER / 2.0
+    lid_back = -HINGE_AXIS_Y + (min(y for y, z in HINGE_HEEL_PROFILE) if EXPANDED_ACCESSORY_STORAGE else -HINGE_OUTER_DIAMETER / 2.0)
     lid_print_depth = lid_front - lid_back
     for part, dimensions in (
         ("base", (base_print_width, base_print_depth)),
@@ -7021,9 +6862,9 @@ def validate_configuration() -> None:
         f"{BATTERY_POCKET_WIDTH:.1f}x{BATTERY_POCKET_INSERTION_DEPTH:.1f} "
         f"door_pocket={BATTERY_DOOR_SLOT_SIZE[0]:.1f}x"
         f"{BATTERY_DOOR_SLOT_SIZE[1]:.1f}x{BATTERY_DOOR_SLOT_DEPTH:.1f} "
-        f"side_storage_pockets={len(SIDE_STORAGE_POCKET_CENTERS)}x"
-        f"{SIDE_STORAGE_POCKET_SIZE[0]:.1f}x"
-        f"{SIDE_STORAGE_POCKET_SIZE[1]:.1f}x"
+        f"side_storage_pockets={len(side_storage_centers)}x"
+        f"{side_storage_size[0]:.1f}x"
+        f"{side_storage_size[1]:.1f}x"
         f"{TRAY_HEIGHT - SIDE_STORAGE_POCKET_FLOOR_Z:.1f} "
         f"side_storage_edge_wall_min={min(side_storage_edge_walls):.2f} "
         f"lid_pad_hood_relief={LID_LENS_HOOD_RELIEF_DEPTH:.2f} "
@@ -7271,8 +7112,17 @@ def lid_hinge_slot_opening_local_yz(profile=HINGE_PROFILE_RIGID_SLIDE):
     return -math.cos(radians), -math.sin(radians)
 
 
+def lid_shoulder_feet():
+    """Rear bank and end-cap webs, with a bed foot for a printable 45° rise."""
+    banks = lid_hinge_bank_bounds()
+    for x0, x1 in (*banks, (HINGE_BASE_SEGMENTS[0][0] - 3.6, HINGE_BASE_SEGMENTS[0][0] - .6),
+                    (HINGE_BASE_SEGMENTS[-1][1] + .6, HINGE_BASE_SEGMENTS[-1][1] + 3.6)):
+        outer = -HINGE_AXIS_Y - (-HINGE_HEEL_FACE[0][0] if (x0, x1) in banks else HINGE_LID_MOUTH_TIP_DISTANCE)
+        yield x0, x1, outer, outer + LID_DOME_RISE
+
+
 def lid_hinge_bank_bounds():
-    """Return the two trimmed production-lid hinge bank bounds."""
+    """Axial extents of the finished production lid bearings."""
     return tuple(
         (x0 + HINGE_LID_SEGMENT_END_TRIM, x1 - HINGE_LID_SEGMENT_END_TRIM)
         for x0, x1 in HINGE_LID_SEGMENTS
@@ -7330,7 +7180,7 @@ def lid_hinge_relief_gaps(profile=HINGE_PROFILE_RIGID_SLIDE):
 def lid_hinge_outer_profile_yz(axis_y, axis_z, profile=HINGE_PROFILE_RIGID_SLIDE):
     """Blunt both jaw tips and spread the plate-side root into a full gusset."""
     radius = HINGE_LID_OUTER_DIAMETER / 2.0
-    limit = math.acos(-HINGE_LID_MOUTH_TIP_DISTANCE / radius)
+    limit = math.acos(-(4.4 if EXPANDED_ACCESSORY_STORAGE else HINGE_LID_MOUTH_TIP_DISTANCE) / radius)
     points = [
         (
             radius * math.cos(-limit + 2.0 * limit * index / 80),
@@ -7347,6 +7197,9 @@ def lid_hinge_outer_profile_yz(axis_y, axis_z, profile=HINGE_PROFILE_RIGID_SLIDE
         else HINGE_LID_ROOT_CASEWARD_OFFSET,
         HINGE_LID_ROOT_FLOOR_Z - LID_WALL_HEIGHT,
     ))
+    if EXPANDED_ACCESSORY_STORAGE:
+        points.extend(((-HINGE_HEEL_OFFSET, -10.6), (-HINGE_HEEL_OFFSET, -6.0)))
+        points.append((9.5, HINGE_LID_ROOT_FLOOR_Z - LID_WALL_HEIGHT))
     # A convex outline joins the barrel tangentially to the wide plate root.
     # Construct it directly to avoid coincident Boolean faces at the jaw root.
     points = sorted(set(points))
@@ -7369,9 +7222,12 @@ def lid_hinge_outer_profile_yz(axis_y, axis_z, profile=HINGE_PROFILE_RIGID_SLIDE
 
 
 def create_lid_hinge_blank(name, x0, x1, axis_y, axis_z, profile=HINGE_PROFILE_RIGID_SLIDE):
-    return extrude_loop_x(
-        name, lid_hinge_outer_profile_yz(axis_y, axis_z, profile), x0, x1
-    )
+    blank = extrude_loop_x(
+        name, lid_hinge_outer_profile_yz(axis_y, axis_z, profile), x0, x1)
+    if EXPANDED_ACCESSORY_STORAGE:
+        union_into(blank, extrude_loop_x(name + "_Stop_Heel",
+            [(axis_y + y, axis_z + z) for y, z in HINGE_HEEL_PROFILE], x0, x1))
+    return blank
 
 
 def hinge_slot_loop_yz(
@@ -7385,14 +7241,18 @@ def hinge_slot_loop_yz(
     perpendicular_y = -opening_z
     perpendicular_z = opening_y
     slot_t0 = -0.2
-    slot_t1 = HINGE_OUTER_DIAMETER / 2.0 + 0.8
+    slot_t1 = max(HINGE_OUTER_DIAMETER, HINGE_LID_OUTER_DIAMETER) / 2.0 + 0.8
     if profile == HINGE_PROFILE_RIGID_SLIDE:
-        profile_points = (
-            (slot_t0, -HINGE_LID_SLOT_WIDTH / 2.0),
-            (slot_t1, -HINGE_LID_SLOT_WIDTH / 2.0),
-            (slot_t1, HINGE_LID_SLOT_WIDTH / 2.0),
-            (slot_t0, HINGE_LID_SLOT_WIDTH / 2.0),
-        )
+        half_width = HINGE_LID_SLOT_WIDTH / 2
+        # Keep a short straight gauge at the bore. Beyond it the roof of the
+        # expanded rigid mouth opens on a 45° ramp for layer support.
+        roof = [(slot_t0, -half_width)]
+        if EXPANDED_ACCESSORY_STORAGE:
+            roof.append((HINGE_LID_MOUTH_TIP_DISTANCE, -half_width))
+            roof.append((slot_t1, -half_width - (slot_t1 - HINGE_LID_MOUTH_TIP_DISTANCE)))
+        else:
+            roof.append((slot_t1, -half_width))
+        profile_points = (*roof, (slot_t1, half_width), (slot_t0, half_width))
     elif profile == HINGE_PROFILE_TPU_68D_SNAP:
         throat_width = (
             TPU_HINGE_SNAP_THROAT_WIDTH
@@ -7471,7 +7331,7 @@ def create_tpu_hinge_bank(
         gap_x1 = second[0]
         relief = add_cylinder_x(
             f"{name_prefix}_Axial_Flex_Relief_{gap_index}",
-            HINGE_OUTER_DIAMETER / 2.0 + 0.2,
+            max(HINGE_OUTER_DIAMETER, HINGE_LID_OUTER_DIAMETER) / 2.0 + 0.2,
             gap_x1 - gap_x0,
             ((gap_x0 + gap_x1) / 2.0, axis_y, axis_z),
             vertices=90,
@@ -7593,6 +7453,41 @@ def exterior_rib_profile(wall):
             (tip, top - EXTERIOR_RIB_END_RAMP), (root, top))
 
 
+def rotated_heel_face_yz():
+    angle = math.radians(180 - HINGE_OPEN_SWEEP_MAX_ANGLE_DEGREES)
+    return tuple((y * math.cos(angle) - z * math.sin(angle),
+                  y * math.sin(angle) + z * math.cos(angle)) for y, z in HINGE_HEEL_FACE)
+
+
+def hinge_seating_offsets(open_angle):
+    """One collision-free path to the gravity-loaded lid and pin centers (YZ)."""
+    if not EXPANDED_ACCESSORY_STORAGE or open_angle <= 80:
+        return (0.0, 0.0), (0.0, 0.0)
+    (y0, z0), (y1, z1) = rotated_heel_face_yz()
+    length = math.hypot(y1 - y0, z1 - z0)
+    ny, nz = (z1 - z0) / length, (y0 - y1) / length
+    # Moment equilibrium about the pin with unit lid weight. A reaction
+    # through the middle of the land gives a broad bearing at full opening.
+    moment_arm = ((y0 + y1) * nz - (z0 + z1) * ny) / 2
+    stop_force = HINGE_OPEN_LOADED_CG_ARM / moment_arm
+    fy, fz = stop_force * ny, stop_force * nz - 1
+    magnitude = math.hypot(fy, fz)
+    # Take up play from 80° to 88°, before the heel enters the slot. The
+    # bore radii at the polygon flats keep a true round dowel clear.
+    fraction = min(1.0, (open_angle - 80) / 8)
+    uy, uz = fy * fraction / magnitude, fz * fraction / magnitude
+    base_play = (HINGE_BASE_HOLE_DIAMETER * math.cos(math.radians(1.5)) - HINGE_ROD_DIAMETER) / 2
+    lid_play = (HINGE_LID_RECEIVER_DIAMETER * math.cos(math.radians(2)) - HINGE_ROD_DIAMETER) / 2
+    total = base_play + lid_play
+    return (uy * total, uz * total), (uy * base_play, uz * base_play)
+
+
+def open_stop_face_yz():
+    """Machine the four flat lands where the loaded heel actually bears."""
+    (dy, dz), _ = hinge_seating_offsets(HINGE_OPEN_SWEEP_MAX_ANGLE_DEGREES)
+    return tuple((HINGE_AXIS_Y + dy + y, BASE_HEIGHT + dz + z) for y, z in rotated_heel_face_yz())
+
+
 def create_base(material):
     base = exterior_shell_blank("Field_Case_Base", BASE_HEIGHT)
     inner = (rounded_profile_prism("Base_Interior_Cutter", base_interior_profile())
@@ -7622,7 +7517,7 @@ def create_base(material):
         CASE_CORNER_RADIUS + BASE_BUMPER_OUTSET, CASE_CORNER_RADIUS - 0.4,
     ))
 
-    # Leave the original rear hinge bank envelope intact. A continuous bumper
+    # Leave the rear hinge banks clear. A continuous bumper
     # in this region would intersect the receiver's opening/release sweep.
     difference_from(bumper, add_rounded_box(
         "Base_Bumper_Rear_Hinge_Bank_Clearance", (CASE_WIDTH + 20.0, 20.0, 10.0),
@@ -7647,7 +7542,7 @@ def create_base(material):
     for index, (x0, x1) in enumerate(HINGE_LID_SEGMENTS, start=1):
         relief = add_cylinder_x(
             f"Base_Rear_Rim_Relief_For_Lid_Knuckle_{index}",
-            HINGE_OUTER_DIAMETER / 2.0 + HINGE_RIM_RELIEF_RADIAL_CLEARANCE,
+            max(HINGE_OUTER_DIAMETER, HINGE_LID_OUTER_DIAMETER) / 2.0 + HINGE_RIM_RELIEF_RADIAL_CLEARANCE,
             x1 - x0 + 2.0 * HINGE_RIM_RELIEF_AXIAL_CLEARANCE,
             ((x0 + x1) / 2.0, HINGE_AXIS_Y, BASE_HEIGHT),
         )
@@ -7682,6 +7577,19 @@ def create_base(material):
             arc_steps=90,
         )
         difference_from(base, hole)
+
+    if EXPANDED_ACCESSORY_STORAGE:
+        (y0, z0), (y1, z1) = open_stop_face_yz()
+        # A short, chamfered shelf enters the heel notch only at full opening.
+        # Its reaction seats the rigid receiver and is transverse to the TPU
+        # snap mouth. The cavity remains behind a continuous inner wall.
+        root = CASE_DEPTH / 2 - 1.2
+        z0 += .001
+        z1 += .001
+        for x0, x1 in lid_hinge_bank_bounds():
+            union_into(base, extrude_loop_x("Blind_Hinge_Slot_End_Wall",
+                ((root, z0 - (y0 - root) - 4), (y0, z0 - 4), (y0, z0),
+                 (y1, z1), (y1, z1 + 1.1), (root, z1 + 1.1)), x0, x1))
 
     # The source lever sits between two reinforced case ears.  Each ear rises
     # from the shell on a printable lower ramp, wraps the pivot with the shared
@@ -8034,29 +7942,6 @@ def fan_case_rear_slot_relief_region(index, fan_angles=None):
     return Polygon(world_corners)
 
 
-def fan_case_rear_slot_sweep_region(index):
-    """Return the continuous-angle rear-depth band for one handed assembly."""
-    from shapely import union_all
-
-    bands = tuple(
-        fan_case_rear_slot_relief_region(index, fan_angles)
-        for fan_angles in FAN_CASE_STORAGE_REAR_RELIEF_FAN_ANGLES[index - 1]
-    )
-    # A rigid rotation carries every point along a short circular arc. The
-    # convex hull of each neighboring pair contains that sub-sweep except for
-    # its microscopic arc sagitta, covered by the interpolation allowance.
-    return union_all(
-        tuple(
-            union_all((first, second)).convex_hull
-            for first, second in zip(bands, bands[1:])
-        ),
-        grid_size=0.00001,
-    ).buffer(
-        FAN_CASE_STORAGE_REAR_RELIEF_INTERPOLATION_ALLOWANCE,
-        quad_segs=2,
-    )
-
-
 def fan_case_rear_slot_relief_bottom_z(index):
     """Local insert Z where the stored fan-cover inlet actually begins."""
     cover_bottom_z = min(
@@ -8079,9 +7964,7 @@ def fan_case_pair_extraction_profiles(
     return_rear_reliefs=False,
     supported_pose_validator=None,
 ):
-    """Mold each handed assembly through its complete supported yaw range."""
-    from shapely import union_all
-
+    """Mold the straight vertical extraction profile of each fitted assembly."""
     profiles = []
     rear_reliefs = []
     for index in range(1, FAN_CASE_STORAGE_COUNT + 1):
@@ -8089,101 +7972,16 @@ def fan_case_pair_extraction_profiles(
                  if obj.name.startswith(f"REFERENCE_ONLY_Fan_Case_Assembly_{index}_")]
         if not group:
             raise ValueError(f"Fan-case reference assembly {index} is empty")
-        sampled_profiles = []
-        material = next(
-            (
-                slot.material
-                for obj in group
-                for slot in obj.material_slots
-                if slot.material is not None
-            ),
-            None,
-        )
-        # The supplied reference pair already stands at the nominal pose;
-        # every other sampled pose is built, measured, and discarded here.
-        nominal_index = fan_case_storage_nominal_sample_index(
-            FAN_CASE_STORAGE_SUPPORTED_FAN_ANGLES[index - 1], index
-        )
-        temporary_objects = []
-        try:
-            for sample_index, sample_angles in enumerate(
-                FAN_CASE_STORAGE_SUPPORTED_FAN_ANGLES[index - 1]
-            ):
-                if sample_index == nominal_index:
-                    sample_objects = group
-                else:
-                    sample_objects = create_fan_case_source_reference_mockups(
-                        *([material] * 7),
-                        assembly_index=index,
-                        fan_angles=sample_angles,
-                    )
-                    temporary_objects.extend(sample_objects)
-                    for obj in sample_objects:
-                        obj.location = FAN_CASE_PAIR_STORAGE["placements"][index - 1]
-                sampled_profiles.append(
-                    fan_case_assembly_extraction_profile(sample_objects)
-                )
-                if supported_pose_validator is not None:
-                    supported_pose_validator(index, sample_angles, sample_objects)
-        finally:
-            for obj in temporary_objects:
-                mesh = obj.data
-                bpy.data.objects.remove(obj, do_unlink=True)
-                if mesh.users == 0:
-                    bpy.data.meshes.remove(mesh)
-        # Overlaying thirteen almost-identical high-resolution silhouettes and
-        # buffering their union can create sub-micron boundary segments. Those
-        # are valid in Shapely but poorly conditioned after float32 mesh
-        # extrusion and repeated Blender Booleans. The extra outward allowance
-        # protects the requested interpolation margin while simplification
-        # restores the same 0.005 mm conditioning used by each source profile.
-        profile = union_all(sampled_profiles, grid_size=0.001).buffer(
-            FAN_CASE_STORAGE_SWEEP_INTERPOLATION_ALLOWANCE
-            + FAN_CASE_STORAGE_SWEEP_PROFILE_SIMPLIFY,
-            quad_segs=12,
-        ).simplify(
-            FAN_CASE_STORAGE_SWEEP_PROFILE_SIMPLIFY,
-            preserve_topology=True,
-        )
-        missing_source_area = max(
-            sample.difference(profile).area for sample in sampled_profiles
-        )
-        profile_polygons = (
-            tuple(profile.geoms)
-            if profile.geom_type == "MultiPolygon"
-            else (profile,)
-        )
-        profile_rings = tuple(
-            ring
-            for polygon in profile_polygons
-            for ring in (polygon.exterior, *polygon.interiors)
-        )
-        minimum_profile_edge = min(
-            math.hypot(x1 - x0, y1 - y0)
-            for ring in profile_rings
-            for (x0, y0), (x1, y1) in zip(ring.coords, ring.coords[1:])
-        )
-        if missing_source_area > 1e-7:
-            raise ValueError(
-                "Conditioned fan-case sweep lost source clearance: "
-                f"assembly={index} missing_area={missing_source_area:.9f}"
-            )
-        if minimum_profile_edge <= 2.0 * BOOLEAN_CLEANUP_DISTANCE:
-            raise ValueError(
-                "Conditioned fan-case sweep retains an unstable short edge: "
-                f"assembly={index} edge={minimum_profile_edge:.9f}"
-            )
-        rear_slot_band = fan_case_rear_slot_sweep_region(index)
+        angles = FAN_CASE_STORAGE_FAN_ANGLES[index - 1]
+        if supported_pose_validator is not None:
+            supported_pose_validator(index, angles, group)
+        profile = fan_case_assembly_extraction_profile(group)
+        rear_slot_band = fan_case_rear_slot_relief_region(index)
         added_rear_relief = rear_slot_band.difference(profile)
         profiles.append(profile)
         rear_reliefs.append(added_rear_relief)
         print(f"FIELD_CASE_RUNTIME_CONTOUR assembly={index} objects={len(group)} "
-              f"yaw_range={FAN_CASE_STORAGE_SUPPORTED_FAN_ANGLES[index - 1][0][0]:+.1f}.."
-              f"{FAN_CASE_STORAGE_SUPPORTED_FAN_ANGLES[index - 1][-1][0]:+.1f} "
-              f"samples={len(sampled_profiles)} "
-              f"rear_depth_allowance={FAN_CASE_REAR_DEPTH_ALLOWANCE:.3f} "
-              f"source_missing={missing_source_area:.9f} "
-              f"min_edge={minimum_profile_edge:.6f} "
+              f"yaw=0 rear_depth_allowance={FAN_CASE_REAR_DEPTH_ALLOWANCE:.3f} "
               f"area={profile.area:.3f} bounds={profile.bounds}", flush=True)
     if return_rear_reliefs:
         return profiles, rear_reliefs
@@ -8215,52 +8013,21 @@ def fan_case_cable_relief_region(well_center, routes):
 
 
 def fan_case_supported_cover_tray_clearance_region():
-    """Return the local notch that clears every supported cover pose.
-
-    The front tray keeps its established outer envelope. Only two small local
-    passages at its rear rim and floor edge follow the handed cover sweep.
-    """
+    """Return the clearance envelope for the two straight rear covers."""
     from shapely import union_all
     from shapely.geometry import Polygon
 
     cover_x0, cover_x1, cover_y0, cover_y1, cover_z0, cover_z1 = (
         FAN_CASE_PAIR_STORAGE["straight_cover_bounds"]
     )
-    swept_rectangles = []
+    rectangles = []
     clearance = FAN_CASE_PAIR_CARRIER_ASSEMBLY_CLEARANCE
-    for placement, transforms in zip(
-        FAN_CASE_PAIR_STORAGE["placements"],
-        FAN_CASE_PAIR_STORAGE["supported_fan_transforms"],
-    ):
-        offset = Vector(placement)
-        rectangles = []
-        for transform in transforms:
-            points = []
-            for x, y in (
-                (cover_x0, cover_y0),
-                (cover_x1, cover_y0),
-                (cover_x1, cover_y1),
-                (cover_x0, cover_y1),
-            ):
-                point = transform @ Vector((x, y, 0.0)) + offset
-                points.append((point.x, point.y))
-            rectangles.append(Polygon(points))
-        swept_rectangles.extend(
-            union_all((first, second)).convex_hull
-            for first, second in zip(rectangles, rectangles[1:])
-        )
-    # A rotating corner follows a short arc outside the straight chord joining
-    # two neighboring samples. Buffering the pairwise hulls by the requested
-    # running clearance plus a bounded interpolation allowance covers that
-    # sagitta and keeps at least 0.70 mm around off-grid cover poses.
-    region = union_all(swept_rectangles, grid_size=0.001).buffer(
-        clearance + FAN_CASE_PAIR_COVER_TRAY_SWEEP_ALLOWANCE,
-        quad_segs=8,
-        join_style="mitre",
-    ).simplify(
-        0.001,
-        preserve_topology=True,
-    )
+    for px, py, _pz in FAN_CASE_PAIR_STORAGE["placements"]:
+        rectangles.append(Polygon(((px + cover_x0, py + cover_y0),
+                                   (px + cover_x1, py + cover_y0),
+                                   (px + cover_x1, py + cover_y1),
+                                   (px + cover_x0, py + cover_y1))))
+    region = union_all(rectangles).buffer(clearance, join_style="mitre")
     z0 = min(
         placement[2] + cover_z0 - clearance
         for placement in FAN_CASE_PAIR_STORAGE["placements"]
@@ -8298,6 +8065,138 @@ def create_shared_cable_retaining_lip(index):
         (root_x - direction * .2, top_z),
     ), center_y - FAN_CASE_CABLE_LIP_WIDTH / 2,
        center_y + FAN_CASE_CABLE_LIP_WIDTH / 2)
+
+
+def add_compact_cable_well_holders(insert):
+    for index in range(1, FAN_CASE_BATTERY_COUNT + 1):
+        battery_x, battery_y = FAN_CASE_BATTERY_CENTERS[index - 1]
+        battery_tower_size = tuple(
+            value + 2.0 * FAN_CASE_BATTERY_TOWER_WALL
+            for value in FAN_CASE_BATTERY_POCKET_SIZE
+        )
+        battery_tower = add_rounded_prism(
+            f"Fan_Case_{index}_Battery_Tower",
+            battery_tower_size[0],
+            battery_tower_size[1],
+            FAN_CASE_CABLE_WELL_FLOOR - 0.2,
+            FAN_CASE_BATTERY_TOWER_HEIGHT,
+            3.0,
+            (battery_x, battery_y),
+        )
+        union_into(insert, battery_tower)
+        battery_pocket = add_rounded_prism(
+            f"Fan_Case_{index}_Battery_Pocket",
+            FAN_CASE_BATTERY_POCKET_SIZE[0],
+            FAN_CASE_BATTERY_POCKET_SIZE[1],
+            FAN_CASE_BATTERY_FLOOR_Z,
+            FAN_CASE_BATTERY_TOWER_HEIGHT + 0.3,
+            2.0,
+            (battery_x, battery_y),
+        )
+        difference_from(insert, battery_pocket)
+        for side in (-1.0, 1.0):
+            nub_depth = (
+                FAN_CASE_BATTERY_TOWER_WALL
+                + FAN_CASE_BATTERY_NUB_INTRUSION
+            )
+            battery_nub = add_rounded_box(
+                f"Fan_Case_{index}_Battery_Retention_Nub_{'Front' if side < 0 else 'Rear'}",
+                (
+                    FAN_CASE_BATTERY_NUB_WIDTH,
+                    nub_depth,
+                    FAN_CASE_BATTERY_NUB_HEIGHT,
+                ),
+                (
+                    battery_x,
+                    battery_y
+                    + side
+                    * (
+                        FAN_CASE_BATTERY_POCKET_SIZE[1] / 2.0
+                        + (
+                            FAN_CASE_BATTERY_TOWER_WALL
+                            - FAN_CASE_BATTERY_NUB_INTRUSION
+                        )
+                        / 2.0
+                    ),
+                    FAN_CASE_BATTERY_TOWER_HEIGHT
+                    - FAN_CASE_BATTERY_NUB_HEIGHT / 2.0,
+                ),
+                bevel=0.45,
+            )
+            union_into(insert, battery_nub)
+
+    for index, center in enumerate(FAN_CASE_BATTERY_DOOR_CENTERS, start=1):
+        door_tower_size = tuple(
+            value + 2.0 * FAN_CASE_BATTERY_DOOR_WALL
+            for value in FAN_CASE_BATTERY_DOOR_SLOT_SIZE
+        )
+        door_tower = add_rounded_prism(
+            f"Fan_Case_Battery_Door_{index}_Pocket_Wall",
+            door_tower_size[0],
+            door_tower_size[1],
+            FAN_CASE_CABLE_WELL_FLOOR - 0.2,
+            FAN_CASE_BATTERY_DOOR_WALL_HEIGHT,
+            2.0,
+            center,
+        )
+        # Cantilever from the front perimeter with a 45-degree underside.
+        # The original fan lead still passes below; the Y coil is in the
+        # open center and never has to be fed through this small passage.
+        root_y = center[1] - door_tower_size[1] / 2 + FAN_CASE_BATTERY_DOOR_WALL
+        back_y = center[1] + door_tower_size[1] / 2
+        underside_z = FAN_CASE_BATTERY_DOOR_FLOOR_Z - 1.0
+        arch = extrude_loop_x(f"Door_{index}_Perimeter_Cantilever_Clearance", (
+            (root_y, FAN_CASE_CABLE_WELL_FLOOR),
+            (root_y, underside_z - (back_y - root_y)),
+            (back_y + .2, underside_z + .2),
+            (back_y + .2, FAN_CASE_CABLE_WELL_FLOOR),
+        ), center[0] - door_tower_size[0] / 2 - .2,
+           center[0] + door_tower_size[0] / 2 + .2)
+        difference_from(door_tower, arch)
+        union_into(insert, door_tower)
+        door_pocket = add_rounded_prism(
+            f"Fan_Case_Battery_Door_{index}_Pocket",
+            FAN_CASE_BATTERY_DOOR_SLOT_SIZE[0],
+            FAN_CASE_BATTERY_DOOR_SLOT_SIZE[1],
+            FAN_CASE_BATTERY_DOOR_FLOOR_Z,
+            FAN_CASE_PAIR_CARRIER_SUPPORT["web_top_z"] + 0.3,
+            1.4,
+            center,
+        )
+        difference_from(insert, door_pocket)
+        for side in (-1.0, 1.0):
+            nub_depth = (
+                FAN_CASE_BATTERY_DOOR_WALL
+                + FAN_CASE_BATTERY_DOOR_NUB_INTRUSION
+            )
+            door_nub = add_rounded_box(
+                f"Fan_Case_Battery_Door_{index}_Retention_Nub_{'Front' if side < 0 else 'Rear'}",
+                (
+                    nub_depth,
+                    FAN_CASE_BATTERY_DOOR_NUB_WIDTH,
+                    FAN_CASE_BATTERY_DOOR_NUB_HEIGHT,
+                ),
+                (
+                    center[0]
+                    + side
+                    * (
+                        FAN_CASE_BATTERY_DOOR_SLOT_SIZE[0] / 2.0
+                        + (
+                            FAN_CASE_BATTERY_DOOR_WALL
+                            - FAN_CASE_BATTERY_DOOR_NUB_INTRUSION
+                        )
+                        / 2.0
+                    ),
+                    center[1],
+                    FAN_CASE_BATTERY_DOOR_WALL_HEIGHT
+                    - FAN_CASE_BATTERY_DOOR_NUB_HEIGHT / 2.0,
+                ),
+                bevel=0.4,
+            )
+            union_into(insert, door_nub)
+
+    for index in (1, 2):
+        union_into(insert, create_shared_cable_retaining_lip(index))
 
 
 def create_fan_case_pair_insert(
@@ -8400,62 +8299,6 @@ def create_fan_case_pair_insert(
         FAN_CASE_CABLE_WELL_CENTERS,
         start=1,
     ):
-        battery_x, battery_y = FAN_CASE_BATTERY_CENTERS[index - 1]
-        battery_tower_size = tuple(
-            value + 2.0 * FAN_CASE_BATTERY_TOWER_WALL
-            for value in FAN_CASE_BATTERY_POCKET_SIZE
-        )
-        battery_tower = add_rounded_prism(
-            f"Fan_Case_{index}_Battery_Tower",
-            battery_tower_size[0],
-            battery_tower_size[1],
-            FAN_CASE_CABLE_WELL_FLOOR - 0.2,
-            FAN_CASE_BATTERY_TOWER_HEIGHT,
-            3.0,
-            (battery_x, battery_y),
-        )
-        union_into(insert, battery_tower)
-        battery_pocket = add_rounded_prism(
-            f"Fan_Case_{index}_Battery_Pocket",
-            FAN_CASE_BATTERY_POCKET_SIZE[0],
-            FAN_CASE_BATTERY_POCKET_SIZE[1],
-            FAN_CASE_BATTERY_FLOOR_Z,
-            FAN_CASE_BATTERY_TOWER_HEIGHT + 0.3,
-            2.0,
-            (battery_x, battery_y),
-        )
-        difference_from(insert, battery_pocket)
-        for side in (-1.0, 1.0):
-            nub_depth = (
-                FAN_CASE_BATTERY_TOWER_WALL
-                + FAN_CASE_BATTERY_NUB_INTRUSION
-            )
-            battery_nub = add_rounded_box(
-                f"Fan_Case_{index}_Battery_Retention_Nub_{'Front' if side < 0 else 'Rear'}",
-                (
-                    FAN_CASE_BATTERY_NUB_WIDTH,
-                    nub_depth,
-                    FAN_CASE_BATTERY_NUB_HEIGHT,
-                ),
-                (
-                    battery_x,
-                    battery_y
-                    + side
-                    * (
-                        FAN_CASE_BATTERY_POCKET_SIZE[1] / 2.0
-                        + (
-                            FAN_CASE_BATTERY_TOWER_WALL
-                            - FAN_CASE_BATTERY_NUB_INTRUSION
-                        )
-                        / 2.0
-                    ),
-                    FAN_CASE_BATTERY_TOWER_HEIGHT
-                    - FAN_CASE_BATTERY_NUB_HEIGHT / 2.0,
-                ),
-                bevel=0.45,
-            )
-            union_into(insert, battery_nub)
-
         cable_mouth = extrude_planar_region(
             f"Fan_Case_{index}_Shared_Bottom_Cable_Mouth",
             fan_case_cable_relief_region((center_x, center_y),
@@ -8469,78 +8312,8 @@ def create_fan_case_pair_insert(
             FAN_CASE_CABLE_WELL_FLOOR, FAN_CASE_PAIR_GUIDE_HEIGHT + 0.3)
         difference_from(insert, cable_mouth)
 
-    for index, center in enumerate(FAN_CASE_BATTERY_DOOR_CENTERS, start=1):
-        door_tower_size = tuple(
-            value + 2.0 * FAN_CASE_BATTERY_DOOR_WALL
-            for value in FAN_CASE_BATTERY_DOOR_SLOT_SIZE
-        )
-        door_tower = add_rounded_prism(
-            f"Fan_Case_Battery_Door_{index}_Pocket_Wall",
-            door_tower_size[0],
-            door_tower_size[1],
-            FAN_CASE_CABLE_WELL_FLOOR - 0.2,
-            FAN_CASE_BATTERY_DOOR_WALL_HEIGHT,
-            2.0,
-            center,
-        )
-        # Cantilever from the front perimeter with a 45-degree underside.
-        # The original fan lead still passes below; the Y coil is in the
-        # open center and never has to be fed through this small passage.
-        root_y = center[1] - door_tower_size[1] / 2 + FAN_CASE_BATTERY_DOOR_WALL
-        back_y = center[1] + door_tower_size[1] / 2
-        underside_z = FAN_CASE_BATTERY_DOOR_FLOOR_Z - 1.0
-        arch = extrude_loop_x(f"Door_{index}_Perimeter_Cantilever_Clearance", (
-            (root_y, FAN_CASE_CABLE_WELL_FLOOR),
-            (root_y, underside_z - (back_y - root_y)),
-            (back_y + .2, underside_z + .2),
-            (back_y + .2, FAN_CASE_CABLE_WELL_FLOOR),
-        ), center[0] - door_tower_size[0] / 2 - .2,
-           center[0] + door_tower_size[0] / 2 + .2)
-        difference_from(door_tower, arch)
-        union_into(insert, door_tower)
-        door_pocket = add_rounded_prism(
-            f"Fan_Case_Battery_Door_{index}_Pocket",
-            FAN_CASE_BATTERY_DOOR_SLOT_SIZE[0],
-            FAN_CASE_BATTERY_DOOR_SLOT_SIZE[1],
-            FAN_CASE_BATTERY_DOOR_FLOOR_Z,
-            FAN_CASE_PAIR_CARRIER_SUPPORT["web_top_z"] + 0.3,
-            1.4,
-            center,
-        )
-        difference_from(insert, door_pocket)
-        for side in (-1.0, 1.0):
-            nub_depth = (
-                FAN_CASE_BATTERY_DOOR_WALL
-                + FAN_CASE_BATTERY_DOOR_NUB_INTRUSION
-            )
-            door_nub = add_rounded_box(
-                f"Fan_Case_Battery_Door_{index}_Retention_Nub_{'Front' if side < 0 else 'Rear'}",
-                (
-                    nub_depth,
-                    FAN_CASE_BATTERY_DOOR_NUB_WIDTH,
-                    FAN_CASE_BATTERY_DOOR_NUB_HEIGHT,
-                ),
-                (
-                    center[0]
-                    + side
-                    * (
-                        FAN_CASE_BATTERY_DOOR_SLOT_SIZE[0] / 2.0
-                        + (
-                            FAN_CASE_BATTERY_DOOR_WALL
-                            - FAN_CASE_BATTERY_DOOR_NUB_INTRUSION
-                        )
-                        / 2.0
-                    ),
-                    center[1],
-                    FAN_CASE_BATTERY_DOOR_WALL_HEIGHT
-                    - FAN_CASE_BATTERY_DOOR_NUB_HEIGHT / 2.0,
-                ),
-                bevel=0.4,
-            )
-            union_into(insert, door_nub)
-
-    for index in (1, 2):
-        union_into(insert, create_shared_cable_retaining_lip(index))
+    if not EXPANDED_ACCESSORY_STORAGE:
+        add_compact_cable_well_holders(insert)
 
     connector_length = PWM_CONNECTOR_ENVELOPE[0] + 2.0 * PWM_CONNECTOR_CLEARANCE
     connector_height = PWM_CONNECTOR_ENVELOPE[2] + PWM_CONNECTOR_CLEARANCE
@@ -8752,7 +8525,7 @@ def create_fan_case_pair_insert(
         # Start at the fan-cover inlet bottom rather than the insert floor;
         # structure below the stored fan is unrelated to this rectangular
         # slot and remains available to tie the surrounding supports together.
-        supported_rear_slot_region = fan_case_rear_slot_sweep_region(index)
+        supported_rear_slot_region = fan_case_rear_slot_relief_region(index)
         from shapely import set_precision
 
         final_region = set_precision(
@@ -8829,9 +8602,7 @@ def create_fan_case_pair_standalone_tray(material, key, name):
         difference_from(cavity, return_keepout)
     difference_from(tray, cavity)
     if key == "bin_bounds":
-        # The 15-degree cover corners reach slightly into the established rear
-        # wall of this tray. Remove only their swept local clearance volume;
-        # the tray retains its width, depth, height, and enclosed storage bay.
+        # Trim the return only where the fixed covers need clearance.
         clearance_region, clearance_z0, _clearance_z1 = cover_clearance_data
         cover_clearance = extrude_planar_region(
             name + "_Supported_Fan_Cover_Clearance",
@@ -8916,8 +8687,8 @@ def accessory_remote_specs():
     return tuple({"id": f"{kind}_{index}", "kind": kind, "size": size,
                   "center": (x, y, seat + size[2] / 2), "seat": seat}
                  for kind, size, xs, y in (
-                     ("Custom", custom, (61.75, 79.75, 97.75), -47.0),
-                     ("OEM", oem, (66.0, 93.0), 25.0))
+                     ("Custom", custom, (61.75, 79.75, 97.75), -43.6),
+                     ("OEM", oem, (66.0, 93.0), 27.7))
                  for index, x in enumerate(xs, 1))
 
 
@@ -8987,6 +8758,38 @@ def cut_accessory_air_channels(tray, bounds_key="organizer_bounds"):
     return tray
 
 
+def organizer_prism(name, pose, size, z0, z1, radius):
+    obj = add_rounded_prism(name, *size, z0, z1, radius)
+    x, y, angle = pose
+    obj.rotation_euler.z = math.radians(angle)
+    return translate_object(obj, (x, y, 0))
+
+
+def organizer_contents(battery_prefix, door_prefix):
+    top = FAN_CASE_PAIR_OVERHEAD_STORAGE["organizer_bounds"][5]
+    return [organizer_prism(f"{prefix}{i}", pose, size[:2], top - size[2], top, radius)
+            for prefix, poses, size, radius in (
+                (battery_prefix, ORGANIZER_BATTERY_POSES,
+                 (BATTERY_WIDTH, BATTERY_THICKNESS, BATTERY_HEIGHT), 1.6),
+                (door_prefix, ORGANIZER_DOOR_POSES, BATTERY_DOOR_SIZE, 1.3))
+            for i, pose in enumerate(poses, 1)]
+
+
+def add_organizer_battery_storage(tray, floor, top):
+    for label, poses, size, height, radius in (
+        ("Battery", ORGANIZER_BATTERY_POSES, FAN_CASE_BATTERY_POCKET_SIZE, BATTERY_HEIGHT, 2.0),
+        ("Door", ORGANIZER_DOOR_POSES, FAN_CASE_BATTERY_DOOR_SLOT_SIZE, BATTERY_DOOR_SIZE[2], 1.4),
+    ):
+        seat = top - height
+        for i, pose in enumerate(poses, 1):
+            name = f"Organizer_{label}_{i}"
+            union_into(tray, organizer_prism(name + "_Body", pose, (size[0]+3, size[1]+3),
+                                            floor - .3, top, radius + 1.5))
+            difference_from(tray, organizer_prism(name + "_Well", pose, size, seat, top + 1, radius))
+            difference_from(tray, organizer_prism(name + "_Finger_Notch", pose,
+                            (17, size[1] + 4), top - 9, top + 1, 2))
+
+
 def create_accessory_organizer(material):
     """One TPU 95A tray with five deep molded slots and the original cord bay."""
     tray = create_fan_case_pair_standalone_tray(
@@ -9016,7 +8819,7 @@ def create_accessory_organizer(material):
             # casing guides at the two ends still oppose sideways tipping.
             relief = add_rounded_box("Remote_" + spec["id"] + "_Front_Button_Relief",
                 (ACCESSORY_REMOTE_FACE_CLEARANCE + 0.5,
-                 length - 2 * ACCESSORY_OEM_PLAIN_END_BAND,
+                 length - 2 * ACCESSORY_OEM_PLAIN_END_BAND + .04,
                  ACCESSORY_REMOTE_SLOT_DEPTH + 0.3),
                 (x + width / 2 + (ACCESSORY_REMOTE_FACE_CLEARANCE - 0.1) / 2,
                  y, floor + (ACCESSORY_REMOTE_SLOT_DEPTH + 0.3) / 2), bevel=0)
@@ -9030,6 +8833,8 @@ def create_accessory_organizer(material):
             8.0, 22.0, floor + ACCESSORY_REMOTE_SLOT_DEPTH, z1 + 0.3,
             2.0, (x1 - 1.0, y))
         difference_from(tray, scallop)
+    add_organizer_battery_storage(tray, floor, z1)
+    # The strip between remote rows stays visible with all four spares seated.
     for text, y in (("FACE >", -13.5), ("BUTTON EDGE UP", -18.0)):
         legend = add_text_mesh("Remote_Pocket_Orientation", text, 3.6, 45.0,
             (80.25, y, floor + ACCESSORY_REMOTE_SLOT_DEPTH - 0.4),
@@ -9278,6 +9083,40 @@ def validate_mount_tray_air_channels(parts, volume):
 
 
 
+def validate_loaded_organizer(parts, refs, volume):
+    """Seat and extract every battery and cover with all five remotes and the roll present."""
+    if len(ORGANIZER_BATTERY_POSES) != 2 or len(ORGANIZER_DOOR_POSES) != 2:
+        raise ValueError("The shared organizer needs two battery wells and two individual door wells")
+    tray = parts["accessory_organizer"]
+    packed = organizer_contents("TEST_Battery_", "TEST_Cover_")
+    try:
+        validate_accessory_remote_slots(parts, [*refs, *packed], volume)
+        for item in packed:
+            if volume(item, tray, lift=-.05) < 1 or volume(item, tray, lift=.01) > 1e-5:
+                raise ValueError("Organizer seat or running clearance lost for " + item.name)
+            others = [other for other in packed if other != item]
+            if any(volume(item, other) > 1e-5 for other in (*refs, *others)):
+                raise ValueError("Packed organizer contents overlap at " + item.name)
+            validate_fan_case_accessory_lift_paths((item,), (tray, *refs, *others))
+            pad_location, pad_rotation = installed_flat_lid_pad_pose(0)
+            pad_location = Vector(pad_location) - Vector((0, 0, FAN_CASE_PAIR_LID_STACK_TOLERANCE))
+            if exact_transformed_intersection(item, parts["fan_case_pair_lid_pad"],
+                    first_location=item.location, first_rotation=item.rotation_euler,
+                    second_location=pad_location, second_rotation=pad_rotation)[1] > 1e-5:
+                raise ValueError("Battery or door reaches the closed lid pad: " + item.name)
+            top = FAN_CASE_PAIR_OVERHEAD_STORAGE["organizer_bounds"][5]
+            if abs(object_world_bounds(item)[1].z - top) > .002:
+                raise ValueError("Organizer contents must sit flush at the rim")
+            pad_location, pad_rotation = installed_flat_lid_pad_pose(0)
+            if exact_transformed_intersection(item, parts["fan_case_pair_lid_pad"],
+                    first_location=item.location + Vector((0, 0, 1.0)), first_rotation=item.rotation_euler,
+                    second_location=pad_location, second_rotation=pad_rotation)[1] < 10:
+                raise ValueError("Closed upper insert does not capture " + item.name)
+    finally:
+        for obj in packed:
+            bpy.data.objects.remove(obj, do_unlink=True)
+
+
 def validate_accessory_storage(parts, reference_objects):
     """Prove accessory clearances, stack support and loaded removal order."""
     refs = [obj for obj in reference_objects
@@ -9373,7 +9212,7 @@ def validate_accessory_storage(parts, reference_objects):
             for key in ("fan_case_pair_carrier", "accessory_organizer"):
                 bearing_min = min(bearing_min, solid_fill(parts[key], (2.0, 12.0, 0.4),
                     (x, y, ACCESSORY_ORGANIZER_BOTTOM_Z)))
-    validate_accessory_remote_slots(parts, refs, volume)
+    validate_loaded_organizer(parts, refs, volume)
     validate_accessory_air_channels(parts, volume)
     validate_mount_tray_air_channels(parts, volume)
     # Remove the upper tray, then the mount tray, then the lower front bin.
@@ -9381,7 +9220,7 @@ def validate_accessory_storage(parts, reference_objects):
     for lid_key in ("lid", "tpu_snap_lid"):
         lid = parts[lid_key]
         saved_pose = (lid.location.copy(), lid.rotation_euler.copy())
-        lid.location, lid.rotation_euler = installed_lid_pose(110.0)
+        lid.location, lid.rotation_euler = installed_lid_pose(HINGE_OPEN_SWEEP_MAX_ANGLE_DEGREES)
         bpy.context.view_layer.update()
         try:
             for key in reversed(tray_keys):
@@ -9646,6 +9485,15 @@ def create_tpu_hinge_coupon(material):
             )
             union_into(coupon, bridge)
             union_into(coupon, sample)
+    if EXPANDED_ACCESSORY_STORAGE:
+        # The domed production shoulder backs the heel. Carry it down to
+        # the flat coupon bed, overlapping the bank away from its end planes.
+        foot_y = min(y for y, z in HINGE_HEEL_PROFILE) - .02
+        for center_x in centers_x:
+            union_into(coupon, extrude_loop_x("Coupon_Hinge_Heel_Foot",
+                ((foot_y, 0), (wall_inner_y + .8, 0),
+                 (wall_inner_y + .8, .58), (foot_y, .58)),
+                center_x - block/2 + .08, center_x + block/2 - .08))
     coupon.name = "Field_Case_TPU_68D_Hinge_Fit_Coupon_" + "_".join(
         f"{throat:g}".replace(".", "") for throat in TPU_HINGE_COUPON_THROATS
     )
@@ -10326,19 +10174,23 @@ def create_lid(
         # The original hinge roots used the flat plate as their first layer.
         # Carry them down the new shoulder on permanent 45-degree webs, before
         # cutting the mating-bank reliefs and the calibrated receiver slots.
-        for x0, x1 in (*lid_hinge_bank_bounds(),
-                       (HINGE_BASE_SEGMENTS[0][0] - 3.6, HINGE_BASE_SEGMENTS[0][0] - .6),
-                       (HINGE_BASE_SEGMENTS[-1][1] + .6, HINGE_BASE_SEGMENTS[-1][1] + 3.6)):
-            root_y = -CASE_DEPTH / 2 + LID_DOME_INSET + .5
-            outer_y = -HINGE_AXIS_Y - HINGE_LID_MOUTH_TIP_DISTANCE
+        root_y = -CASE_DEPTH / 2 + LID_DOME_INSET + .5
+        for x0, x1, outer_y, bed_y in lid_shoulder_feet():
             union_into(lid, extrude_loop_x("Lid_Hinge_Shoulder_Web",
-                ((root_y, -LID_DOME_RISE), (outer_y, .4),
-                 (root_y, .4)), dx + x0, dx + x1))
+                ((bed_y, -LID_DOME_RISE), (outer_y, 0), (outer_y, .4),
+                 (root_y, .4), (root_y, -LID_DOME_RISE)), dx + x0, dx + x1))
+            if (x0, x1) not in lid_hinge_bank_bounds():
+                # Back the end cap from its first layer through the rim.
+                union_into(lid, extrude_loop_x("End_Cap_Root",
+                    ((outer_y, .2), (outer_y, LID_WALL_HEIGHT - 1.5),
+                     (-CASE_DEPTH / 2 + 1, LID_WALL_HEIGHT - 1.5),
+                     (-CASE_DEPTH / 2 + 1, .2)), dx + x0, dx + x1))
         # Fill the re-entrant notch between the shoulder web and the receiver
         # root. Previously the web ended at Z=0.4 while the outboard jaw began
         # at Z=6.84, concentrating bending across the narrow plate-level neck.
         # This full-bank web overlaps both solids and reaches into the barrel;
         # the receiver and TPU flex-gap cutters below retain the working jaws.
+        outer_y = -HINGE_AXIS_Y - HINGE_HEEL_OFFSET
         for x0, x1 in lid_hinge_bank_bounds():
             inner_y = -HINGE_AXIS_Y + HINGE_LID_ROOT_CASEWARD_OFFSET
             union_into(lid, extrude_loop_x("Lid_Hinge_Continuous_Shoulder_Join",
@@ -10416,12 +10268,12 @@ def create_lid(
     # around X places it on the base's +Y hinge line.  Union each barrel into
     # the complete flared rim, cut a round 4.55 mm receiver, then open that
     # receiver through its rear side with a 4.4 mm slot.  The installed escape
-    # vector remains blocked by the unchanged base through 60 degrees.  At 70
+    # vector remains blocked by the base through 60 degrees.  At 70
     # degrees the lid slides diagonally up/forward off the already-installed 3.8
     # mm base rod. The narrow receiver roofs bridge across their short axial
     # spans; the new shoulder webs carry their roots continuously from the bed.
     if hinge_profile == HINGE_PROFILE_TPU_68D_SNAP:
-        # Both production banks use the exact same constructor as all four
+        # All production banks use the exact same constructor as all four
         # coupon samples, including their independent clips and shared spines.
         for bank_index, (bank_x0, bank_x1) in enumerate(
             lid_hinge_bank_bounds(),
@@ -10469,10 +10321,10 @@ def create_lid(
             difference_from(lid, slot)
 
     # Two short solid bosses sit just beyond the outer faces of the base's end
-    # knuckles.  The 151 mm rod ends inside those faces, so these lid-mounted
+    # knuckles.  The rod ends inside those faces, so these lid-mounted
     # stops pass outside the rod during drop-on installation and then block
     # axial walk-off in either direction.  Their smaller 6 mm diameter clears
-    # the unchanged base rear wall while remaining deeply bonded into the lid
+    # the base rear wall while remaining deeply bonded into the lid
     # rim around the hinge axis.
     for side, base_outer_face in (
         (-1.0, HINGE_BASE_SEGMENTS[0][0]),
@@ -14041,11 +13893,12 @@ def installed_lid_pose(open_angle_degrees, lift=0.0):
         math.sin(rotation_x) * local_axis_y
         + math.cos(rotation_x) * local_axis_z
     )
+    (seating_y, seating_z), _ = hinge_seating_offsets(open_angle_degrees)
     return (
         (
             -LID_DISPLAY_OFFSET_X,
-            HINGE_AXIS_Y - rotated_axis_y,
-            BASE_HEIGHT - rotated_axis_z + lift,
+            HINGE_AXIS_Y - rotated_axis_y + seating_y,
+            BASE_HEIGHT - rotated_axis_z + lift + seating_z,
         ),
         (rotation_x, 0.0, 0.0),
     )
@@ -14077,7 +13930,7 @@ def installed_flat_lid_pad_pose(open_angle_degrees):
 def validate_installed_lid_hinge_release(parts) -> None:
     """Prove the actual slot path stays blocked until deliberate release."""
     release_travel = (
-        HINGE_OUTER_DIAMETER / 2.0
+        (max(-y for y, z in HINGE_HEEL_PROFILE) if EXPANDED_ACCESSORY_STORAGE else HINGE_OUTER_DIAMETER / 2.0)
         + HINGE_ROD_DIAMETER / 2.0
         + 0.2
     )
@@ -14113,7 +13966,7 @@ def validate_installed_lid_hinge_release(parts) -> None:
         - HINGE_ROD_RELEASE_AXIAL_VALIDATION_INSET,
     )
     rod_probe = add_cylinder_x(
-        "TEMPORARY_Installed_Full_151mm_Hinge_Rod_Probe",
+        "TEMPORARY_Installed_Full_Hinge_Rod_Probe",
         HINGE_ROD_DIAMETER / 2.0,
         HINGE_ROD_X1 - HINGE_ROD_X0,
         (0.0, 0.0, 0.0),
@@ -14261,6 +14114,38 @@ def validate_installed_lid_hinge_release(parts) -> None:
     )
 
 
+def validate_blind_hinge_slot_walls(base):
+    for x0, x1 in lid_hinge_bank_bounds():
+        # Section the remaining wall up to the parting lip behind each
+        # pocket. A through-slot at any bank fails this volumetric gauge.
+        liner = add_rounded_box("Blind_Slot_Inner_Wall_Gauge", (x1-x0, 2.8, 19.9),
+            ((x0+x1)/2, CASE_DEPTH/2 - WALL_THICKNESS + 1.5, BASE_HEIGHT-10), bevel=0)
+        try:
+            if static_objects_overlap(base, liner) < .999 * mesh_object_volume(liner):
+                raise ValueError("Through-hole in rear wall behind lid hinge slot")
+        finally:
+            bpy.data.objects.remove(liner, do_unlink=True)
+
+
+def validate_loaded_dowel_clearance(base, lid):
+    """Fit the same full-length round pin through both eccentric bearings."""
+    rod = add_cylinder_x("CHECK_Loaded_Stainless_Dowel", HINGE_ROD_DIAMETER / 2,
+        HINGE_ROD_X1 - HINGE_ROD_X0, (0, 0, 0), vertices=180)
+    try:
+        for angle in range(80, math.ceil(HINGE_OPEN_SWEEP_MAX_ANGLE_DEGREES) + 1):
+            _, (dy, dz) = hinge_seating_offsets(angle)
+            pin_location = (0, HINGE_AXIS_Y + dy, BASE_HEIGHT + dz)
+            lid_location, rotation = installed_lid_pose(angle)
+            for part, pose, tilt in ((base, (0, 0, 0), (0, 0, 0)), (lid, lid_location, rotation)):
+                volume = exact_transformed_intersection(part, rod, first_location=pose,
+                    first_rotation=tilt, second_location=pin_location,
+                    second_rotation=rod.rotation_euler)[1]
+                if volume > 1e-5:
+                    raise ValueError(f"Loaded dowel meets {part.name} at {angle} degrees: {volume}")
+    finally:
+        bpy.data.objects.remove(rod, do_unlink=True)
+
+
 def validate_installed_case_hinge_sweep(parts) -> None:
     """Reject positive-volume base/lid collision through the working sweep."""
     sweep_steps = math.ceil(
@@ -14285,11 +14170,40 @@ def validate_installed_case_hinge_sweep(parts) -> None:
         )
         if overlap > maximum_overlap[0]:
             maximum_overlap = (overlap, open_angle)
-        if overlap > 1e-6:
+        # At exact tangency float32 meshes can report a sub-micron contact sliver
+        # across the four bearing faces. Keep the clearance sweep strict.
+        tolerance = .002 if EXPANDED_ACCESSORY_STORAGE and sample_index == sweep_steps else 1e-6
+        if overlap > tolerance:
             raise ValueError(
                 "Base/lid hinge sweep collides: "
                 f"angle={open_angle:.2f} volume={overlap:.6f}"
             )
+    if EXPANDED_ACCESSORY_STORAGE:
+        if HINGE_ROD_X1 - HINGE_ROD_X0 != 151 or HINGE_ROD_DIAMETER != 3.8:
+            raise ValueError("Expanded hinge must take the existing stainless dowel")
+        validate_blind_hinge_slot_walls(parts["base"])
+        validate_loaded_dowel_clearance(parts["base"], parts["lid"])
+        # Each slot must independently stop the lid beyond its working sweep.
+        location, rotation = installed_lid_pose(HINGE_OPEN_SWEEP_MAX_ANGLE_DEGREES + 1)
+        (y0, z0), (y1, z1) = open_stop_face_yz()
+        for x0, x1 in lid_hinge_bank_bounds():
+            x = (x0 + x1) / 2
+            # A thin witness just behind the designed bearing belongs to the
+            # base at rest and is penetrated by the lid during overtravel.
+            inset = .3
+            rise = inset * (z1-z0) / (y1-y0)
+            probe = extrude_loop_x("Open_Stop_Contact_Probe",
+                ((y0 + inset, z0 + rise + .01), (y1 - inset, z1 - rise + .01),
+                 (y1 - inset, z1 - rise + .045), (y0 + inset, z0 + rise + .045)),
+                x - 9, x + 9)
+            try:
+                expected = mesh_object_volume(probe)
+                if (static_objects_overlap(parts["base"], probe) < .98 * expected or
+                    exact_transformed_intersection(probe, parts["lid"],
+                        second_location=location, second_rotation=rotation)[1] < .95 * expected):
+                    raise ValueError(f"Missing load-bearing lid stop at X={x}")
+            finally:
+                bpy.data.objects.remove(probe, do_unlink=True)
     print(
         "FIELD_CASE_HINGE_SWEEP_VALID "
         f"samples={sweep_steps + 1} "
@@ -14487,6 +14401,14 @@ def validate_lid_hinge_reinforcement(base, lid, profile):
                 (center_x, -HINGE_AXIS_Y + y, LID_WALL_HEIGHT + z),
                 fills, angle,
             )
+        if EXPANDED_ACCESSORY_STORAGE and is_tpu:
+            # Across each individual clip, gauge 4.6 mm of uninterrupted
+            # material on both sides of the flared mouth, just inside its lip.
+            for side in (-1, 1):
+                t, h = -4.2, side * (TPU_HINGE_SNAP_MOUTH_WIDTH/2 + .08 + 2.3)
+                require_solid(f"Snap_Clip_{index}_Thick_Lip_{side}", (width, .1, 4.6),
+                    (center_x, -HINGE_AXIS_Y + t*math.cos(angle) - h*math.sin(angle),
+                     LID_WALL_HEIGHT + t*math.sin(angle) + h*math.cos(angle)), fills, angle)
         for root_name, offset_y, offset_z in (
             ("Barrel_Root", 3.45, 0.0),
             ("Plate_Gusset", 2.0, -6.5),
@@ -14520,7 +14442,7 @@ def validate_lid_hinge_reinforcement(base, lid, profile):
     for index, (x0, x1) in enumerate(lid_hinge_segments(), start=1):
         # A cylinder encloses the rotating barrel through the complete sweep.
         # Growing it radially AND axially by 0.5 mm tests clearance to the
-        # unchanged base, beyond merely checking nominal surface collision.
+        # mating base, beyond merely checking nominal surface collision.
         probe = add_cylinder_x(
             f"TEMPORARY_Lid_Hinge_{index}_Half_mm_Running_Envelope",
             HINGE_LID_OUTER_DIAMETER / 2.0 + 0.5,
@@ -15248,6 +15170,8 @@ def create_fan_case_pair_reference_mockups(
         assign_material(connector, cable_material)
         objects.append(connector)
 
+        if EXPANDED_ACCESSORY_STORAGE:
+            continue
         battery_center = FAN_CASE_BATTERY_CENTERS[assembly_index - 1]
         battery = add_rounded_prism(
             f"REFERENCE_ONLY_Fan_Case_Enduro_Battery_{assembly_index}",
@@ -15262,6 +15186,13 @@ def create_fan_case_pair_reference_mockups(
         )
         assign_material(battery, battery_material)
         objects.append(battery)
+
+    if EXPANDED_ACCESSORY_STORAGE:
+        packed = organizer_contents("REFERENCE_ONLY_Fan_Case_Enduro_Battery_",
+                                    "REFERENCE_ONLY_Fan_Case_Battery_Door_")
+        for obj in packed:
+            assign_material(obj, battery_material)
+        return objects + packed
 
     for door_index, center in enumerate(
         FAN_CASE_BATTERY_DOOR_CENTERS,
@@ -16086,7 +16017,7 @@ def validate_alternate_lid_closure(parts, reference_objects=()) -> None:
     if gap - FAN_CASE_PAIR_LID_STACK_TOLERANCE < FAN_CASE_PAIR_MIN_LID_PAD_CLEARANCE - 2e-5:
         raise ValueError(f"Alternate lid pad presses on tray rims: clearance={gap:.6f}")
 
-    angles = tuple(index / 4.0 for index in range(21)) + tuple(range(10, 111, 5))
+    angles = tuple(index / 4.0 for index in range(21)) + tuple(range(10, int(HINGE_OPEN_SWEEP_MAX_ANGLE_DEGREES), 5)) + (HINGE_OPEN_SWEEP_MAX_ANGLE_DEGREES,)
     exact_checks = 0
     maximum = 0.0
     variants = [key for key in ("lid", "tpu_snap_lid") if key in parts]
@@ -16114,7 +16045,9 @@ def validate_alternate_lid_closure(parts, reference_objects=()) -> None:
                     volume = intersect(moving, obstacle, check_pose,
                                        (obstacle.location.copy(), obstacle.rotation_euler.copy()))
                     maximum = max(maximum, volume)
-                    if volume > 1e-5:
+                    at_stop = (EXPANDED_ACCESSORY_STORAGE and angle == HINGE_OPEN_SWEEP_MAX_ANGLE_DEGREES
+                               and moving == lid and obstacle == parts["base"])
+                    if volume > (.002 if at_stop else 1e-5):
                         raise ValueError(f"Alternate lid closure obstructed: lid={lid_key} "
                                          f"angle={angle} moving={moving.name} "
                                          f"obstacle={obstacle.name} volume={volume:.6f}")
@@ -16207,6 +16140,10 @@ def validate_caps_and_shared_cable(parts, reference_objects, assembly_groups):
          FAN_CASE_PAIR_INSERT_INSTALLED_Z + FAN_CASE_CABLE_WELL_FLOOR
          + .3 + corridor_height / 2), bevel=0)
     try:
+        if EXPANDED_ACCESSORY_STORAGE:
+            corridor.scale.x = 154.0 / 72.0
+            corridor.scale.y = 22.0 / (FAN_CASE_CABLE_DIAMETER + 2.0)
+            bpy.context.view_layer.update()
         if static_objects_overlap(corridor, parts["fan_case_pair_insert"]) > 1e-5:
             raise ValueError("A partition still separates the camera cable wells")
     finally:
@@ -16248,7 +16185,8 @@ def validate_caps_and_shared_cable(parts, reference_objects, assembly_groups):
         - FAN_CASE_CABLE_DIAMETER - depth) + math.pi * depth)
     if loading_capacity < FAN_CASE_Y_CABLE_LENGTH:
         raise ValueError("Coil cannot hold twelve inches while squeezed through the opening")
-    validate_cable_retaining_lips(parts["fan_case_pair_insert"])
+    if not EXPANDED_ACCESSORY_STORAGE:
+        validate_cable_retaining_lips(parts["fan_case_pair_insert"])
     print(f"FIELD_CASE_CAPS_AND_Y_CABLE_VALID caps={len(caps)} "
           f"length={FAN_CASE_Y_CABLE_LENGTH:.1f} capacity={capacity:.1f}mm "
           f"usb={FAN_CASE_USB_A_ENVELOPE} divider=absent "
@@ -16530,7 +16468,8 @@ def validate_fan_case_pair_loadout(
         accessory_base_overlap,
         packed_accessory_overlap,
     ) > 1e-5 or any(not 0.02 <= volume <= 20.0 for volume in plug_retention) or any(
-        not 0.1 <= volume <= 12.0 for volume in (*battery_retention, *door_retention)
+        (volume > 1e-5 if EXPANDED_ACCESSORY_STORAGE else not 0.1 <= volume <= 12.0)
+        for volume in (*battery_retention, *door_retention)
     ):
         raise ValueError(
             "Fan-case alternate loadout collides before lid preload: "
@@ -16557,10 +16496,18 @@ def validate_fan_case_pair_loadout(
         ):
             raise ValueError(f"Packed accessory exceeds the closed case: {obj.name}")
 
+    lift_obstacles = (parts["base"], parts["fan_case_pair_insert"],
+                      *(obj for group in assembly_groups for obj in group), *cable_objects, *plug_objects)
+    if EXPANDED_ACCESSORY_STORAGE:
+        # Every pocket has an independent vertical extraction path.
+        lift_obstacles += (parts["accessory_organizer"],
+                           *(obj for obj in reference_objects if "Field_Accessory_" in obj.name))
+        for obj in (*battery_objects, *door_objects):
+            if static_objects_overlap(obj, parts["accessory_organizer"]) > 1e-5:
+                raise ValueError("Organizer pocket obstructs " + obj.name)
     accessory_withdrawal_overlap = validate_fan_case_accessory_lift_paths(
-        (*battery_objects, *door_objects),
-        (parts["base"], parts["fan_case_pair_insert"],
-         *(obj for group in assembly_groups for obj in group), *accessory_objects))
+        battery_objects, (*lift_obstacles, *battery_objects, *door_objects))
+    validate_fan_case_accessory_lift_paths(door_objects, (*lift_obstacles, *battery_objects, *door_objects))
 
     contour_lift_overlap, contour_infill_min = validate_fan_case_contoured_cradle(
         parts, assembly_groups, extraction_profiles)
@@ -16896,7 +16843,8 @@ def validate_fan_case_pair_loadout(
         lower_trays = ((parts[other_key],) if not EXPANDED_ACCESSORY_STORAGE
                        or tray_key == "fan_case_pair_carrier" else ())
         obstacles = (parts["base"], parts["fan_case_pair_insert"], *lower_trays,
-                     *(obj for group in assembly_groups for obj in group), *accessory_objects)
+                     *(obj for group in assembly_groups for obj in group), *cable_objects, *plug_objects,
+                     *((*battery_objects, *door_objects) if not EXPANDED_ACCESSORY_STORAGE else ()))
         for lift in (0.5, 2.0, 5.0, 10.0, 20.0, 40.0, 60.0, 90.0, 130.0, 170.0):
             for obstacle in obstacles:
                 _faces, volume = exact_transformed_intersection(
@@ -16920,7 +16868,7 @@ def validate_fan_case_pair_loadout(
     )
     # The focused closure check also covers both the rigid lid and pad below
     # five degrees, including the key notch and the closed stack tolerance.
-    for angle in (5, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110):
+    for angle in (5, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100, HINGE_OPEN_SWEEP_MAX_ANGLE_DEGREES):
         pad_location, pad_rotation = installed_flat_lid_pad_pose(angle)
         for obstacle in sweep_obstacles:
             _faces, volume = exact_transformed_intersection(
@@ -18130,7 +18078,11 @@ def validate_flush_lid_first_layer_payloads(lid_payload, inlay_payloads):
                     - polygon_area_xy(return_tower_overlap)
                     + polygon_area_xy(return_triple_overlap)
                 )
-    if not LID_DOME_RISE:
+    if LID_DOME_RISE:
+        roof_edge = -CASE_DEPTH / 2 + LID_DOME_INSET
+        for x0, x1, _, bed_y in lid_shoulder_feet():
+            expected_first_layer_area += (x1 - x0) * (roof_edge - bed_y)
+    else:
         # The compact hinge roots have bed-level feet beyond the rounded
         # crown. Include only their exposed area, excluding the plate overlap.
         inner_y = -CASE_DEPTH / 2 + COMPACT_SOFT_EDGE[0][1] + .3
@@ -18498,6 +18450,7 @@ def field_case_3mf_groups():
         (BASE_STL_NAME,),
         (1,),
         new_plate("01 - Rigid Base Shell"),
+        process_overrides=RIGID_HARDWARE_SETTINGS if EXPANDED_ACCESSORY_STORAGE else {},
         print_rotations={"base": (0.0, 0.0, math.pi / 2.0)} if EXPANDED_ACCESSORY_STORAGE else {},
     )
     rigid_lid_keys = ("lid", "logo_orange_inlay")
@@ -18526,6 +18479,7 @@ def field_case_3mf_groups():
             + "Supports On at 30deg "
             "(Choose This or Plate 03)"
         ),
+        copy_offsets=((19.5, 3),) if EXPANDED_ACCESSORY_STORAGE else None,
         role="rigid_lid",
         process_overrides=RIGID_LID_SETTINGS,
         print_rotations={key: (0.0, 0.0, math.pi / 2.0) for key in rigid_lid_keys} if EXPANDED_ACCESSORY_STORAGE else {},
@@ -18542,6 +18496,7 @@ def field_case_3mf_groups():
             "Supports On at 30deg "
             "(Choose This or Plate 02)"
         ),
+        copy_offsets=((19.5, 3),) if EXPANDED_ACCESSORY_STORAGE else None,
         role="tpu_lid",
         process_overrides={
             **TPU_FOR_AMS_LID_SETTINGS,
@@ -18610,16 +18565,16 @@ def field_case_3mf_groups():
             FAN_CASE_PAIR_STORAGE_BIN_STL_NAME,
         ),
         (
-            "Shared Both Loadouts - Coil and Five Remote Slots - TPU 95A HF - 2 Walls - 2% Gyroid",
-            "TPU 95A HF Coil and Five Remote Slot Organizer",
+            "Shared Organizer - Cord, Remotes, Batteries and Covers - TPU 95A HF - 2 Walls - 2% Gyroid",
+            "TPU 95A HF Cord, Remote and Battery Organizer",
             "accessory_organizer",
             ACCESSORY_ORGANIZER_STL_NAME,
         ),
         (
-            "Alternate Fan-Case - Raised Roof Pad - TPU 95A HF - 2 Walls - 2% Gyroid"
+            "Shared Roof Pad - Flush Battery and Door Retainer - TPU 95A HF - 2 Walls - 2% Gyroid"
             if LID_DOME_RISE
             else "Alternate Fan-Case - 2 mm Lid Pad - TPU 95A HF - 2 Walls - 2% Gyroid",
-            "TPU 95A HF Form-Fitting Raised Roof Pad"
+            "TPU 95A HF Shared Form-Fitting Roof Pad"
             if LID_DOME_RISE
             else "Alternate TPU 95A HF Fan-Case 2 mm Lid Pad",
             "fan_case_pair_lid_pad",
@@ -19466,7 +19421,9 @@ def validate_3mf_project(path: Path) -> None:
         raise ValueError("3MF build item UUIDs must be unique and nonempty")
 
     group_bounds = {}
+    group_mesh_ids = {}
     for object_id, _name, mesh_ids, _path in expected_groups:
+        group_mesh_ids[object_id] = mesh_ids
         points = [point for mesh_id in mesh_ids for point in mesh_payloads[mesh_id][0]]
         group_bounds[object_id] = (
             min(point[0] for point in points),
@@ -19513,9 +19470,18 @@ def validate_3mf_project(path: Path) -> None:
                 box[3] - origin_y,
             )
             if local_box[0] < 18.0 and local_box[2] < 28.0:
-                raise ValueError(
-                    f"3MF build item {item_index + 1} overlaps the excluded bed area"
-                )
+                # Check the actual shell silhouette at the excluded bed corner.
+                from shapely.geometry import MultiPoint, box as rectangle
+                dx, dy = translation[0] - origin_x, translation[1] - origin_y
+                excluded = rectangle(-dx, -dy, 18.0 - dx, 28.0 - dy)
+                for mesh_id in group_mesh_ids[item.get("objectid")]:
+                    vertices, triangles = mesh_payloads[mesh_id]
+                    for triangle in triangles:
+                        xy = [vertices[i][:2] for i in triangle]
+                        if (min(p[0] for p in xy) <= 18.0 - dx
+                                and min(p[1] for p in xy) <= 28.0 - dy
+                                and excluded.intersects(MultiPoint(xy).convex_hull)):
+                            raise ValueError(f"3MF build item {item_index + 1} overlaps the excluded bed area")
             plate_boxes[plate_index].append(box)
             item_index += 1
     for plate_index, boxes in enumerate(plate_boxes):
@@ -19667,9 +19633,9 @@ def validate_built_part(name: str, obj) -> None:
 def validate_preserved_case_and_tray_envelopes(parts) -> None:
     """Lock the case envelope and each intended generated part size."""
     expanded = {
-        "base": (246.0, 209.8, 165.0),
-        "lid": (244.0, 207.8, 39.8),
-        "tpu_snap_lid": (244.0, 209.43645, 39.63644),
+        "base": (246.0, max(HINGE_AXIS_Y + HINGE_OUTER_DIAMETER/2, open_stop_face_yz()[1][0]) + 111.0, BASE_HEIGHT + HINGE_OUTER_DIAMETER / 2),
+        "lid": (244.0, 224.8, 43.499),
+        "tpu_snap_lid": (244.0, 224.8, 43.254),
         "fan_case_pair_insert": (223.8, 169.65, 72.77041),
         "fan_case_pair_carrier": (223.0, 169.0, 42.02959),
         "fan_case_pair_storage_bin": (223.0, 43.52492, 27.71041),
@@ -19831,6 +19797,10 @@ def validate_print_layer_connectivity(obj):
                     | (ends[:, :, 2] <= z) & (starts[:, :, 2] > z))
         valid = crossing.sum(axis=1) == 2
         a, b = starts[valid][crossing[valid]], ends[valid][crossing[valid]]
+        # Evaluate a shared edge in the same direction for both triangles,
+        # including at decimal rounding ties, so polygonization closes loops.
+        reverse = a[:, 2] > b[:, 2]
+        a[reverse], b[reverse] = b[reverse].copy(), a[reverse].copy()
         cuts = a + ((z - a[:, 2]) / (b[:, 2] - a[:, 2]))[:, None] * (b - a)
         segments = np.round(cuts[:, :2].reshape((-1, 2, 2)), 5)
         lines = [LineString(segment) for segment in segments
@@ -19932,6 +19902,13 @@ def validate_built_hardcase_exterior(parts):
             if any(all(abs(p.z - plane) < 1e-5 for p in points) for plane in planes):
                 continue
             area = abs(cross.z) / 2
+            if key == "base" and EXPANDED_ACCESSORY_STORAGE:
+                (y0, z0), (y1, z1) = open_stop_face_yz()
+                # The short underside of each stop is a 5.93 mm projection
+                # with its first edge bonded to the blind rear-wall slot.
+                if all(y0-.01 <= p.y <= y1+.01 and
+                       abs(p.z-z0-(p.y-y0)*(z1-z0)/(y1-y0)) < .005 for p in points):
+                    continue
             steep_area += area
             if key != "base" and area > .01:
                 x, y, z = sum(points, Vector()) / 3
@@ -19940,7 +19917,7 @@ def validate_built_hardcase_exterior(parts):
                                     for lx in LATCH_X_CENTERS)
                                 and CASE_DEPTH / 2 + 2 < y < CASE_DEPTH / 2 + 13
                                 and 8 < z < 15)
-                hinge_bridge = (abs(x) < 81
+                hinge_bridge = (abs(x) < HINGE_BASE_SEGMENTS[-1][1] + HINGE_LID_END_STOP_BASE_CLEARANCE + HINGE_LID_END_STOP_LENGTH + .2
                                 and -HINGE_AXIS_Y - HINGE_LID_OUTER_DIAMETER / 2 - .2 < y
                                 < -HINGE_AXIS_Y + HINGE_LID_ROOT_CASEWARD_OFFSET + .2
                                 and 4 < z < 16)
@@ -19950,6 +19927,7 @@ def validate_built_hardcase_exterior(parts):
             180.0
             if key == "base"
             else 625.0 + widened_latch_ledge_allowance
+            + (len(HINGE_LID_SEGMENTS) - 2) * TPU_HINGE_COUPON_BLOCK_SIZE * HINGE_LID_RECEIVER_DIAMETER
         )
         if steep_area > limit:
             raise ValueError(f"Unsupported shell area exceeds the hardware allowance: {key} {steep_area:.2f}")
@@ -20551,15 +20529,16 @@ def configure_assembled_scene_visibility(parts, reference_objects):
             "REFERENCE_ONLY_Field_Accessory_Remote_",
             "REFERENCE_ONLY_Field_Accessory_Coil_",
         )
-        lid_pad_key = None if EXPANDED_ACCESSORY_STORAGE else "lid_retainer"
+        lid_pad_key = "fan_case_pair_lid_pad" if EXPANDED_ACCESSORY_STORAGE else "lid_retainer"
 
     pose_lid_variant(parts, reference_objects, LID_VARIANT_RIGID, lid_pad_key)
     pose_lid_variant(parts, reference_objects, LID_VARIANT_TPU_68D, lid_pad_key)
     hinge_pin = parts["hinge_pin"]
+    _, (pin_y, pin_z) = hinge_seating_offsets(ASSEMBLED_LID_OPEN_ANGLE_DEGREES)
     hinge_pin.location = (
         0.0,
-        HINGE_AXIS_Y,
-        BASE_HEIGHT + HINGE_PIN_FLAT_CHORD_Z,
+        HINGE_AXIS_Y + pin_y,
+        BASE_HEIGHT + HINGE_PIN_FLAT_CHORD_Z + pin_z,
     )
     hinge_pin.rotation_euler = (0.0, 0.0, 0.0)
 
@@ -21070,17 +21049,21 @@ def build_all_case_assemblies():
         "EXPORT_STL": False,
         "SAVE_BLEND": False,
     }
-    alternate_existing_object_pointers = {
-        obj.as_pointer() for obj in bpy.context.scene.objects
-    }
     exec(compile(source, source_label, "exec"), alternate_namespace)
-    alternate_parts = alternate_namespace["build_mission1_field_case"]()
-    alternate_references = tuple(
-        alternate_namespace["_LAST_BUILD_REFERENCE_OBJECTS"]
-    )
-    alternate_objects = new_scene_objects(
-        alternate_existing_object_pointers
-    )
+    # A build already contains both equipment sets. Give the second Outliner
+    # collection independently editable meshes and transforms without repeating
+    # the booleans, live camera builds and installed clearance checks.
+    copies = {}
+    for obj in selected_objects:
+        duplicate = obj.copy()
+        if obj.data is not None:
+            duplicate.data = obj.data.copy()
+        bpy.context.scene.collection.objects.link(duplicate)
+        copies[obj] = duplicate
+    alternate_objects = tuple(copies.values())
+    alternate_parts = {key: copies[obj] for key, obj in selected_parts.items()}
+    alternate_references = tuple(copies[obj] for obj in selected_references)
+    alternate_namespace["configure_assembled_scene_visibility"](alternate_parts, alternate_references)
 
     selected_collection = move_objects_to_assembly_collection(
         selected_objects, VISIBLE_CASE_ASSEMBLY

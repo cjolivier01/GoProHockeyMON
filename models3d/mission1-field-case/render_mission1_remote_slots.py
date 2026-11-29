@@ -1,4 +1,4 @@
-"""Render the actual five integral TPU-85A slots, loaded tray and button air volumes.
+"""Render the actual five integral TPU 95A slots, loaded tray and button air volumes.
 
 blender --background --factory-startup --threads 8 --python-exit-code 1 \
   --python models3d/mission1-field-case/render_mission1_remote_slots.py \
@@ -107,7 +107,7 @@ def main():
 
     show(parts['accessory_organizer'], colors['tpu'])
     render('mission1_remote_slots.png', (290, -330, 640), (0, 0, 139), 310,
-           [('ONE-PIECE TPU-85A TRAY / DEEP REMOTE SLOTS', -143, 110, 4.8),
+           [('ONE-PIECE TPU 95A TRAY / DEEP REMOTE SLOTS', -143, 110, 4.8),
             ('26 mm pocket depth / continuous side support', -143, 101, 3.7),
             ('Three custom slots + two OEM slots', -143, -100, 3.7),
             ('Original cord bay and outside dimensions', -143, -109, 3.7)])

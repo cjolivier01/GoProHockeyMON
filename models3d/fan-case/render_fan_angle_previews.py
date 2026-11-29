@@ -1,9 +1,9 @@
-"""Render inside/outside comparisons of the adjustable rear fan mount.
+"""Render the straight rear fan mount and its adapter.
 
     blender --background --factory-startup --threads 8 --python-exit-code 1 \
         --python models3d/fan-case/render_fan_angle_previews.py
 
-Each option runs the complete assembly validation before rendering the bare
+The script runs complete assembly validation before rendering the bare
 rear shell. Both faces of the mounting square, the open screw bores and
 the fixed camera stops can be inspected without a baffle.
 """
@@ -20,16 +20,6 @@ sys.path.insert(0, str(HERE))
 import gopro_fan_case_parametric_blender as case
 
 
-OPTIONS = (
-    ("straight", 0, 0),
-    ("right_15", 15, 0),
-    ("left_45", -45, 0),
-    ("right_45", 45, 0),
-    ("down_45", 0, -45),
-    ("up_45", 0, 45),
-    ("right_30_down_20", 30, -20),
-    ("right_45_up_45", 45, 45),
-)
 OUTPUT = HERE / "renderings"
 
 
@@ -87,69 +77,59 @@ def frame(camera, objects, view_offset):
 
 def main(mount_details_only=False):
     OUTPUT.mkdir(exist_ok=True)
-    for name, horizontal, vertical in OPTIONS:
-        case.FAN_ANGLE_HORIZONTAL_DEG = horizontal
-        case.FAN_ANGLE_VERTICAL_DEG = vertical
-        case.EXPORT_STL = False
-        case.LAYOUT_MODE = "assembled"
-        print(f"PREVIEW_OPTION {name} horizontal={horizontal} vertical={vertical}", flush=True)
-        back, _insert = case.build_gopro_fan_case()
-        for obj in bpy.context.scene.objects:
-            obj.hide_render = obj != back
-        material = bpy.data.materials.new("Preview_Shell")
-        material.diffuse_color = (0.12, 0.43, 0.55, 1)
-        material.use_nodes = True
-        shader = material.node_tree.nodes.get("Principled BSDF")
-        shader.inputs["Base Color"].default_value = material.diffuse_color
-        shader.inputs["Roughness"].default_value = 0.36
-        back.data.materials.clear()
-        back.data.materials.append(material)
-        camera = studio()
-        for view, position in (
-            ("outside", (65, -210, 95)),
-            ("inside", (35, 210, 60)),
-        ):
-            # Look along the inner pad's axis so steep options still reveal
-            # the mounting face and screw bores through the open socket.
-            if view == "inside":
-                position = case.fan_mount_transform().to_3x3() @ Vector(position)
-                frame(camera, (back,), position)
-            else:
-                # Match the camera and scale across options so the curved
-                # protrusion can be compared directly with the straight case.
-                camera.location = position
-                aim(camera, (0, -15, 0))
-                camera.data.ortho_scale = 150
-            bpy.context.scene.render.filepath = str(OUTPUT / f"fan_angle_{name}_{view}.png")
-            if not mount_details_only:
-                bpy.ops.render.render(write_still=True)
-        # Place the camera inside the cavity for an unobstructed look at both
-        # the mounting face and its bores, even behind the deep 45-degree rim.
-        target = case.fan_mount_transform() @ Vector((
-            case.FAN_CENTER_X, case.fan_pad_inner_y(), case.FAN_CENTER_Z,
-        ))
-        camera.location = target - case.fan_mount_direction() * 12.0
-        aim(camera, target)
-        camera.data.ortho_scale = max(case.BACK_DOME_FAN_PAD_WIDTH,
-                                      case.BACK_DOME_FAN_PAD_HEIGHT * 1.25) * 1.2
-        bpy.context.scene.render.filepath = str(OUTPUT / f"fan_angle_{name}_mount_inside.png")
+    case.EXPORT_STL = False
+    case.LAYOUT_MODE = "assembled"
+    back, _insert = case.build_gopro_fan_case()
+    for obj in bpy.context.scene.objects:
+        obj.hide_render = obj != back
+    material = bpy.data.materials.new("Preview_Shell")
+    material.diffuse_color = (0.12, 0.43, 0.55, 1)
+    material.use_nodes = True
+    shader = material.node_tree.nodes.get("Principled BSDF")
+    shader.inputs["Base Color"].default_value = material.diffuse_color
+    shader.inputs["Roughness"].default_value = 0.36
+    back.data.materials.clear()
+    back.data.materials.append(material)
+    camera = studio()
+    for view, position in (
+        ("outside", (65, -210, 95)),
+        ("inside", (35, 210, 60)),
+    ):
+        if view == "inside":
+            position = case.fan_mount_transform().to_3x3() @ Vector(position)
+            frame(camera, (back,), position)
+        else:
+            camera.location = position
+            aim(camera, (0, -15, 0))
+            camera.data.ortho_scale = 150
+        bpy.context.scene.render.filepath = str(OUTPUT / f"fan_angle_straight_{view}.png")
+        if not mount_details_only:
+            bpy.ops.render.render(write_still=True)
+    # Place the camera inside the cavity to expose the mounting screw bores.
+    target = case.fan_mount_transform() @ Vector((
+        case.FAN_CENTER_X, case.fan_pad_inner_y(), case.FAN_CENTER_Z,
+    ))
+    camera.location = target - case.fan_mount_direction() * 12.0
+    aim(camera, target)
+    camera.data.ortho_scale = max(case.BACK_DOME_FAN_PAD_WIDTH,
+                                  case.BACK_DOME_FAN_PAD_HEIGHT * 1.25) * 1.2
+    bpy.context.scene.render.filepath = str(OUTPUT / f"fan_angle_straight_mount_inside.png")
+    bpy.ops.render.render(write_still=True)
+    if not mount_details_only:
+        camera.location = (200, -25, 0)
+        aim(camera, (0, -25, 0))
+        camera.data.ortho_scale = 130
+        bpy.context.scene.render.filepath = str(OUTPUT / f"fan_angle_straight_profile.png")
         bpy.ops.render.render(write_still=True)
-        if name in ("straight", "right_15", "right_45", "right_45_up_45") and not mount_details_only:
-            camera.location = (200, -25, 0)
-            aim(camera, (0, -25, 0))
-            camera.data.ortho_scale = 130
-            bpy.context.scene.render.filepath = str(OUTPUT / f"fan_angle_{name}_profile.png")
-            bpy.ops.render.render(write_still=True)
-        if name == "right_30_down_20" and not mount_details_only:
-            # One assembled example verifies how the unchanged adapter sits
-            # on the tilted pad. Its canonical STL still prints flange-down.
-            adapter = bpy.data.objects.get("GoPro_Fan_Case_Rear_Fan_Adapter")
-            if adapter is None:
-                raise RuntimeError("The default rear adapter is missing")
-            adapter.hide_render = False
-            frame(camera, (back, adapter), (170, -180, 100))
-            bpy.context.scene.render.filepath = str(OUTPUT / "fan_angle_adapter_assembled.png")
-            bpy.ops.render.render(write_still=True)
+        # One assembled example verifies how the unchanged adapter sits
+        # on the straight pad. Its canonical STL still prints flange-down.
+        adapter = bpy.data.objects.get("GoPro_Fan_Case_Rear_Fan_Adapter")
+        if adapter is None:
+            raise RuntimeError("The default rear adapter is missing")
+        adapter.hide_render = False
+        frame(camera, (back, adapter), (170, -180, 100))
+        bpy.context.scene.render.filepath = str(OUTPUT / "fan_angle_adapter_assembled.png")
+        bpy.ops.render.render(write_still=True)
 
 
 if __name__ == "__main__":

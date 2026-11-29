@@ -11,14 +11,44 @@ Both `VISIBLE_CASE_ASSEMBLY="FAN_CASE"` and `"ORIGINAL"` now use this same
 contents no longer switches to the old compact shell. The explicit compact
 Make target remains available for previously printed compact parts.
 
-## Capped lenses and connected fan cables
+## Supported lid and replacement parts
 
-![Capped camera pockets and shared cable bay](renderings/mission1_caps_shared_cable_insert.png)
+The lid rests at **102°**, 12° behind vertical. Four 22 mm-wide hinge leaves
+turn into blind slots in the rear wall. Each leaf has a solid heel joined to
+the lid shoulder. At full opening the heel bears flat against the end of its slot.
+The stop positions account for the clearance the steel pin takes up under the
+weight of the lid and roof pad.
+The dowel passes through five fixed knuckles. The wall between each slot and
+the interior stays solid up to the lid seam.
 
-The paired fan-case lower insert now accepts a lens cap on each camera. The
-camera seating positions, shell interior, tray heights and other printed case
-parts remain unchanged. Only the lower insert needs replacement for this fit.
-Both cap pockets include 1 mm clearance and an open vertical removal path.
+Reuse the **151 × 3.8 mm stainless dowel**. Print the revised base and your
+chosen lid as a pair, since the rear slots and knuckle positions have changed.
+The 3MF uses four walls and 45% infill for the base, and six walls and 45%
+infill for either lid. For the snap lid, print the updated full-bank coupon
+in the intended material first and try it on the actual dowel. Each snap
+clip has at least 4.6 mm of material on both sides of the mouth, and the
+force needed to snap it over the pin depends on the filament.
+
+![Open lid, hinge banks and load-bearing stop section](renderings/mission1_supported_hinge.png)
+
+## Camera insert and accessory organizer
+
+Print the shared organizer and the lower camera insert for your loadout.
+The organizer holds **two upright batteries and two battery-door covers**,
+alongside the five remotes and 154 mm cord roll. Each spare has its own well.
+The left corner wells hold batteries. The front and rear wells hold one cover
+each on its long edge. Their raised seats place all four tops flush with the
+organizer rim. The shared printed roof pad sits 0.7 mm above them when closed,
+so they stay captured. Finger notches let each spare lift straight out.
+
+The paired fan-case insert fits two capped cameras with straight rear fans.
+If your cameras have angled backs, print straight backs to use this insert.
+The front cable well measures **182 × 36 mm**. Removing both battery towers,
+door holders and retaining fingers opens the well for the two connected fan
+leads and extra cord. The two plug docks and the utility-tray bearings still
+support their original hardware.
+
+![Empty and loaded organizer and both camera inserts](renderings/mission1_repacked_trays.png)
 
 `mission1_lens_cap.py` reconstructs the supplied `M1_lens_cap.stl` from geometric
 profiles: a **48 × 48 × 11 mm** rounded shell, 10° exterior taper, 42 mm cavity
@@ -33,39 +63,10 @@ its 10 mm internal corner radius differs from the simplified camera dummy's
 
 ![Geometric lens cap](renderings/mission1_geometric_lens_cap.png)
 
-The **182 × 36 mm shared cable well** replaces the two divided wells. The center
-partition is removed through the bay. The two door holders run across the
-**front perimeter, one in front of each battery**, leaving the middle open.
-The battery pockets move 1.25 mm rearward to clear the door-holder walls;
-their seating heights stay unchanged. The door holders cantilever from the
-front rim with 45° undersides, leaving space for the original fan leads below.
-
-Two short lips project inward from the battery walls over the central coil.
-Their undersides rise at **45°**, so they print without supports. Each lip
-overlaps the relaxed coil by about **2.75 mm** to restrain unwinding, while
-leaving a **51.5 mm gap** between the tips. The tray bearings leave at least
-**24.2 mm** between them and still support the existing utility tray.
-
-![Perimeter door holders and central retaining lips](renderings/mission1_shared_cable_retaining_lips.png)
-
-Packing checks retain both six-inch fan leads and reserve a further **304.8 mm
-/ 12 inches of 4 mm cable** in a **57 × 22 mm**, three-layer coil in the open
-center. Remove the upper trays, gather the coil to about **49 × 22 mm**, lower
-it through the opening, then let its edges spread beneath the two lips.
-The compressed coil still has 331.6 mm of modeled cable capacity. The Y coil
-does not need to pass underneath a door holder.
-
-The USB-A allowance is **32 × 16 × 9 mm** and the splitter allowance is
-**22 × 12 × 8 mm**; both load from above and rest over the coil in the center.
-They are clearance envelopes, not measurements of a particular purchased cable.
-Check the actual cable and its bend flexibility against these allowances before printing.
-
-Regenerate with `make -C models3d mission1-field-case`, then refresh
-`mission1-field-case-plate-overview` and `mission1-field-case-dim-pdf`.
-The generator checks cap lift paths, cable/connector packing and top-loading
-paths, retained accessories, lip overhang angles, manifold parts, unchanged case
-envelopes and the cap plate's material. `check_mission1_caps_and_cable.py` also
-rejects a reintroduced divider and a roof that blocks loading above a fitted coil.
+Each camera still has two possible bottom-corner exits for its 152.4 mm lead.
+Packing checks also include a 304.8 mm Y cable, a 32 × 16 × 9 mm USB-A envelope
+and a 22 × 12 × 8 mm splitter envelope. Remove the upper trays to load the
+leads and coil from above.
 
 ## Lid artwork while carrying
 
@@ -98,33 +99,27 @@ for a **20 mm diameter × 30 mm long** thumb head and an M5 shaft.
 Keep a longer third-party mount within that stated envelope; physical fit
 depends on its body and screw-head dimensions.
 
-Reuse `mission1_field_case_accessory_organizer.stl` unchanged between both
-contents: the same rolled-cord bay, three custom remote slots and two OEM
-remote slots occupy the same installed position. The shell, either lid,
-gasket, hinge rod, latches and handle are also shared.
-
-The dual-fan-only inserts are the lower fan cradle, upper camera tray, tray
-riser and storage spacer. The camera tray has **six Mission 1 battery wells**,
-two battery-door pockets and two **45 × 54 × 32 mm** general storage pockets.
+Use `mission1_field_case_accessory_organizer.stl` with either camera loadout.
+The dual-fan camera tray has two **47 × 143 × 32 mm** cord wells where the
+old side pockets, batteries and doors sat. Each well accepts a continuous
+length of cord alongside the camera pair.
 The riser seats on the shell's existing 39 mm ledges; the spacer supports
 the shared organizer on the camera tray. Both rings print upright without
 supports. The front passages let the attached mount and thumb head pass
 while lifting the inserts. Remove the shared organizer, spacer, loaded camera
 tray and riser in that order before lifting the bolted fan/mount assembly.
 
-**Glue foam into the dual-fan lid.** That assembly contains no molded lid
-retainer. The form-fitting printed roof pad is labeled for the fan-case
-loadout only. Keep foam clear of remote buttons and the lid's locating key.
+Fit the **shared form-fitting roof pad** inside either lid. It covers the battery
+and door wells while clearing the five remotes and their buttons.
 The all-parts 3MF contains the four dual-fan inserts on labeled TPU 95A plates
 and a single shared cable/remote organizer plate; install one lower insert
-set at a time. The existing fan-case lower insert and mount/utility trays
-keep their dimensions and packing.
+set at a time. The mount and utility trays retain their existing packing order.
 
 The shell exterior follows the supplied `build_hardcase.py`: **25 mm plan-view
 corners**, a rounded bottom blending over 30 mm with a 14 mm inset, narrower
 **6 × 6 mm impact ribs**, and a matching 5 mm bumper on the front and sides of
 the parting rim. The rear bumper is relieved for the existing hinge sweep, and
-three full-width buttresses rise from 20 mm above the floor into the base hinge
+five full-width buttresses rise from 20 mm above the floor into the base hinge
 barrels, following the reference hardcase's long rear load paths.
 Both lids have a **24 mm raised, curved shoulder** above the original latch
 and hinge line. Their 6 mm-wide guards ramp into the shoulder and end at the
@@ -132,15 +127,11 @@ parting rim; local pockets in the base guards clear the reinforced latch lips.
 
 ![Rounded exterior](renderings/mission1_hardcase_front.png)
 
-![Rear hinge and rounded base](renderings/mission1_hardcase_rear.png)
-
-![Full-width base hinge buttresses](renderings/mission1_hardcase_base_hinge_buttresses.png)
-
 ![Supplied hardcase reference](renderings/mission1_hardcase_reference.png)
 
 The reference's shape is adapted to the existing 250 mm print bed and equipment
 stack. It retains the HockeyMON inlay, two-piece latches, M3 latch/handle screws
-and existing 3.8 mm hinge rod. The reference uses interleaved knuckles and axial
+and a 3.8 mm hinge rod. The reference uses interleaved knuckles and axial
 pins; this revision retains the calibrated removable rigid and TPU-for-AMS
 hinge options.
 
@@ -148,6 +139,12 @@ hinge options.
 make -C models3d mission1-field-case
 make -C models3d mission1-field-case-plate-overview
 ```
+
+The Blender scene builds one straight source per camera and copies the finished
+parts into two independently editable loadout collections. To reproduce the
+hinge, packing and fan-back renderings from the production STLs, run
+`make -C models3d fan-case`, then run
+`blender -b -P models3d/mission1-field-case/render_mission1_supported_case.py`.
 
 The project contains **21 unique STLs on 16 plates**, including rigid PETG and
 TPU-for-AMS lid alternatives. Select one lid. The compact dual-fan kit remains separately
@@ -161,16 +158,16 @@ height, with the narrower ribs, rim guards and supported tray rails.
 | --- | ---: |
 | Main shell width × depth × bottom-to-rim height | 234 × 180 × 160 mm |
 | Nominal internal width × depth × floor-to-rim height | 225 × 171 × 156.8 mm |
-| Base printed envelope, including projections | 246 × 209.8 × 165 mm |
-| Rigid lid printed envelope | 244 × 207.8 × 39.8 mm |
-| TPU lid printed envelope | 244 × 209.44 × 39.64 mm |
+| Base printed envelope, including projections | 246 × 214.64 × 165 mm |
+| Rigid lid printed envelope | 244 × 224.80 × 43.50 mm |
+| TPU lid printed envelope | 244 × 224.80 × 43.25 mm |
 | Closed case height, bottom to lid top | 195 mm |
 | Equipment contact face in closed lid | Z = 165 mm |
 
 The nominal cavity dimensions are preserved; the rounded floor and corners
 reduce space locally. The lower insert uses an inward 45° ramp inside that curved floor, and the
 mount tray, front bin and remote organizer have matching rounded corners.
-Camera, battery, door, cable, mount, cord and remote positions are retained.
+
 The raised roof pad is one closed, form-fitting TPU body that follows the
 rounded lid interior. Its lower contact face remains at the existing packing
 plane, while the 2% gyroid slicer setting leaves the volume mostly hollow inside
@@ -179,20 +176,12 @@ TPU-compatible adhesive. The asymmetrical key determines its orientation.
 
 ![Form-fitting raised roof pad and matching lid interior](renderings/mission1_hardcase_lid_and_spacer.png)
 
-**The rounded-case, latch, and fan-angle updates preserve the case and tray
-outer envelopes.** The current fan-angle update changes the lower insert.
-The narrower sweep clears the front bin without the local rear-rim passages
-needed by the earlier 0–30-degree range; the mount
-tray, organizer, form-fitting roof pad, handle, gasket, inlay, and hinge hardware remain usable. Upgrading
-from the previous 40.96 mm / M3 × 50 latch station requires the matching base,
-chosen lid, levers, and hooks described in [Wider latches and handle](#wider-latches-and-handle).
-No other packing component or case envelope changes.
-
 Every part fits within 250 × 250 mm and below 250 mm tall. The project turns the
 base and compound lids 90° in plan to clear the printer's excluded corner.
 Keep this placement and check any brim against the remaining bed margin.
 Print the base upright, the lid crown-down and the pad contact-face-down with
-its shaped body upward. Exterior ramps stay within 45°; the latch bays and hinge
+its shaped body upward. The four hinge-stop undersides rise 3.85 mm across 5.93 mm, or 57° from
+vertical. The other exterior ramps stay within 45°. The latch bays and hinge
 receivers retain short bridges. The project uses 0.20 mm layers and keeps
 supports globally disabled. Per-object support is enabled only for both lid
 alternatives, the lid-latch coupon, and the latch levers and hooks. The lids and
@@ -222,14 +211,6 @@ regenerated coupon when qualifying this lid revision.
 ![TPU lid latch-station coupon in print, hook-fit, and outer-protector side views](renderings/mission1_tpu_lid_latch_coupon.png)
 
 ![TPU lid latch-station coupon outer-protector shoulder connection](renderings/mission1_tpu_lid_latch_coupon_outer_profile.png)
-
-The lower insert uses the battery-door pockets raised level with the inserted
-battery tops, swept 0-to-±15-degree fan clearances, deeper rear fan-inlet
-reliefs, cable corridors and load-bearing webs inside the reshaped liner. The
-front utility bin keeps its existing outer dimensions. The current sweep's
-cover-clearance envelope misses the bin entirely, so its rear wall needs no
-local passages or inward returns. Existing bins remain compatible; reprint
-the lower insert for the revised fan sweep.
 
 ## What fits
 
@@ -261,7 +242,7 @@ Each pocket is **26 mm deep**, with **0.30 mm clearance per side** around the
 body and two small squeeze nubs on the plain short ends. Each nub projects
 **0.20 mm into the nominal body envelope** over an 8 × 3 mm patch. These local
 nubs provide soft friction; the surrounding deep walls provide side support,
-as with the battery pockets in the lower fan-case insert. All five pockets
+at the plain ends of each remote. All five pockets
 have continuous guides along both sides. The outside finger scallops stop at
 the pocket rims so they do not remove the support below them.
 
@@ -357,20 +338,20 @@ the air paths.
 Pack from the bottom upward:
 
 1. Seat the lower TPU insert and the existing complete camera/fan assemblies,
-   small cables, batteries, doors, and PWM plugs.
+   small cables and PWM plugs.
 2. Fit the lower front utility bin. It retains approximately **217 × 37.5 ×
-   24.7 mm** of nominal usable storage beneath the mount tray. Its two local
-   return walls displace approximately 0.5 mL from that rectangular envelope.
+   24.7 mm** of nominal usable storage beneath the mount tray. Both straight fan covers clear the bin.
 3. Fit the TPU 95A mount tray and lay the assembled mount flat inside it. The
    tray rests on the rear cradle ledges and the front utility bin's side walls.
 4. Fit the one-piece TPU 95A upper organizer. Put the rolled cord in the large
    left bay. Load three custom remotes in the short front pockets and two OEM
    remotes in the longer rear pockets, in the orientation described above.
+   Load the two batteries and two individual covers in the same organizer.
    Keep straps tucked clear of every button and within the available tray height.
 5. Fit the keyed, form-fitting TPU 95A roof pad and close the lid. Keep the
    normal gasket.
 
-To unpack, open the lid to 110°, lift out the loaded organizer, then the mount
+To unpack, open the lid to its 102° stop, lift out the loaded organizer, then the mount
 tray, then the front bin. The trays are stacked; the front bin cannot lift out
 through the mount tray. Fit four 2 mm cord pull loops through the mount tray’s
 3.5 mm vertical eye holes, with stopper knots below the eyes. The eyes project
@@ -450,9 +431,7 @@ changes still purge through the printer's normal chute workflow.
 
 When upgrading from the earlier compact or narrow-hardware revision, the
 enlarged base, lid, gasket, pad and insert set require matching prints, along
-with the wide latch parts and handle described below. The 151 mm-long 3.8 mm
-hinge rod retains its prior dimensions. That hinge revision also requires its
-updated coupon with the optional TPU lid.
+with the wide latch parts and handle described below. Reuse the 151 mm rod for the four-bank hinge.
 The hinge openings remain 4.325 mm in the base, 4.55 mm at the lid receiver and
 4.4 mm at the rigid slot. The optional snap throat is now 2.8 mm, giving 1.00 mm diametral interference
 with the 3.8 mm rod (previously 0.3 mm). Its straight section is 1.89 mm long,
@@ -464,7 +443,7 @@ The TPU entrance and blunt jaws point upward at 45° in print orientation so
 the upper jaw grows from the receiver roof instead of starting in midair.
 Open the TPU lid about **25°** for progressive attachment/removal. The rigid
 lid retains its horizontal slot and **70°** removal position. Both retain
-the same rod axis and existing base. Check the coupon with the actual material.
+the same rod axis and matching five-knuckle base. Check the coupon with the actual material.
 
 The latch-bearing lip is now **3.2 mm thick on the rigid lid** and **4.0 mm on
 the TPU-for-AMS lid**, increased from 2.4 mm. Added material sits below the existing
@@ -476,7 +455,7 @@ form-fitting roof pad uses TPU 95A with sparse gyroid infill.
 
 ![Lid lip thickness comparison](renderings/mission1_lid_lip_thickness.png)
 
-![Upward-facing TPU snap entrance](renderings/mission1_hardcase_tpu_hinge.png)
+[See the current TPU bearing and upward-facing snap entrance in section.](renderings/mission1_supported_hinge.png)
 
 ![Printable lower insert underside](renderings/mission1_hardcase_insert_underside.png)
 
@@ -512,7 +491,7 @@ When upgrading from the previous 40.96 mm / M3 × 50 design, reprint the
 119.8 mm handle is unchanged and remains reusable. The narrowed mounts are
 incompatible with the previous 40.96 mm latches. The case interior remains
 **225 × 171 mm**, with the same
-156.8 mm floor-to-rim depth, so existing inserts, gasket, inlay and hinge parts
+156.8 mm floor-to-rim depth, so existing inserts, gasket and inlay
 remain usable. The compact profile retains its original hardware and dimensions.
 
 Each wide latch needs one **M3 × 40 socket-head screw**, one M3 hex nut, and a
@@ -546,7 +525,7 @@ latch and handle regression scripts.
 ## Checks
 
 The dual-fan checks validate both adapter halves, the screw and thumb head,
-six batteries, seated tray bearings, the unchanged shared organizer, both lid
+two batteries, two doors, seated tray bearings, the loaded shared organizer, both lid
 closures and support-free print layers. Removal checks lift the inserts,
 bolted fan assembly and cameras at 1 mm intervals. The regression rejects a
 straight two-inch mount, misaligned adapter fingers, shell growth, a displaced

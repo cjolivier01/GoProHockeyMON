@@ -48,7 +48,7 @@ fans = [o for o in bpy.data.objects if o.name.startswith("REFERENCE_ONLY_Install
 refs = [o for o in bpy.data.objects if o != extension and o.name.startswith(
     ("REFERENCE_ONLY_Stored_Dual_Fan_", "REFERENCE_ONLY_Installed_80mm_Fan_",
      "REFERENCE_ONLY_MISSION1_", "REFERENCE_ONLY_Enduro2_"))]
-assert len([o for o in refs if o.name.startswith("REFERENCE_ONLY_Enduro2_")]) == 6
+assert len([o for o in refs if o.name.startswith("REFERENCE_ONLY_Enduro2_")]) == 2
 assert "lid_retainer" not in parts
 
 # Validate the unmodified scene before relying on its negative checks.
@@ -126,4 +126,4 @@ for key, dimensions, center, expected in (
     finally:
         parts[key] = original
         bpy.data.objects.remove(blocked, do_unlink=True)
-print("FIELD_CASE_DUAL_FAN_REGRESSION_VALID negative_cases=6 batteries=6 shared_organizer=yes", flush=True)
+print("FIELD_CASE_DUAL_FAN_REGRESSION_VALID negative_cases=6 batteries=2 shared_organizer=yes", flush=True)
