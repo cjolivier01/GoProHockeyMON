@@ -34,7 +34,7 @@ def build_loadout(namespace, parts, material):
     f.translate_object(cradle, (0, 0, f.FAN_CRADLE_INSTALLED_Z))
 
     # Keep the camera molds and extend both cord pockets through the former
-    # accessory rows. The six batteries and covers travel in the organizer.
+    # accessory rows. The two batteries and covers travel in the organizer.
     changes = {
         "CAMERA_PLACEMENTS": f.DUAL_FAN_CAMERA_PLACEMENTS,
         "BATTERY_CENTERS": (),
@@ -240,9 +240,9 @@ def validate_loadout(f, parts, refs, extension, holder, adapter, mate, fan_refs)
     for key in keys[:-1]:
         f.validate_built_part(key, parts[key])
         f.validate_print_layer_connectivity(parts[key])
-    print("FIELD_CASE_EXPANDED_DUAL_FAN_VALID shell=234x180x160 batteries=6 "
+    print("FIELD_CASE_EXPANDED_DUAL_FAN_VALID shell=234x180x160 batteries=2 "
           f"shared_cable_remote_organizer=yes mount_reach={f.DUAL_FAN_MOUNT_REACH:.1f}mm "
-          "forks=parallel_and_interleaved lid=glued_foam", flush=True)
+          "forks=parallel_and_interleaved lid=shared_retaining_pad", flush=True)
 
 
 def validate_extraction_paths(f, parts, refs, extension, assembly_refs, fan_refs):

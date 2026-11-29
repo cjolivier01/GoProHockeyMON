@@ -33,11 +33,12 @@ def check_open_bearing_faces(base, lid):
     location, rotation = case.installed_lid_pose(angle)
     to_lid = Euler(rotation).to_matrix().transposed()
     (y0, z0), (y1, z1) = case.open_stop_face_yz()
-    normal = Vector((0, z1 - z0, y0 - y1)).normalized()
-    for x in case.HINGE_OPEN_STOP_X:
+    normal = Vector((0, z0 - z1, y1 - y0)).normalized()
+    for x0, x1 in case.lid_hinge_bank_bounds():
+        x = (x0 + x1) / 2
         for offset in (-.45, 0, .45):
             for fraction in (.05, .5, .95):
-                world = Vector((x + offset * case.HINGE_OPEN_STOP_WIDTH,
+                world = Vector((x + offset * (x1 - x0),
                                 y0 + fraction * (y1 - y0), z0 + fraction * (z1 - z0)))
                 targets = ((base, world, normal),
                            (lid, to_lid @ (world - Vector(location)), -(to_lid @ normal)))
@@ -117,9 +118,10 @@ def main():
         base.data = base.data.copy()
         case.bpy.context.collection.objects.link(base)
         (y0, z0), (y1, z1) = case.open_stop_face_yz()
+        x0, x1 = case.lid_hinge_bank_bounds()[-1]
         cutter = case.add_rounded_box('REGRESSION_Missing_Right_Bearing',
-            (case.HINGE_OPEN_STOP_WIDTH + 2, y1 - y0 + 6, z1 - z0 + 2),
-            (case.HINGE_OPEN_STOP_X[-1], (y0 + y1) / 2, (z0 + z1) / 2), bevel=0)
+            (x1 - x0 + 2, abs(y1 - y0) + 6, abs(z1 - z0) + 2),
+            ((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), bevel=0)
         case.difference_from(base, cutter)
         try:
             must_reject(lambda: check_open_bearing_faces(base, parts['lid']), 'Missing open bearing')

@@ -108,21 +108,21 @@ def main():
             cut.data = obj.data.copy()
             bpy.context.collection.objects.link(cut)
             case.boolean_apply(cut, case.add_rounded_box("Section",
-                (5, 560, 540), (case.HINGE_OPEN_STOP_X[-1], 0, 180), bevel=0), "INTERSECT")
+                (5, 560, 540), (sum(case.lid_hinge_bank_bounds()[-1])/2, 0, 180), bevel=0), "INTERSECT")
             section.append(cut)
-        stop = view(section, (1, .09, .035), image, (61, 110, 161), 92)
+        stop = view(section, (1, .09, .035), image, (53, 96, 151), 56)
         snap = mesh(case.TPU_SNAP_LID_STL_NAME, (.60, .38, .27, 1))
         snap.matrix_world = lid.matrix_world.copy()
         snap_detail = view([snap, pin], (-.25, .93, -.20), image, (0, case.HINGE_AXIS_Y, case.BASE_HEIGHT + 1), 185)
         sheet("mission1_supported_hinge.png", 2, [
             (opened, "Lid resting at 102°", "Side view of the rigid lid and matching base"),
             (closed, "Four supported hinge banks", "Rear view with the rigid lid closed"),
-            (snap_detail, "TPU snap-lid bearings", "Twelve clips spread across four banks on the 179 mm pin"),
-            (stop, "Crown bearing on its stop", "Section through the right stop and hinge pin axis")])
+            (snap_detail, "TPU snap-lid bearings", "Thick snap jaws on the original 151 × 3.8 mm dowel"),
+            (stop, "Heel seated in the rear slot", "Cut through the pin, heel, stop and solid inner wall")])
 
         organizer = mesh(case.ACCESSORY_ORGANIZER_STL_NAME, insert_color)
         empty = view([organizer], (.15, -.58, 1.2), image)
-        contents = case.organizer_contents(6, "Battery_", "Cover_")
+        contents = case.organizer_contents(2, "Battery_", "Cover_")
         for obj in contents:
             obj.color = battery_color if obj.name.startswith("Battery") else door_color
         refs = case.create_accessory_reference_mockups(case.make_material("Contents", (.5,.5,.5)))
@@ -132,11 +132,35 @@ def main():
         for obj in (*contents, *remotes):
             obj.location.z -= case.ACCESSORY_ORGANIZER_BOTTOM_Z
         loaded = view([organizer, *contents, *remotes], (.18, -.52, 1.4), image)
+        # Section the seated production pad, pocket and payload at mid-span.
+        # Keep the real nominal 0.7 mm closing clearance visible.
+        pad = mesh(case.FAN_CASE_PAIR_LID_PAD_STL_NAME, (.24, .42, .54, 1))
+        location, rotation = case.installed_flat_lid_pad_pose(0)
+        pad.location = Vector(location) - Vector((0, 0, case.ACCESSORY_ORGANIZER_BOTTOM_Z))
+        pad.rotation_euler = rotation
+        def well_section(item, pose, width):
+            x, y, angle = pose
+            a = math.radians(angle)
+            section = []
+            for source in (organizer, item, pad):
+                part = source.copy()
+                part.data = source.data.copy()
+                bpy.context.collection.objects.link(part)
+                window = case.add_rounded_box("Well_Section", (5, width, 54),
+                                              (x, y, 30), bevel=0)
+                window.rotation_euler.z = a
+                case.boolean_apply(part, window, "INTERSECT")
+                section.append(part)
+            return view(section, (math.cos(a), math.sin(a), .03), image, (x, y, 32), 81)
+        battery_section = well_section(contents[0], case.ORGANIZER_BATTERY_POSES[0], 32)
+        cover_section = well_section(contents[2], case.ORGANIZER_DOOR_POSES[0], 32)
         dual = mesh(case.EQUIPMENT_TRAY_STL_NAME, insert_color)
         fan = mesh(case.FAN_CASE_PAIR_INSERT_STL_NAME, insert_color)
         sheet("mission1_repacked_trays.png", 2, [
-            (empty, "Shared organizer", "Six battery wells around the cord bay and remote slots"),
-            (loaded, "Organizer loaded", "Gold batteries, red door stack and five blue remotes"),
+            (empty, "Shared organizer", "Two battery wells and two individual cover wells"),
+            (loaded, "Organizer loaded", "Two gold batteries, two red covers and five blue remotes"),
+            (battery_section, "Battery seated flush", "Section through the battery, well and closed roof pad"),
+            (cover_section, "Cover seated flush", "Each cover has a raised seat and a finger notch"),
             (view([dual], (.2, -.55, 1.1), image), "Dual-fan camera tray",
              "Two 47 × 143 mm cord wells flank the cameras"),
             (view([fan], (.25, -.85, 1.1), image), "Straight-fan camera insert",

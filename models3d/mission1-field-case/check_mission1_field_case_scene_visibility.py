@@ -467,10 +467,8 @@ def assert_complete_lids_are_assembled(case_variant):
     pad_location, pad_rotation = function_globals["installed_flat_lid_pad_pose"](
         function_globals["ASSEMBLED_LID_OPEN_ANGLE_DEGREES"]
     )
-    rigid_pad_key = (
-        "fan_case_pair_lid_pad" if case_variant == fan_case else "lid_retainer"
-    )
-    pads = () if case_variant == original else (
+    rigid_pad_key = "fan_case_pair_lid_pad"
+    pads = (
         (rigid_lid, profile["parts"][rigid_pad_key]),
         (
             tpu_lid,
@@ -543,8 +541,7 @@ def check_variant(
             function_globals["TPU_LID_LOGO_REFERENCE_PREFIX"],
             function_globals["TPU_LID_GASKET_REFERENCE_PREFIX"],
         )
-        if case_variant == fan_case:
-            selected_reference_prefixes += (function_globals["TPU_LID_PAD_REFERENCE_PREFIX"],)
+        selected_reference_prefixes += (function_globals["TPU_LID_PAD_REFERENCE_PREFIX"],)
 
     actual_visible_parts = {
         key
@@ -660,7 +657,7 @@ check_variant(
     configure_first=False,
 )
 check_variant(fan_case, tpu_lid, fan_case_parts - {"fan_case_pair_lid_pad"}, fan_case_prefixes)
-check_variant(original, rigid_lid, original_parts, original_prefixes)
+check_variant(original, rigid_lid, original_parts | {"fan_case_pair_lid_pad"}, original_prefixes)
 check_variant(original, tpu_lid, original_parts, original_prefixes)
 
 current_mesh_fingerprints = {

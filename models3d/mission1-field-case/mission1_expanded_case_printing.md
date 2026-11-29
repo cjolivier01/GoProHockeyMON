@@ -13,29 +13,31 @@ Make target remains available for previously printed compact parts.
 
 ## Supported lid and replacement parts
 
-The lid rests at **102°**, 12° behind vertical. Four 22 mm hinge banks transfer
-load into the shoulder across 88 mm of the lid. Two rear buttresses contact the
-crown on separate 20 × 12 mm faces. At full opening, those faces carry the
-opening moment and gravity keeps the removable lid seated on the rod.
+The lid rests at **102°**, 12° behind vertical. Four 22 mm-wide hinge leaves
+turn into blind slots in the rear wall. Each leaf has a solid heel joined to
+the lid shoulder. At full opening the heel bears against the end of its slot.
+The dowel passes through five fixed knuckles. The wall between each slot and
+the interior stays solid up to the lid seam.
 
-Print the **base, your chosen lid and the 179 mm × 3.8 mm hinge pin** together.
-A smooth metal rod cut to the same size can replace the printed pin. The
-matching base takes four perimeter walls and 45% infill in the project. Both
-lids use six walls and 45% infill. The original hinge coupon still reproduces
-one full TPU bank for checking the material fit.
+Reuse the **151 × 3.8 mm stainless dowel**. Print the revised base and your
+chosen lid as a pair, since the rear slots and knuckle positions have changed.
+The 3MF uses four walls and 45% infill for the base, and six walls and 45%
+infill for either lid. For the snap lid, print the updated full-bank coupon
+in the intended material first and try it on the actual dowel. Each snap
+clip has at least 4.6 mm of material on both sides of the mouth, and the
+force needed to snap it over the pin depends on the filament.
 
 ![Open lid, hinge banks and load-bearing stop section](renderings/mission1_supported_hinge.png)
 
 ## Camera insert and accessory organizer
 
 Print the shared organizer and the lower camera insert for your loadout.
-The organizer holds **six upright batteries, two battery-door covers, five
-remotes and the 154 mm cord roll**. Two battery slots follow the left corners
-of the roll. Four more sit along the front and rear edges. Stack the two door
-covers on their long edges in the central slot between the remote rows. Its
-finger recess exposes the lower cover after the upper cover lifts out. For a
-shared pull tab, lay a thin 6–8 mm ribbon across the floor groove before
-loading the covers and leave the ends above the stack.
+The organizer holds **two upright batteries and two battery-door covers**,
+alongside the five remotes and 154 mm cord roll. Each spare has its own well.
+The left corner wells hold batteries. The front and rear wells hold one cover
+each on its long edge. Their raised seats place all four tops flush with the
+organizer rim. The shared printed roof pad sits 0.7 mm above them when closed,
+so they stay captured. Finger notches let each spare lift straight out.
 
 The paired fan-case insert fits two capped cameras with straight rear fans.
 If your cameras have angled backs, print straight backs to use this insert.
@@ -105,9 +107,8 @@ supports. The front passages let the attached mount and thumb head pass
 while lifting the inserts. Remove the shared organizer, spacer, loaded camera
 tray and riser in that order before lifting the bolted fan/mount assembly.
 
-**Glue foam into the dual-fan lid.** That assembly contains no molded lid
-retainer. The form-fitting printed roof pad is labeled for the fan-case
-loadout only. Keep foam clear of remote buttons and the lid's locating key.
+Fit the **shared form-fitting roof pad** inside either lid. It covers the battery
+and door wells while clearing the five remotes and their buttons.
 The all-parts 3MF contains the four dual-fan inserts on labeled TPU 95A plates
 and a single shared cable/remote organizer plate; install one lower insert
 set at a time. The mount and utility trays retain their existing packing order.
@@ -343,7 +344,7 @@ Pack from the bottom upward:
 4. Fit the one-piece TPU 95A upper organizer. Put the rolled cord in the large
    left bay. Load three custom remotes in the short front pockets and two OEM
    remotes in the longer rear pockets, in the orientation described above.
-   Load the batteries and stacked covers in the same organizer.
+   Load the two batteries and two individual covers in the same organizer.
    Keep straps tucked clear of every button and within the available tray height.
 5. Fit the keyed, form-fitting TPU 95A roof pad and close the lid. Keep the
    normal gasket.
@@ -428,7 +429,7 @@ changes still purge through the printer's normal chute workflow.
 
 When upgrading from the earlier compact or narrow-hardware revision, the
 enlarged base, lid, gasket, pad and insert set require matching prints, along
-with the wide latch parts and handle described below. Use the 179 mm rod for the four-bank hinge.
+with the wide latch parts and handle described below. Reuse the 151 mm rod for the four-bank hinge.
 The hinge openings remain 4.325 mm in the base, 4.55 mm at the lid receiver and
 4.4 mm at the rigid slot. The optional snap throat is now 2.8 mm, giving 1.00 mm diametral interference
 with the 3.8 mm rod (previously 0.3 mm). Its straight section is 1.89 mm long,
@@ -522,7 +523,7 @@ latch and handle regression scripts.
 ## Checks
 
 The dual-fan checks validate both adapter halves, the screw and thumb head,
-six batteries, seated tray bearings, the loaded shared organizer, both lid
+two batteries, two doors, seated tray bearings, the loaded shared organizer, both lid
 closures and support-free print layers. Removal checks lift the inserts,
 bolted fan assembly and cameras at 1 mm intervals. The regression rejects a
 straight two-inch mount, misaligned adapter fingers, shell growth, a displaced
