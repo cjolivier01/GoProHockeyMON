@@ -14,9 +14,13 @@ ifeq ($(SUPPORTED_GNU_MAKE_VERSION),)
 $(error GNU Make 4.3 or newer is required; detected $(MAKE_VERSION). On macOS, install a current GNU Make and run this file with gmake)
 endif
 
-BLENDER ?= $(shell command -v blender 2>/dev/null || command -v /home/colivier/Apps/Blender/blender 2>/dev/null || printf '%s' blender)
-BLENDER_FLAGS ?= --background --factory-startup
 PDF_PYTHON ?= $(shell command -v python 2>/dev/null || command -v python3 2>/dev/null || printf '%s' python3)
+ifeq ($(origin BLENDER),undefined)
+# Probe on the first Blender recipe, then reuse its executable for this build.
+BLENDER = $(eval BLENDER := $(shell "$(PDF_PYTHON)" common/blender_executable.py))$(BLENDER)
+endif
+BLENDER_FLAGS ?= --background --factory-startup
+RUN_BLENDER = "$(BLENDER)" $(BLENDER_FLAGS) --python-exit-code 1
 
 COMMON_DIR := common
 DUAL_FAN_DIR := dual-fan
@@ -395,17 +399,17 @@ mission1-field-case: $(MISSION1_FIELD_CASE_OUTPUTS)
 mission1-field-case-plate-overview: $(MISSION1_FIELD_CASE_PLATE_RENDER)
 
 check-mission1-hardcase-exterior:
-	$(BLENDER) $(BLENDER_FLAGS) --python-exit-code 1 \
+	$(RUN_BLENDER) \
 		--python $(MISSION1_FIELD_CASE_DIR)/check_mission1_hardcase_exterior.py
 
 check-mission1-field-case-scene:
-	$(BLENDER) $(BLENDER_FLAGS) --python-exit-code 1 \
+	$(RUN_BLENDER) \
 		--python $(MISSION1_FIELD_CASE_SCENE_CHECK_SOURCE)
 
 .PHONY: mission1-field-case-compact check-mission1-hardcase-exterior
 mission1-field-case-compact:
 	mkdir -p $(MISSION1_FIELD_CASE_DIR)/compact
-	$(BLENDER) $(BLENDER_FLAGS) --python-exit-code 1 --python-expr \
+	$(RUN_BLENDER) --python-expr \
 		"import os; p='$(MISSION1_FIELD_CASE_SOURCE)'; ns={'__name__':'compact_case','__file__':p,'EXPANDED_ACCESSORY_STORAGE':False}; exec(compile(open(p,'rb').read(),p,'exec'),ns); ns['EXPORT_STL']=True; ns['EXPORT_DIRECTORY']=os.path.abspath('$(MISSION1_FIELD_CASE_DIR)/compact'); ns['build_mission1_field_case']()"
 
 dual-fan: $(DUAL_FAN_STLS)
@@ -437,7 +441,7 @@ $(DIMENSION_PDF): $(HOCKEYMON_CAMERA_CASE_PDF_SOURCE) \
 
 $(FAN_CASE_DIMENSION_PDF): $(FAN_CASE_PDF_SOURCE) \
 	$(FAN_CASE_SOURCE) $(FAN_PRESET_SOURCE) $(FAN_CASE_STLS)
-	$(PDF_PYTHON) $<
+	BLENDER="$(BLENDER)" $(PDF_PYTHON) $<
 
 $(DUAL_FAN_DIMENSION_PDF): $(DUAL_FAN_PDF_SOURCE) \
 	$(DUAL_FAN_SOURCE) $(FAN_PRESET_SOURCE) $(DUAL_FAN_STLS)
@@ -457,14 +461,14 @@ $(MISSION1_FIELD_CASE_DIMENSION_PDF): $(MISSION1_FIELD_CASE_PDF_SOURCE) \
 # object, and export that selection. These two scripts intentionally do not
 # contain their own STL-export option.
 define export_selected_object
-	$(BLENDER) $(BLENDER_FLAGS) --python-expr \
+	$(RUN_BLENDER) --python-expr \
 		"import bpy, os; p='$(1)'; ns={'__name__':'make_stl','__file__':p}; exec(compile(open(p,'rb').read(),p,'exec'),ns); obj=ns['$(2)'](); ns['select_only'](obj); out=os.path.abspath('$@'); (bpy.ops.wm.stl_export(filepath=out,export_selected_objects=True) if hasattr(bpy.ops.wm,'stl_export') else bpy.ops.export_mesh.stl(filepath=out,use_selection=True))"
 endef
 
 # Load a generator, override its disabled export flag and output path, then
 # call its normal build entry point.
 define run_single_output_generator
-	$(BLENDER) $(BLENDER_FLAGS) --python-expr \
+	$(RUN_BLENDER) --python-expr \
 		"p='$(1)'; ns={'__name__':'make_stl','__file__':p}; exec(compile(open(p,'rb').read(),p,'exec'),ns); ns['EXPORT_STL']=True; ns['$(3)']='$@'; ns['$(2)']()"
 endef
 
@@ -478,7 +482,7 @@ $(HORN_STLS): $(HORN_SOURCE) $(FAN_PRESET_SOURCE)
 	$(call run_single_output_generator,$<,build_horn,EXPORT_STL_PATH)
 
 $(HORN_RENDERINGS) &: $(HORN_RENDER_SOURCE) $(HORN_SOURCE) $(FAN_PRESET_SOURCE)
-	$(BLENDER) $(BLENDER_FLAGS) --python $<
+	$(RUN_BLENDER) --python $<
 
 $(MISSION1_DUMMY_STLS): $(MISSION1_DUMMY_SOURCE)
 	$(call run_single_output_generator,$<,main,EXPORT_PATH)
@@ -492,15 +496,14 @@ $(MISSION1_DUMMY_STLS): $(MISSION1_DUMMY_SOURCE)
 $(MISSION1_FIELD_CASE_OUTPUTS) &: $(MISSION1_FIELD_CASE_SOURCE) \
 	$(MISSION1_DUAL_FAN_LOADOUT_SOURCE) $(MISSION1_LENS_CAP_SOURCE) \
 	$(MISSION1_DUMMY_SOURCE) $(DUAL_FAN_SOURCE) $(FAN_CASE_SOURCE) \
-	$(WRAPPING_FAN_COVER_SOURCE) $(FAN_PRESET_SOURCE)
-	$(RM) $(MISSION1_FIELD_CASE_OUTPUTS) $(MISSION1_FIELD_CASE_OBSOLETE_STLS)
-	$(BLENDER) $(BLENDER_FLAGS) --python-exit-code 1 --python-expr \
-		"import os; p='$<'; ns={'__name__':'make_stl','__file__':p}; exec(compile(open(p,'rb').read(),p,'exec'),ns); ns['EXPORT_STL']=True; ns['EXPORT_DIRECTORY']=os.path.abspath('$(MISSION1_FIELD_CASE_DIR)'); ns['BUILD_REFERENCE_MOCKUPS']=True; ns['build_mission1_field_case']()"
-	$(PDF_PYTHON) -c "from pathlib import Path; import zipfile; paths=[Path(name) for name in '$(MISSION1_FIELD_CASE_OUTPUTS)'.split()]; missing=[str(path) for path in paths if not path.is_file() or path.stat().st_size == 0]; assert not missing, f'Missing Blender outputs: {missing}'; stl_payloads=[(path, path.read_bytes()) for path in paths if path.suffix == '.stl']; invalid_stls=[str(path) for path, data in stl_payloads if len(data) < 84 or len(data) != 84 + 50 * int.from_bytes(data[80:84], 'little')]; assert not invalid_stls, f'Invalid binary STL outputs: {invalid_stls}'; archive=zipfile.ZipFile(paths[-1]); bad_member=archive.testzip(); archive.close(); assert bad_member is None, f'Corrupt 3MF member: {bad_member}'"
+	$(WRAPPING_FAN_COVER_SOURCE) $(FAN_PRESET_SOURCE) \
+	$(MISSION1_FIELD_CASE_DIR)/build_print_project.py
+	$(RUN_BLENDER) --python $(MISSION1_FIELD_CASE_DIR)/build_print_project.py -- $(MISSION1_FIELD_CASE_OUTPUTS)
+	$(RM) $(MISSION1_FIELD_CASE_OBSOLETE_STLS)
 
 $(MISSION1_FIELD_CASE_PLATE_RENDER): $(MISSION1_FIELD_CASE_3MF) \
 	$(MISSION1_FIELD_CASE_PLATE_RENDER_SOURCE)
-	$(BLENDER) $(BLENDER_FLAGS) --python-exit-code 1 \
+	$(RUN_BLENDER) \
 		--python $(MISSION1_FIELD_CASE_PLATE_RENDER_SOURCE) -- \
 		--input "$(abspath $(MISSION1_FIELD_CASE_3MF))" \
 		--output "$(abspath $@)"
@@ -508,32 +511,32 @@ $(MISSION1_FIELD_CASE_PLATE_RENDER): $(MISSION1_FIELD_CASE_3MF) \
 
 $(DUAL_FAN_STLS) &: $(DUAL_FAN_SOURCE) $(FAN_PRESET_SOURCE)
 	$(RM) $(DUAL_FAN_ALL_STLS) $(DUAL_FAN_OPTIONAL_STLS) $(DUAL_FAN_BUILD_SENTINEL)
-	cd $(DUAL_FAN_DIR) && $(BLENDER) $(BLENDER_FLAGS) --python-exit-code 1 --python-expr \
+	cd $(DUAL_FAN_DIR) && $(RUN_BLENDER) --python-expr \
 		"import os,sys; p=os.path.abspath('dual_fan_parametric_blender.py'); sys.path.insert(0,os.path.dirname(p)); ns={'__name__':'make_stl','__file__':p}; exec(compile(open(p,'rb').read(),p,'exec'),ns); ns['EXPORT_STL']=True; ns['EXPORT_STL_PATH']='$(notdir $(DUAL_FAN_HOLDER_STL))'; ns['build_dual_fan'](); __import__('pathlib').Path('$(notdir $(DUAL_FAN_BUILD_SENTINEL))').write_text('complete',encoding='utf-8')"
 	$(PDF_PYTHON) -c "from pathlib import Path; sentinel=Path('$(DUAL_FAN_BUILD_SENTINEL)'); paths=[Path(name) for name in '$(DUAL_FAN_STLS)'.split()]+[sentinel]; missing=[str(path) for path in paths if not path.is_file() or path.stat().st_size == 0]; assert not missing, f'Missing Blender outputs: {missing}'; sentinel.unlink()"
 
 $(FAN_SILENCER_STLS): $(FAN_SILENCER_SOURCE_DEPS)
 	$(RM) $(FAN_SILENCER_STLS) $(FAN_SILENCER_OBSOLETE_STLS)
-	$(BLENDER) $(BLENDER_FLAGS) --python-expr \
+	$(RUN_BLENDER) --python-expr \
 		"import os,sys; p='$<'; sys.path.insert(0,os.path.dirname(os.path.abspath(p))); ns={'__name__':'make_stl','__file__':p}; exec(compile(open(p,'rb').read(),p,'exec'),ns); ns['FAN_SIZE_MM']=$(FAN_SILENCER_SIZE); ns['EXPORT_STL']=True; ns['EXPORT_STL_PATH']='$@'; ns['build_gopro_fan_silencer']()"
 	$(PDF_PYTHON) -c "from pathlib import Path; paths=[Path(name) for name in '$(FAN_SILENCER_STLS)'.split()]; missing=[str(path) for path in paths if not path.is_file() or path.stat().st_size == 0]; assert not missing, f'Missing Blender outputs: {missing}'"
 
 $(FAN_SILENCER_CROSS_SECTION): $(FAN_SILENCER_SOURCE_DEPS)
 	$(RM) $@
-	$(BLENDER) $(BLENDER_FLAGS) --python-expr \
+	$(RUN_BLENDER) --python-expr \
 		"import os,sys; p='$<'; sys.path.insert(0,os.path.dirname(os.path.abspath(p))); ns={'__name__':'make_cross_section','__file__':p}; exec(compile(open(p,'rb').read(),p,'exec'),ns); ns['FAN_SIZE_MM']=$(FAN_SILENCER_SIZE); ns['RENDER_CROSS_SECTION']=True; ns['CROSS_SECTION_PATH']='$@'; ns['build_gopro_fan_silencer']()"
 	$(PDF_PYTHON) -c "from pathlib import Path; path=Path('$@'); assert path.is_file() and path.stat().st_size > 0, f'Missing Blender output: {path}'"
 
 $(FAN_SILENCER_MOUNTED_VIEW): $(FAN_SILENCER_SOURCE_DEPS)
 	$(RM) $@
-	$(BLENDER) $(BLENDER_FLAGS) --python-expr \
+	$(RUN_BLENDER) --python-expr \
 		"import os,sys; p='$<'; sys.path.insert(0,os.path.dirname(os.path.abspath(p))); ns={'__name__':'make_mounted_view','__file__':p}; exec(compile(open(p,'rb').read(),p,'exec'),ns); ns['FAN_SIZE_MM']=$(FAN_SILENCER_SIZE); ns['RENDER_MOUNTED_VIEW']=True; ns['MOUNTED_VIEW_PATH']='$@'; ns['build_gopro_fan_silencer']()"
 	$(PDF_PYTHON) -c "from pathlib import Path; path=Path('$@'); assert path.is_file() and path.stat().st_size > 0, f'Missing Blender output: {path}'"
 
 # Grouped targets tell make that one Blender run creates every listed file.
 $(FAN_CASE_STLS) &: $(FAN_CASE_SOURCE) $(FAN_PRESET_SOURCE)
 	$(RM) $(FAN_CASE_ALL_STLS)
-	$(BLENDER) $(BLENDER_FLAGS) --python-expr \
+	$(RUN_BLENDER) --python-expr \
 		"import os,sys; p='$<'; sys.path.insert(0,os.path.dirname(os.path.abspath(p))); ns={'__name__':'make_stl','__file__':p}; exec(compile(open(p,'rb').read(),p,'exec'),ns); ns['EXPORT_STL']=True; ns['EXPORT_DIRECTORY']='$(CURDIR)/$(FAN_CASE_DIR)'; ns['build_gopro_fan_case']()"
 
 # Grouped targets tell make that one Blender run creates every default
@@ -545,7 +548,7 @@ $(HOCKEYMOM_CAM_CASE_STLS) $(HOCKEYMOM_CAM_CASE_3MF) &: $(HOCKEYMON_CAMERA_CASE_
 	$(RM) $(HOCKEYMOM_CAM_CASE_3MF) $(HOCKEYMOM_CAM_CASE_ALL_STLS) \
 		$(HOCKEYMOM_CAM_CASE_OBSOLETE_STLS) \
 		$(HOCKEYMOM_CAM_CASE_OBSOLETE_IMAGES)
-	$(BLENDER) $(BLENDER_FLAGS) --python-exit-code 1 --python-expr \
+	$(RUN_BLENDER) --python-expr \
 		"p='$<'; ns={'__name__':'make_stl','__file__':p}; exec(compile(open(p,'rb').read(),p,'exec'),ns); ns['EXPORT_STL']=True; ns['EXPORT_DIRECTORY']='$(CURDIR)/$(HOCKEYMON_CAMERA_CASE_DIR)'; ns['EXPORT_3MF']=True; ns['build_hockeymom_cam_case']()"
 	$(PDF_PYTHON) -c "from pathlib import Path; paths=[Path(name) for name in '$(HOCKEYMOM_CAM_CASE_STLS) $(HOCKEYMOM_CAM_CASE_3MF)'.split()]; missing=[str(path) for path in paths if not path.is_file() or path.stat().st_size == 0]; assert not missing, f'Missing Blender outputs: {missing}'"
 
@@ -555,31 +558,31 @@ hockeymom-cam-case: hockeymon-camera-case
 
 $(HOCKEYMOM_CAM_CASE_PLATE_RENDER): $(HOCKEYMOM_CAM_CASE_3MF) \
 	$(HOCKEYMOM_CAM_CASE_PLATE_RENDER_SOURCE) $(MISSION1_FIELD_CASE_PLATE_RENDER_SOURCE)
-	$(BLENDER) $(BLENDER_FLAGS) --python-exit-code 1 \
+	$(RUN_BLENDER) \
 		--python $(HOCKEYMOM_CAM_CASE_PLATE_RENDER_SOURCE) -- \
 		--input "$(abspath $(HOCKEYMOM_CAM_CASE_3MF))" --output "$(abspath $@)"
 	$(PDF_PYTHON) -c "from pathlib import Path; path=Path('$@'); assert path.is_file() and path.stat().st_size > 0, f'Missing plate-overview render: {path}'"
 
 check-hockeymon-eye-closures:
-	$(BLENDER) $(BLENDER_FLAGS) --python-exit-code 1 \
+	$(RUN_BLENDER) \
 		--python $(HOCKEYMON_CAMERA_CASE_DIR)/check_lid_eye_closures.py
 
 check-print-3mf:
 	$(PDF_PYTHON) common/check_print_3mf.py
 
 check-hockeymon-battery-slot:
-	$(BLENDER) $(BLENDER_FLAGS) --python-exit-code 1 \
+	$(RUN_BLENDER) \
 		--python $(HOCKEYMON_CAMERA_CASE_DIR)/check_rear_battery_slot.py
 
 $(HOCKEYMOM_CAM_CASE_KEYSTONE_TEST_COUPON_STL): $(HOCKEYMON_CAMERA_CASE_SOURCE) \
 	$(MISSION1_DUMMY_SOURCE) $(FAN_PRESET_SOURCE)
 	$(RM) $@
-	$(BLENDER) $(BLENDER_FLAGS) --python-exit-code 1 --python-expr \
+	$(RUN_BLENDER) --python-expr \
 		"p='$<'; ns={'__name__':'make_stl','__file__':p}; exec(compile(open(p,'rb').read(),p,'exec'),ns); ns['EXPORT_STL']=True; ns['EXPORT_DIRECTORY']='$(CURDIR)/$(HOCKEYMON_CAMERA_CASE_DIR)'; ns['KEYSTONE_TEST_COUPON_STL_NAME']='$(notdir $@)'; ns['build_bottom_keystone_test_coupon']()"
 	$(PDF_PYTHON) -c "from pathlib import Path; path=Path('$@'); assert path.is_file() and path.stat().st_size > 0, f'Missing Blender output: {path}'"
 
 check-hockeymon-fan-cover:
-	$(BLENDER) $(BLENDER_FLAGS) --python-exit-code 1 \
+	$(RUN_BLENDER) \
 		--python $(HOCKEYMON_CAMERA_CASE_DIR)/check_streamlined_fan_cover.py
 
 hockeymom-keystone-test-coupon: $(HOCKEYMOM_CAM_CASE_KEYSTONE_TEST_COUPON_STL)
@@ -646,13 +649,13 @@ DIY_LAPDOCK_OUTPUTS := $(addprefix $(DIY_LAPDOCK_GENERATED)/,$(addsuffix .stl,$(
 diy-lapdock: $(DIY_LAPDOCK_OUTPUTS) diy-lapdock-plate-overview check-diy-lapdock
 
 $(DIY_LAPDOCK_OUTPUTS) &: $(DIY_LAPDOCK_DIR)/diy_lapdock_blender.py common/print_3mf.py
-	$(BLENDER) $(BLENDER_FLAGS) --python-exit-code 1 --python $< -- --render
+	$(RUN_BLENDER) --python $< -- --render
 
 check-diy-lapdock: $(DIY_LAPDOCK_OUTPUTS)
-	$(BLENDER) $(BLENDER_FLAGS) --python-exit-code 1 --python $(DIY_LAPDOCK_DIR)/check_lapdock.py
+	$(RUN_BLENDER) --python $(DIY_LAPDOCK_DIR)/check_lapdock.py
 
 diy-lapdock-plate-overview: $(DIY_LAPDOCK_GENERATED)/plate_overview.png
 
 $(DIY_LAPDOCK_GENERATED)/plate_overview.png: $(DIY_LAPDOCK_GENERATED)/diy_lapdock.3mf \
 	$(DIY_LAPDOCK_DIR)/render_plate_overview.py $(MISSION1_FIELD_CASE_PLATE_RENDER_SOURCE)
-	$(BLENDER) $(BLENDER_FLAGS) --python-exit-code 1 --python $(DIY_LAPDOCK_DIR)/render_plate_overview.py
+	$(RUN_BLENDER) --python $(DIY_LAPDOCK_DIR)/render_plate_overview.py
