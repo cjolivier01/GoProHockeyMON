@@ -15,12 +15,11 @@ $(error GNU Make 4.3 or newer is required; detected $(MAKE_VERSION). On macOS, i
 endif
 
 PDF_PYTHON ?= $(shell command -v python 2>/dev/null || command -v python3 2>/dev/null || printf '%s' python3)
-ifeq ($(origin BLENDER),undefined)
-# Probe on the first Blender recipe, then reuse its executable for this build.
-BLENDER = $(eval BLENDER := $(shell "$(PDF_PYTHON)" common/blender_executable.py))$(BLENDER)
-endif
+# Resolve once on the first recipe that uses Blender. Keep relative executable
+# paths anchored here even for recipes that run in a model's subdirectory.
+MODEL_BLENDER = $(eval MODEL_BLENDER := $(shell $(PDF_PYTHON) common/blender_executable.py "$(BLENDER)"))$(or $(MODEL_BLENDER),$(error Could not resolve Blender with $(PDF_PYTHON)))
 BLENDER_FLAGS ?= --background --factory-startup
-RUN_BLENDER = "$(BLENDER)" $(BLENDER_FLAGS) --python-exit-code 1
+RUN_BLENDER = "$(MODEL_BLENDER)" $(BLENDER_FLAGS) --python-exit-code 1
 
 COMMON_DIR := common
 DUAL_FAN_DIR := dual-fan
@@ -441,7 +440,7 @@ $(DIMENSION_PDF): $(HOCKEYMON_CAMERA_CASE_PDF_SOURCE) \
 
 $(FAN_CASE_DIMENSION_PDF): $(FAN_CASE_PDF_SOURCE) \
 	$(FAN_CASE_SOURCE) $(FAN_PRESET_SOURCE) $(FAN_CASE_STLS)
-	BLENDER="$(BLENDER)" $(PDF_PYTHON) $<
+	BLENDER="$(MODEL_BLENDER)" $(PDF_PYTHON) $<
 
 $(DUAL_FAN_DIMENSION_PDF): $(DUAL_FAN_PDF_SOURCE) \
 	$(DUAL_FAN_SOURCE) $(FAN_PRESET_SOURCE) $(DUAL_FAN_STLS)
@@ -493,13 +492,16 @@ $(MISSION1_DUMMY_STLS): $(MISSION1_DUMMY_SOURCE)
 # explicit printable parts are exported. The grouped rule records that one
 # invocation updates the complete kit while retaining normal timestamp-based
 # incremental builds.
+# These outputs are validated in a staging directory. Keep existing peers
+# when GNU Make handles a failed or interrupted grouped recipe.
+.PRECIOUS: $(MISSION1_FIELD_CASE_OUTPUTS)
 $(MISSION1_FIELD_CASE_OUTPUTS) &: $(MISSION1_FIELD_CASE_SOURCE) \
 	$(MISSION1_DUAL_FAN_LOADOUT_SOURCE) $(MISSION1_LENS_CAP_SOURCE) \
 	$(MISSION1_DUMMY_SOURCE) $(DUAL_FAN_SOURCE) $(FAN_CASE_SOURCE) \
 	$(WRAPPING_FAN_COVER_SOURCE) $(FAN_PRESET_SOURCE) \
 	$(MISSION1_FIELD_CASE_DIR)/build_print_project.py
-	$(RUN_BLENDER) --python $(MISSION1_FIELD_CASE_DIR)/build_print_project.py -- $(MISSION1_FIELD_CASE_OUTPUTS)
 	$(RM) $(MISSION1_FIELD_CASE_OBSOLETE_STLS)
+	$(RUN_BLENDER) --python $(MISSION1_FIELD_CASE_DIR)/build_print_project.py -- $(MISSION1_FIELD_CASE_OUTPUTS)
 
 $(MISSION1_FIELD_CASE_PLATE_RENDER): $(MISSION1_FIELD_CASE_3MF) \
 	$(MISSION1_FIELD_CASE_PLATE_RENDER_SOURCE)

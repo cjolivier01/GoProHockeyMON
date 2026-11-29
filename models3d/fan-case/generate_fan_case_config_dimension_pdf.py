@@ -40,7 +40,7 @@ HERE = Path(__file__).absolute().parent
 COMMON = HERE.parent / "common"
 sys.path.insert(0, str(COMMON))
 
-from blender_executable import default_blender  # noqa: E402
+from blender_executable import blender_executable  # noqa: E402
 from fan_size_presets import get_standard_fan_preset  # noqa: E402
 
 MODEL_SOURCE = HERE / "gopro_fan_case_parametric_blender.py"
@@ -530,7 +530,7 @@ def ensure_rigid_back_reference_stls() -> None:
     global _RIGID_BACK_REFERENCE_DIRECTORY
     if "rigid_reference_back" in PART_STLS:
         return
-    blender = os.environ.get("BLENDER") or default_blender()
+    blender = blender_executable(os.environ.get("BLENDER"))
     _RIGID_BACK_REFERENCE_DIRECTORY = tempfile.TemporaryDirectory(
         prefix="fan-case-rigid-back-reference-"
     )
