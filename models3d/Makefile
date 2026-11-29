@@ -17,7 +17,7 @@ endif
 PDF_PYTHON ?= $(shell command -v python 2>/dev/null || command -v python3 2>/dev/null || printf '%s' python3)
 # Resolve once on the first recipe that uses Blender. Keep relative executable
 # paths anchored here even for recipes that run in a model's subdirectory.
-MODEL_BLENDER = $(eval MODEL_BLENDER := $(shell $(PDF_PYTHON) common/blender_executable.py "$(BLENDER)"))$(or $(MODEL_BLENDER),$(error Could not resolve Blender with $(PDF_PYTHON)))
+MODEL_BLENDER = $(eval MODEL_BLENDER := $$(shell $$(PDF_PYTHON) common/blender_executable.py "$$(BLENDER)"))$(or $(MODEL_BLENDER),$(error Could not resolve Blender with $(PDF_PYTHON)))
 BLENDER_FLAGS ?= --background --factory-startup
 RUN_BLENDER = "$(MODEL_BLENDER)" $(BLENDER_FLAGS) --python-exit-code 1
 
