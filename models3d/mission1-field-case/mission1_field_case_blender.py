@@ -358,6 +358,12 @@ ACCESSORY_ORGANIZER_STL_NAME = "mission1_field_case_accessory_organizer.stl"
 ACCESSORY_OEM_REMOTE_BODY = (66.0, 40.0, 19.0)
 # Battery-style pockets are integral with the entire TPU 95A organizer.
 ACCESSORY_REMOTE_SLOT_DEPTH = 26.0
+# Recessed orientation legends on the organizer's remote shelf.  A 1.2 mm
+# pocket gives the text a reliable two-layer color change while remaining well
+# above the organizer floor.
+ACCESSORY_REMOTE_ORIENTATION_TEXT_SIZE = 4.0
+ACCESSORY_REMOTE_ORIENTATION_TEXT_MAX_WIDTH = 45.0
+ACCESSORY_REMOTE_ORIENTATION_TEXT_DEPTH = 1.2
 ACCESSORY_REMOTE_SLOT_CLEARANCE = 0.30  # per side, away from local squeeze nubs
 ACCESSORY_REMOTE_GRIP_INTERFERENCE = 0.20  # local nubs, not the whole pocket
 ACCESSORY_REMOTE_FACE_CLEARANCE = 3.0
@@ -8836,9 +8842,15 @@ def create_accessory_organizer(material):
     add_organizer_battery_storage(tray, floor, z1)
     # The strip between remote rows stays visible with all four spares seated.
     for text, y in (("FACE >", -13.5), ("BUTTON EDGE UP", -18.0)):
-        legend = add_text_mesh("Remote_Pocket_Orientation", text, 3.6, 45.0,
-            (80.25, y, floor + ACCESSORY_REMOTE_SLOT_DEPTH - 0.4),
-            0.6, outline_offset=0.10)
+        legend = add_text_mesh(
+            "Remote_Pocket_Orientation", text,
+            ACCESSORY_REMOTE_ORIENTATION_TEXT_SIZE,
+            ACCESSORY_REMOTE_ORIENTATION_TEXT_MAX_WIDTH,
+            (80.25, y, floor + ACCESSORY_REMOTE_SLOT_DEPTH
+             - ACCESSORY_REMOTE_ORIENTATION_TEXT_DEPTH),
+            ACCESSORY_REMOTE_ORIENTATION_TEXT_DEPTH,
+            outline_offset=0.10,
+        )
         difference_from(tray, legend)
     envelope = add_rounded_prism("Organizer_Rounded_Shell_Clearance",
         CASE_WIDTH - 2 * (WALL_THICKNESS + EQUIPMENT_TRAY_SIDE_CLEARANCE),
