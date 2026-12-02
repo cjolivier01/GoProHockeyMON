@@ -1,0 +1,24 @@
+"""Render the sports camera's actual 3MF print plates."""
+
+import importlib.util
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+SOURCE = HERE.parent / "mission1-field-case" / "render_3mf_plate_overview.py"
+spec = importlib.util.spec_from_file_location("print_plate_overview_shared", SOURCE)
+overview = importlib.util.module_from_spec(spec)
+sys.modules[spec.name] = overview
+spec.loader.exec_module(overview)
+
+overview.PLATE_DEPTH = 255.0
+overview.PLATE_STRIDE_Y = 306.0
+overview.BED_EXCLUDE_SIZE = None
+overview.PROJECT_TITLE = "HOCKEYMON SPORTS CAMERA"
+overview.PROJECT_NOTICE = "FIVE PRINTABLE PARTS"
+overview.MATERIAL_LEGEND = "SET YOUR PRINTER AND MATERIAL PROFILE BEFORE SLICING"
+
+if __name__ == "__main__":
+    generated = HERE / "generated"
+    project = overview.ThreeMFProject(generated / "hockeymon_sports_camera.3mf")
+    overview.render_overview(project, generated / "plate_overview.png", 1800)
