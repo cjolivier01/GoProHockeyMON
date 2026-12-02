@@ -76,37 +76,55 @@ def show_hardware():
 
     x0, x1, y0, y1 = model.BOARD_XY
     color(
-        model.box("P3768 carrier", x0, x1, y0, y1, model.BOARD_Z, model.BOARD_Z + 1.57),
-        PCB,
+        model.box("Inverted P3768", x0, x1, y0, y1, model.STAND_TOP, model.BOARD_Z), PCB
     )
-    fx, fy = model.FAN_XY
-    top = model.SINK_TOP
+    for x, y in model.BOARD_HOLES:
+        color(
+            model.cylinder(
+                "M2.5 board screw", (x, y), 2.6, model.BOARD_Z, model.BOARD_Z + 1.65
+            ),
+            METAL,
+        )
+    # The M.2 side faces the removable lid. The active cooler faces the inlet.
     color(
         model.box(
-            "Orin NX heatsink",
+            "M.2 connector",
+            x0 + 17,
+            x0 + 24,
+            y0 + 21,
+            y0 + 46,
+            model.BOARD_Z,
+            model.BOARD_Z + 4.6,
+        ),
+        DARK,
+    )
+    fx, fy = model.FAN_XY
+    low = model.COOLER_BOTTOM
+    color(
+        model.box(
+            "Heat sink",
             fx - 29,
             fx + 29,
             fy - 19.5,
             fy + 19.5,
-            model.BOARD_Z + 12,
-            top - 6,
+            low + 6,
+            model.BOARD_Z - 12,
         ),
         DARK,
     )
     for i in range(15):
         x = fx - 28 + i * 4
-        color(
-            model.box("Cooling fin", x, x + 1.6, fy - 19.5, fy + 19.5, top - 6, top),
-            METAL,
-        )
-    color(model.cylinder("Fan", model.FAN_XY, 18, top - 0.9, top + 0.15), DARK)
+        color(model.box("Fin", x, x + 1.6, fy - 19.5, fy + 19.5, low, low + 6), METAL)
+    color(model.cylinder("Fan", model.FAN_XY, 17.25, low + 0.1, low + 1.3), DARK)
     for angle in range(0, 360, 45):
-        blade = model.box("Fan blade", 4.5, 15, -0.6, 2.4, top + 0.14, top + 0.32)
+        blade = model.box("Fan blade", 4.5, 15, -0.65, 2.4, low + 0.02, low + 0.15)
         blade.matrix_world = Matrix.Translation((fx, fy, 0)) @ Matrix.Rotation(
             math.radians(angle), 4, "Z"
         )
         color(blade, METAL)
-    color(model.cylinder("Fan hub", model.FAN_XY, 6, top + 0.25, top + 0.5), DARK)
+    color(model.cylinder("Fan hub", model.FAN_XY, 5.7, low, low + 0.15), DARK)
+    for xy in model.FEET:
+        color(model.cylinder("8 mm rubber foot", xy, 7, -7.65, 0.35), DARK)
     for name, depth, points in model.PORT_PROFILES:
         loop = model.port_profile(points)
         face = model.BOARD_REAR + depth
@@ -209,6 +227,8 @@ def main():
         "io_plate": BAND,
         "access_hatch": TEAL,
         "yaw_pinion": TEAL,
+        "front_knob": TEAL,
+        "idler_cap": DARK,
         "fixed_camera_carrier": DARK,
         "battery_bar": DARK,
         "fixed_lens_housing": DARK,
@@ -219,10 +239,21 @@ def main():
     }
     for name, obj in parts.items():
         color(obj, shades.get(name, ACCENT))
+    drive = model.drive_hardware()
+    for name, obj in drive.items():
+        color(
+            obj,
+            (0.78, 0.55, 0.22, 1)
+            if name in ("worm", "wheel")
+            else DARK
+            if name == "shaft_seal"
+            else METAL,
+        )
     show_hardware()
     model.GENERATED.mkdir(exist_ok=True)
     render(model.GENERATED / "assembly_closed.png", (95, -270, 127), (0, -8, 21), 274)
     render(model.GENERATED / "rear_io.png", (-40, 272, 82), (-8, 21, 23), 258)
+    render(model.GENERATED / "bottom_intake.png", (-115, -240, -176), (-8, -7, 14), 264)
     parts["lid"].hide_render = True
     parts["access_hatch"].hide_render = True
     render(model.GENERATED / "assembly_open.png", (0, 72, 316), (0, -8, 20), 268)
@@ -235,14 +266,29 @@ def main():
             "adjustable_tpu_boot",
             "yaw_turntable",
             "yaw_pinion",
+            "front_knob",
+            "idler_cap",
         )
     }
+    visible.update(drive.values())
+    parts["idler_cap"].location.z += 7
     for obj in bpy.context.scene.objects:
         camera = obj.get("camera_station") == 1
         obj.hide_render = obj not in visible and not camera
-        if obj in visible - {parts["yaw_turntable"], parts["yaw_pinion"]} or camera:
+        if (
+            obj
+            in {
+                parts[k]
+                for k in (
+                    "adjustable_camera_carrier",
+                    "adjustable_lens_housing",
+                    "adjustable_tpu_boot",
+                )
+            }
+            or camera
+        ):
             obj.location.z += 16
-    render(model.GENERATED / "left_cartridge.png", (62, 69, 124), (37, -67, 33), 117)
+    render(model.GENERATED / "left_cartridge.png", (-90, -204, 113), (19, -76, 33), 148)
     # Pull the boot forward off the rigid housing and show its window pocket.
     pose = model.camera_transform(1)
     for obj in bpy.context.scene.objects:

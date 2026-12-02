@@ -77,7 +77,7 @@ def check_cameras(parts, shell):
                 pinion.matrix_world = pinion_home @ rotation
                 clear(stage, shell, "gear travel", 0.025)
                 clear(stage, bank_tree, "loaded stage clearance")
-                clear(pinion, shell, "dial travel", 0.025)
+                clear(pinion, shell, "pinion travel", 0.025)
                 clear(stage, {"pinion": tree(pinion)}, "gear mesh", 0.025)
                 clear(
                     carrier,
@@ -224,20 +224,55 @@ def check_lens_seals(parts, shell):
 
 
 def check_electronics(parts, shell):
-    board = m.box("P3768 PCB", *m.BOARD_XY, m.BOARD_Z + 0.02, m.BOARD_Z + 1.57)
-    # STEP heatsink extends 29.866 above the PCB underside; the lowest
-    # underside components need approximately 4.81 mm below the board.
-    sink = m.box("Active cooler", -69, -11, 5.85, 44.8, m.BOARD_Z + 12, m.SINK_TOP)
-    under = m.box(
-        "Under-board airflow", -78, -7, 17, 59, m.FLOOR + 0.03, m.BOARD_Z - 4.81
+    board = m.box(
+        "Inverted P3768 PCB", *m.BOARD_XY, m.STAND_TOP + 0.025, m.BOARD_Z + 0.025
     )
-    for obj in (board, sink, under):
-        clear(obj, shell, "controller fit")
+    fx, fy = m.FAN_XY
+    sink = m.box(
+        "Inverted active cooler",
+        fx - 29,
+        fx + 29,
+        fy - 19.5,
+        fy + 19.5,
+        m.COOLER_BOTTOM,
+        m.BOARD_Z - 12,
+    )
+    for obj in (board, sink):
+        clear(obj, shell, "inverted controller fit")
+    # Every slot must pass through the actual floor and face the cooler.
+    # A 0.8 mm axial gap keeps the baffle clear of the cooler at assembly.
+    open_area = 0
+    for poly in m.intake_slots():
+        open_area += (
+            abs(sum(x * b - a * y for (x, y), (a, b) in zip(poly, poly[1:] + poly[:1])))
+            / 2
+        )
+        slot_x = (min(x for x, _ in poly) + max(x for x, _ in poly)) / 2
+        for x, y in poly:
+            point = (slot_x + 0.98 * (x - slot_x), fy + 0.98 * (y - fy), -7.6)
+            if (
+                shell["base"].ray_cast(point, (0, 0, 1), m.COOLER_BOTTOM + 7.6)[0]
+                is not None
+            ):
+                raise ValueError("Obstructed bottom inlet")
+    if open_area < 910:
+        raise ValueError("Insufficient bottom grille area")
+    # All three louver rows have through paths between the sink and ambient.
+    for y in range(-7, 57, 7):
+        for level in (12.5, 21.4, 30.3):
+            if (
+                shell["middle_band"].ray_cast(
+                    (-103, y, level - 0.8), Vector((7, 0, 6)).normalized(), 10
+                )[0]
+                is not None
+            ):
+                raise ValueError("Blocked side exhaust")
     plate = parts["io_plate"]
     fixed = {k: shell[k] for k in ("base", "middle_band")}
     for lift in range(0, 57, 2):
         clear(plate, fixed, "backplate insertion", lift)
         clear(board, fixed, "board insertion", lift)
+        clear(sink, fixed, "inverted cooler insertion", lift)
     clear(board, {"plate": tree(plate)}, "PCB rear edge")
     for name, depth, points in m.PORT_PROFILES:
         nose = m.cross_section(
@@ -257,6 +292,99 @@ def check_electronics(parts, shell):
         clear(rod, shell, "bottom-to-top screw path")
         tip = 3.25 + 45
         assert m.POST_END + 4 < tip < m.POST_END + 7
+
+
+def check_worm_drive(parts, shell):
+    hardware = m.drive_hardware()
+    shell_and_cap = {**shell, "idler cap": tree(parts["idler_cap"])}
+    for name, obj in hardware.items():
+        if name != "shaft_seal":
+            clear(obj, shell_and_cap, name + " installed")
+    clear(parts["front_knob"], shell, "knob rotation")
+    clear(parts["idler_cap"], shell, "idler bridge seating", 0.025)
+    # The matching metal pair works on its 7.5/4.5 mm pitch radii. Check
+    # working depth, root clearance and that the wheel faces the threaded band.
+    spacing = m.PINION_XY[0] - m.WORM_X
+    assert 0.5 < 8 + 5 - spacing < 1 and spacing > 6.875 + 5 and spacing > 3.875 + 8
+    assert m.WHEEL_Z < m.WORM_Z < m.WHEEL_Z + 6
+    assert abs(m.WORM_Y - m.PINION_XY[1]) < 0.01
+    ratio = m.WORM_WHEEL_TEETH * m.STAGE_TEETH / m.PINION_TEETH
+    assert ratio == 75 and math.isclose(2 * m.YAW_TRAVEL * ratio / 360, 5)
+    # Follow both reference tooth flanks through one complete worm
+    # revolution; each subsequent turn advances the wheel by one tooth.
+    worm, wheel = hardware["worm"], hardware["wheel"]
+    worm_home = worm.matrix_world.copy()
+    wheel_home = wheel.matrix_world.copy()
+    axis = Matrix.Translation((m.WORM_X, m.WORM_Y, m.WORM_Z))
+    for crank in range(0, 361, 10):
+        worm.matrix_world = (
+            axis
+            @ Matrix.Rotation(math.radians(crank), 4, "Y")
+            @ axis.inverted()
+            @ worm_home
+        )
+        worm_surface = tree(worm)
+        angle = -crank / m.WORM_WHEEL_TEETH
+        for offset in (0, -1.5, 1.5):
+            wheel.matrix_world = wheel_home @ Matrix.Rotation(
+                math.radians(angle + offset), 4, "Z"
+            )
+            contact = bool(tree(wheel).overlap(worm_surface))
+            if contact != bool(offset):
+                raise ValueError(
+                    f"Worm/wheel mesh at {crank} degrees, wheel offset {offset}"
+                )
+    worm.matrix_world = worm_home
+    wheel.matrix_world = wheel_home
+    # The cap captures the vertical spindle and the two thrust washers fit
+    # between the worm hub faces and their support blocks with running play.
+    assert math.isclose(m.WORM_BLOCKS[1][0] - m.WORM_BLOCKS[0][1] - 20 - 2 * 0.5, 0.2)
+    assert (
+        m.SHAFT_BACK > m.WORM_BLOCKS[1][1]
+        and m.KNOB_FRONT < m.SHAFT_FRONT < m.KNOB_BACK
+    )
+    # A nominal shaft with a small inspection clearance can slide through
+    # the panel, seal, two pedestals, worm and washers from the front.
+    gauge = m.worm_axis_cylinder(
+        "Shaft insertion gauge", 1.985, m.SHAFT_FRONT, m.SHAFT_BACK
+    )
+    clear(
+        gauge,
+        {
+            **shell_and_cap,
+            **{
+                n: tree(hardware[n])
+                for n in ("worm", "front_thrust", "rear_thrust", "shaft_seal")
+            },
+        },
+        "input shaft insertion",
+    )
+    obstacles = {n: tree(v) for n, v in hardware.items()}
+    obstacles["idler cap"] = tree(parts["idler_cap"])
+    for yaw in range(-12, 13):
+        pose = m.camera_transform(1, yaw)
+        for key in (
+            "yaw_turntable",
+            "adjustable_camera_carrier",
+            "adjustable_lens_housing",
+        ):
+            obj = parts[key]
+            obj.matrix_world = pose
+            clear(obj, obstacles, "drivetrain clearance at yaw " + str(yaw))
+        if abs(yaw) in (0, 12):
+            for lift in range(1, 56, 2):
+                clear(
+                    parts["adjustable_camera_carrier"],
+                    obstacles,
+                    "intact mount extraction",
+                    lift,
+                )
+    for key in (
+        "yaw_turntable",
+        "adjustable_camera_carrier",
+        "adjustable_lens_housing",
+    ):
+        parts[key].matrix_world = m.camera_transform(1)
 
 
 def main():
@@ -279,6 +407,7 @@ def main():
     check_cameras(parts, shell)
     check_lens_seals(parts, shell)
     check_electronics(parts, shell)
+    check_worm_drive(parts, shell)
     with zipfile.ZipFile(m.GENERATED / "hockeymon_sports_camera.3mf") as archive:
         settings = ET.fromstring(archive.read("Metadata/model_settings.config"))
         types = json.loads(archive.read("Metadata/project_settings.config"))[
@@ -291,7 +420,7 @@ def main():
                     "TPU" if name.endswith("tpu_boot") else "PETG"
                 )
     print(
-        "Verified fourteen plates, mixed materials, TPU flange seating, focus and field clearance, both intact camera removal paths, left gear engagement and travel stops, "
+        "Verified sixteen plates, front worm drive, bottom fan inlet and side exhaust, mixed materials, TPU flange seating, focus and field clearance, both intact camera removal paths, left gear engagement and travel stops, "
         "P3768 connectors and underboard airflow, sliding backplate and six through screws"
     )
 

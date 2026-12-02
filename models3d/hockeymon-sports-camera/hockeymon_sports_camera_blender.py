@@ -16,7 +16,11 @@ sys.path[:0] = [str(HERE.parent / name) for name in ("hockeymon-camera-case", "c
 sys.path.insert(0, str(HERE))
 from hockeymom_cam_case_blender import (
     apply_boolean,
+    camera_worm_center_z,
+    create_camera_worm,
     create_mesh_object,
+    d_bore_prism_z,
+    knurled_cylinder_prism_axis,
     polygon_prism_z,
 )
 from p3768_rear_io import PORT_PROFILES
@@ -30,7 +34,7 @@ RIM = 49.5
 TOP = 54.0
 BAND_SETBACK = 1.0
 POST_END = 42.5
-CASE_SCREWS = ((0, -91), (95.9, -26), (93, 76), (16, 78), (-96.1, 62), (-95.5, -26))
+CASE_SCREWS = ((3.5, -91), (95.9, -26), (93, 76), (16, 78), (-96.1, 62), (-95.5, -26))
 # Each sleeve joins the inside of the band via a short radial web.
 SLEEVE_DIRECTIONS = ((0, -1), (1, 0), (1, 0), (0, 1), (-1, 0), (-1, 0))
 HATCH_CENTER = (24, -60)
@@ -62,12 +66,16 @@ IO_FACE = 86.0
 BOARD_RIGHT = 8.0
 BOARD_REAR = IO_FACE - 1.65
 BOARD_XY = (BOARD_RIGHT - 100, BOARD_RIGHT, BOARD_REAR - 79, BOARD_REAR)
-BOARD_Z = FLOOR + 12.0
+# Inverted P3768. BOARD_Z denotes its original underside (the upper PCB face).
+BOARD_Z = 37.4
+STAND_TOP = BOARD_Z - 1.57
 BOARD_HOLES = tuple(
-    (BOARD_RIGHT - x, BOARD_REAR - y) for x in (4.0, 90.0) for y in (17.0, 75.0)
+    (BOARD_XY[0] + x, BOARD_REAR - y) for x in (4.0, 90.0) for y in (17.0, 75.0)
 )
-FAN_XY = (BOARD_RIGHT - 48, BOARD_REAR - 59)
-SINK_TOP = BOARD_Z + 29.866
+FAN_XY = (BOARD_XY[0] + 48, BOARD_REAR - 59)
+COOLER_BOTTOM = BOARD_Z - 29.866
+FEET = ((-73, -56), (73, -56), (-73, 63), (73, 63))
+INLET_RADIUS = 20.8
 
 # INIU P62-E1 upper published envelope (ports face the rear).
 PACK = (18.5, 89.5, -44.0, 66.0, 4.6, 33.6)
@@ -84,6 +92,8 @@ PARTS = (
     "io_plate",
     "yaw_turntable",
     "yaw_pinion",
+    "idler_cap",
+    "front_knob",
     "fixed_camera_carrier",
     "adjustable_camera_carrier",
     "battery_bar",
@@ -445,7 +455,24 @@ def build_base():
     # The +X station appears on the left when the lenses face up in plan.
     for pos in (CAMERA_PIVOTS[1], PINION_XY):
         fuse(base, cylinder("Thrust land", pos, 8.5, FLOOR - 0.3, STAGE_Z))
-        receiver(base, "Journal", pos, 3.85, 6.82, 4.1, 5.4)
+    receiver(base, "Stage pivot", CAMERA_PIVOTS[1], 3.85, 6.82, 4.1, 5.4)
+    cut(base, cylinder("Idler lower journal", PINION_XY, 2.12, 0.85, STAGE_Z + 0.3))
+    for xy in IDLER_POSTS:
+        receiver(base, "Idler cap post", xy, 3.65, CAP_BOTTOM, 3.5, 5)
+    for y0, y1 in WORM_BLOCKS:
+        fuse(
+            base,
+            box(
+                "Worm shaft pedestal",
+                WORM_X - 4.4,
+                WORM_X + 3.7,
+                y0,
+                y1,
+                FLOOR - 0.2,
+                WORM_Z + 4.1,
+            ),
+        )
+        cut(base, worm_axis_cylinder("Plain worm journal", 2.12, y0 - 0.2, y1 + 0.2))
     stop = camera_transform(1) @ Vector((0, CLAMP_RADIUS, 0))
     fuse(base, cylinder("Travel stop", stop.xy, 1.5, FLOOR - 0.25, 6.8))
     for xy in CASE_SCREWS:
@@ -453,7 +480,9 @@ def build_base():
         cut(base, cylinder("M3 through", xy, 1.72, -1, LOWER_SEAM + 1))
         cut(base, cylinder("Recessed socket head", xy, 3.05, -1, 3.25))
     for xy in BOARD_HOLES:
-        receiver(base, "P3768 standoff", xy, 3.9, BOARD_Z, 3.5, 6.2)
+        # Component-side keepouts near the fan header restrict the tip.
+        fuse(base, cylinder("P3768 standoff foot", xy, 4.1, FLOOR - 0.2, STAND_TOP - 8))
+        receiver(base, "P3768 standoff", xy, 3.1, STAND_TOP, 3.5, 6.2)
     x0, x1, y0, y1, _, _ = PACK
     for x in (x0 + 8, x1 - 8):
         fuse(
@@ -490,6 +519,17 @@ def build_base():
         base,
         cylinder("Captive 1/4-20 nut", tripod, 11.5 / math.sqrt(3), 5.2, 12, sides=6),
     )
+    # The inverted cooler draws straight through a guarded intake. The short
+    # annular baffle separates that inlet from heated air leaving the fins.
+    fuse(
+        base,
+        cylinder("Fan intake baffle", FAN_XY, 22.6, FLOOR - 0.2, COOLER_BOTTOM - 0.8),
+    )
+    cut(base, cylinder("Fan plenum", FAN_XY, 21.0, FLOOR, COOLER_BOTTOM))
+    for loop in intake_slots():
+        cut(base, polygon_prism_z("Bottom intake slot", loop, -0.2, FLOOR + 0.2))
+    for xy in FEET:
+        cut(base, cylinder("Rubber foot locator", xy, 7.2, -0.3, 0.35))
     return base
 
 
@@ -539,22 +579,27 @@ def build_band():
         cut_boot_socket(band, index)
     for xy in CASE_SCREWS:
         cut(band, cylinder("Lid post socket", xy, 3.82, POST_END - 0.10, BAND_TOP + 1))
-    # Straight rain has no line of sight into the elevated inner ends of
-    # the angled passages. Two banks exchange air above and below the board.
-    for y in range(7, 59, 7):
-        for side in (-1, 1):
-            for level in (12.2, 32.0) if side == -1 else (34.5,):
-                x0, x1 = 96 * side, 103 * side
-                section = [
-                    (x0, level + 1.8),
-                    (x1, level - 4.5),
-                    (x1, level + 0.7),
-                    (x0, level + 7.0),
-                ]
-                duct = cross_section(
-                    "Downward-facing side vent", section, y - 2.3, y + 2.3
-                )
-                cut(band, duct)
+    # Exhaust from the sides of the cooler leaves under the carrier PCB.
+    # Keep exterior mouths lower than interior mouths to shed rainfall.
+    for y in range(-7, 57, 7):
+        for level in (12.5, 21.4, 30.3):
+            section = [
+                (-96, level + 2),
+                (-103, level - 4),
+                (-103, level + 2.4),
+                (-96, level + 8.4),
+            ]
+            cut(band, cross_section("Side exhaust louver", section, y - 2.4, y + 2.4))
+    # Face-mounted rotary shaft seal, backed by a shoulder. The undercut
+    # reaches the curved band on both sides of the flat front sealing face.
+    fuse(band, worm_axis_cylinder("Front seal boss", 7.25, PORT_FACE, -94.3))
+    cut(band, worm_axis_cylinder("Smooth shaft passage", 2.32, PORT_FACE - 0.3, -93.9))
+    cut(
+        band,
+        worm_axis_cylinder(
+            "4 x 10 x 4 lip seal pocket", 5.0, PORT_FACE - 0.3, PORT_FACE + 4.05
+        ),
+    )
     cut(band, box("Panel window", -93, 10.5, 81.7, 88, LOWER_SEAM - 0.5, BAND_TOP + 1))
     cut(
         band,
@@ -622,8 +667,8 @@ def build_lid():
 
 
 def port_profile(points):
-    # In the case the I/O faces +Y. Reflect X to preserve connector handedness.
-    return [(BOARD_RIGHT - 4 - x, BOARD_Z + z) for x, z in points]
+    # Inverting the PCB about the front-to-back axis reverses both X and Z.
+    return [(BOARD_XY[0] + 4 + x, BOARD_Z - z) for x, z in points]
 
 
 def build_io_plate():
@@ -740,11 +785,166 @@ PINION_XY = (
 )
 
 
-def teeth(count, centers):
-    pitch = MODULE * count / 2
+# Matched one-start module-0.5 worm and 30T wheel from hockeymon-camera-case.
+# The wheel drives the 16T printed spur on the same keyed 4 mm spindle.
+WORM_WHEEL_TEETH = 30
+WORM_MODULE = 0.5
+WORM_X = PINION_XY[0] - (7.5 + 4.5 + 0.18)
+WORM_Z = 17.5
+WHEEL_Z = WORM_Z - 3.0
+WORM_Y = PINION_XY[1]
+WORM_BLOCKS = ((WORM_Y - 17.6, WORM_Y - 13.1), (WORM_Y + 8.1, WORM_Y + 12.6))
+CAP_BOTTOM = WHEEL_Z + 12.30
+IDLER_POSTS = [(PINION_XY[0], WORM_Y + offset) for offset in (-15, 15)]
+PORT_FACE = -102.4
+KNOB_BACK = PORT_FACE - 0.85
+KNOB_FRONT = KNOB_BACK - 7.0
+SHAFT_FRONT = KNOB_BACK - 5.6
+SHAFT_BACK = SHAFT_FRONT + 58.0
+
+
+def intake_slots():
+    # Round the ends of each grille slot inside a circular fan footprint.
+    fx, fy = FAN_XY
+    radius = 2.0
+    for column in range(-3, 4):
+        dx = column * 5.2
+        half = math.sqrt((INLET_RADIUS - radius) ** 2 - dx**2)
+        loop = []
+        for y, start in ((fy + half, 0), (fy - half, 180)):
+            for i in range(17):
+                a = math.radians(start + 180 * i / 16)
+                loop.append((fx + dx + radius * math.cos(a), y + radius * math.sin(a)))
+        yield loop
+
+
+def worm_axis_cylinder(name, radius, y0, y1):
+    obj = cylinder(name, (WORM_X, WORM_Z), radius, -y1, -y0, sides=64)
+    obj.data.transform(Matrix.Rotation(math.pi / 2, 4, "X"))
+    return obj
+
+
+def build_front_knob():
+    knob = knurled_cylinder_prism_axis(
+        "Front thumb knob",
+        -90,
+        -KNOB_BACK,
+        -KNOB_FRONT,
+        8.0,
+        0.65,
+        24,
+        0.45,
+        WORM_X,
+        WORM_Z,
+    )
+    cut(
+        knob,
+        worm_axis_cylinder(
+            "Blind grip on 4 mm rod", 1.95, SHAFT_FRONT - 0.12, KNOB_BACK + 0.2
+        ),
+    )
+    cut(knob, worm_axis_cylinder("Lead in", 2.12, KNOB_BACK - 0.55, KNOB_BACK + 0.3))
+    return knob
+
+
+def build_idler_cap():
+    x, y = PINION_XY
+    cap = polygon_prism_z(
+        "Upper idler bearing bridge",
+        [
+            (x - 3.6, y - 15),
+            (x - 2.3, y - 18),
+            (x + 2.3, y - 18),
+            (x + 3.6, y - 15),
+            (x + 3.6, y + 15),
+            (x + 2.3, y + 18),
+            (x - 2.3, y + 18),
+            (x - 3.6, y + 15),
+        ],
+        CAP_BOTTOM,
+        CAP_BOTTOM + 4.4,
+    )
+    for xy in IDLER_POSTS:
+        cut(
+            cap,
+            cylinder("M2.5 clearance", xy, 1.45, CAP_BOTTOM - 0.1, CAP_BOTTOM + 4.6),
+        )
+    cut(
+        cap,
+        cylinder(
+            "Blind upper idler journal",
+            PINION_XY,
+            2.14,
+            CAP_BOTTOM - 0.2,
+            CAP_BOTTOM + 3.4,
+        ),
+    )
+    return cap
+
+
+def drive_hardware():
+    """Purchased parts for the assembly checks and illustrations only."""
+    mechanism = {
+        "worm_center": Vector((WORM_X, WORM_Y - 2.5, 0)),
+        "idler_center": Vector((*PINION_XY, 0)),
+        "shaft_angle_deg": -90,
+        "shaft_direction": Vector((0, -1, 0)),
+        "gear_direction": Vector((-1, 0, 0)),
+    }
+    worm = create_camera_worm(mechanism)
+    worm.data.transform(Matrix.Translation((0, 0, WORM_Z - camera_worm_center_z())))
+    # The reference helix from the field case extends half a thread beyond
+    # its nominal end. Face it to length before adding the thrust washer.
+    cut(
+        worm,
+        box(
+            "Finished worm end",
+            WORM_X - 6,
+            WORM_X + 6,
+            WORM_Y + 7.5,
+            WORM_Y + 9,
+            WORM_Z - 6,
+            WORM_Z + 6,
+        ),
+    )
+    wheel = worm_wheel_reference()
+    shaft = worm_axis_cylinder("Input shaft", 2, SHAFT_FRONT, SHAFT_BACK)
+    spindle = cylinder("Idler spindle", PINION_XY, 2, 1.15, 30.15)
+    # Mill/file only the driven section; both ends remain full-round journals.
+    x, y = PINION_XY
+    cut(
+        spindle,
+        box(
+            "Pinion drive flat",
+            x + 1.50,
+            x + 3,
+            y - 3,
+            y + 3,
+            STAGE_Z - 0.25,
+            WHEEL_Z + 0.2,
+        ),
+    )
+    parts = {
+        "worm": worm,
+        "wheel": wheel,
+        "input_shaft": shaft,
+        "idler_spindle": spindle,
+    }
+    for name, y0 in (("front_thrust", WORM_Y - 13.0), ("rear_thrust", WORM_Y + 7.5)):
+        washer = worm_axis_cylinder(name, 3.9, y0, y0 + 0.5)
+        cut(washer, worm_axis_cylinder("Washer bore", 2.1, y0 - 0.1, y0 + 0.6))
+        parts[name] = washer
+    seal = worm_axis_cylinder("Rotary lip seal", 5, PORT_FACE + 0.04, PORT_FACE + 4.04)
+    cut(seal, worm_axis_cylinder("Seal lip", 2, PORT_FACE - 0.1, PORT_FACE + 4.2))
+    parts["shaft_seal"] = seal
+    return parts
+
+
+def teeth(count, centers, module=MODULE):
+    pitch = module * count / 2
     pressure = math.radians(20)
     base = pitch * math.cos(pressure)
-    root, tip = pitch - 1.25 * MODULE, pitch + MODULE
+    root, tip = pitch - 1.25 * module, pitch + module
     # Remove 0.12 mm from each tooth at the pitch circle for FDM backlash.
     half = math.pi / (2 * count) - 0.06 / pitch
     contour = []
@@ -758,6 +958,23 @@ def teeth(count, centers):
         for r, t in [(r, -t) for r, t in flank] + flank[::-1]:
             contour.append((r * math.cos(center + t), r * math.sin(center + t)))
     return contour
+
+
+def worm_wheel_reference():
+    # Illustrate the purchased wheel with the mating lead across its face.
+    # Set a tooth (not a gap) at the pitch point of the right-hand worm.
+    centers = [i * math.tau / WORM_WHEEL_TEETH for i in range(WORM_WHEEL_TEETH)]
+    rings = []
+    for i in range(13):
+        h = -3 + 0.5 * i
+        twist = -math.atan2(h, 4.5) / WORM_WHEEL_TEETH
+        contour = teeth(WORM_WHEEL_TEETH, [a + twist for a in centers], WORM_MODULE)
+        rings.append((contour, WORM_Z + h))
+    wheel = loft("Purchased 30-tooth worm wheel", rings)
+    fuse(wheel, cylinder("Wheel hub", (0, 0), 5, WORM_Z + 2.9, WHEEL_Z + 12))
+    cut(wheel, cylinder("4 mm wheel bore", (0, 0), 2, WHEEL_Z - 0.1, WHEEL_Z + 12.1))
+    wheel.matrix_world = Matrix.Translation((*PINION_XY, 0))
+    return wheel
 
 
 def build_turntable():
@@ -798,18 +1015,16 @@ def build_pinion():
     pinion = polygon_prism_z(
         "Yaw pinion", teeth(PINION_TEETH, angles), STAGE_Z, FOOT_BOTTOM
     )
-    grip = [
-        (
-            (7.4 + 0.65 * math.cos(12 * a)) * math.cos(a),
-            (7.4 + 0.65 * math.cos(12 * a)) * math.sin(a),
-        )
-        for a in [math.tau * i / 144 for i in range(144)]
-    ]
-    fuse(pinion, cylinder("Drive shaft", (0, 0), 7.45, FOOT_BOTTOM - 0.25, 31))
-    fuse(pinion, polygon_prism_z("Finger dial", grip, 30.75, 41))
-    cut(pinion, cylinder("Lower journal", (0, 0), 4.08, STAGE_Z - 0.3, 6.98))
-    cut(pinion, cylinder("Pinion screw", (0, 0), 1.8, STAGE_Z - 0.3, 41.3))
-    cut(pinion, cylinder("Retainer access", (0, 0), 3.75, 11.7, 41.3))
+    fuse(
+        pinion,
+        cylinder("Keyed pinion hub", (0, 0), 4.6, FOOT_BOTTOM - 0.25, WHEEL_Z - 0.12),
+    )
+    cut(
+        pinion,
+        d_bore_prism_z(
+            "4 mm D shaft", Vector((0, 0, 0)), 4.14, 0.48, STAGE_Z - 0.25, WHEEL_Z + 0.2
+        ),
+    )
     pinion.matrix_world = Matrix.Translation((*PINION_XY, 0))
     return pinion
 
@@ -934,6 +1149,8 @@ def build_assembly():
         build_io_plate(),
         build_turntable(),
         build_pinion(),
+        build_idler_cap(),
+        build_front_knob(),
         build_carrier(0),
         build_carrier(1),
         build_battery_bar(),
@@ -1009,11 +1226,11 @@ def export_project(parts, directory=GENERATED):
         for name, obj in parts.items():
             angle = (
                 math.pi / 2
-                if name.endswith("camera_carrier")
+                if name.endswith("camera_carrier") or name == "front_knob"
                 else -math.pi / 2
                 if name == "io_plate" or name.endswith(("tpu_boot", "lens_housing"))
                 else math.pi
-                if name in ("lid", "access_hatch")
+                if name in ("lid", "access_hatch", "idler_cap")
                 else 0
             )
             path = stage / f"{name}.stl"
