@@ -54,12 +54,15 @@ def xml_bytes(node):
     return ET.tostring(node, encoding='utf-8', xml_declaration=True)
 
 
-def export_print_project(path, stl_paths, bed_size=(250.0, 255.0), *, title='HockeyMON camera case printable parts'):
+def export_print_project(path, stl_paths, bed_size=(250.0, 255.0), *, title='HockeyMON camera case printable parts', tpu_parts=()):
     """Export exactly this run's printable parts, one centered part per plate."""
     path = Path(path)
     stl_paths = [Path(item) for item in stl_paths]
     if not stl_paths or len({p.name for p in stl_paths}) != len(stl_paths):
         raise ValueError('3MF requires a nonempty, unique printable part list')
+    flexible = set(tpu_parts)
+    if not flexible.issubset(p.stem for p in stl_paths):
+        raise ValueError('Unknown TPU part in print project')
     if len(bed_size) != 2 or not all(math.isfinite(value) and value > 0 for value in bed_size):
         raise ValueError('3MF bed width and depth must be finite and positive')
     ET.register_namespace('', CORE)
@@ -95,13 +98,14 @@ def export_print_project(path, stl_paths, bed_size=(250.0, 255.0), *, title='Hoc
         origin = ((index % columns)*bed_size[0]*1.2, -(index//columns)*bed_size[1]*1.2)
         x, y = [origin[a]+bed_size[a]/2-sum(bounds[a])/2 for a in range(2)]
         ET.SubElement(build, tag('item'), {'objectid': object_id, 'printable': '1', 'transform': f'1 0 0 0 1 0 0 0 1 {x:.9g} {y:.9g} 0'})
+        extruder = '2' if source.stem in flexible else '1'
         config_obj = ET.SubElement(settings, 'object', {'id': object_id})
         metadata(config_obj, 'name', name)
-        metadata(config_obj, 'extruder', '1')
+        metadata(config_obj, 'extruder', extruder)
         part = ET.SubElement(config_obj, 'part', {'id': object_id, 'subtype': 'normal_part'})
         metadata(part, 'name', name)
         metadata(part, 'source_file', source.name)
-        metadata(part, 'extruder', '1')
+        metadata(part, 'extruder', extruder)
         plate = ET.SubElement(settings, 'plate')
         metadata(plate, 'plater_id', index+1)
         metadata(plate, 'plater_name', name)
@@ -127,6 +131,14 @@ def export_print_project(path, stl_paths, bed_size=(250.0, 255.0), *, title='Hoc
         'print_settings_id': '', 'printer_settings_id': '',
         'nozzle_diameter': ['0.4'], 'printable_height': '250',
         'printable_area': ['0x0',f'{bed_size[0]:g}x0',f'{bed_size[0]:g}x{bed_size[1]:g}',f'0x{bed_size[1]:g}'], 'bed_exclude_area': []}
+    if flexible:
+        project_settings.update({
+            'different_settings_to_system': [''] * 4, 'inherits_group': [''] * 4,
+            'filament_settings_id': ['', ''], 'filament_ids': ['', ''],
+            'filament_colour': ['#225978', '#C46A38'], 'filament_type': ['PETG', 'TPU'],
+            'filament_is_support': ['0', '0'], 'flush_multiplier': ['1', '1'],
+            'flush_volumes_matrix': ['0'] * 4,
+        })
     members = {'[Content_Types].xml': xml_bytes(types), '_rels/.rels': xml_bytes(relationships), '3D/3dmodel.model': xml_bytes(model), 'Metadata/model_settings.config': xml_bytes(settings), 'Metadata/project_settings.config': json.dumps(project_settings).encode(), 'Metadata/print_manifest.json': json.dumps({'bed_size_mm': bed_size, 'parts': manifest}, indent=2).encode()}
     with tempfile.NamedTemporaryFile(dir=path.parent, prefix='.'+path.name, delete=False) as stream:
         temporary = Path(stream.name)

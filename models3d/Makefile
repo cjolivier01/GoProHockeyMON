@@ -30,10 +30,10 @@ HOCKEYMON_CAMERA_CASE_DIR := hockeymon-camera-case
 HOCKEYMON_SPORTS_DIR := hockeymon-sports-camera
 HOCKEYMON_SPORTS_GENERATED := $(HOCKEYMON_SPORTS_DIR)/generated
 HOCKEYMON_SPORTS_SOURCE := $(HOCKEYMON_SPORTS_DIR)/hockeymon_sports_camera_blender.py
-HOCKEYMON_SPORTS_PARTS := base lid fixed_camera_carrier adjustable_camera_carrier battery_bar
+HOCKEYMON_SPORTS_PARTS := base middle_band lid access_hatch io_plate yaw_turntable yaw_pinion fixed_camera_carrier adjustable_camera_carrier battery_bar fixed_lens_housing adjustable_lens_housing fixed_tpu_boot adjustable_tpu_boot
 HOCKEYMON_SPORTS_3MF := $(HOCKEYMON_SPORTS_GENERATED)/hockeymon_sports_camera.3mf
 HOCKEYMON_SPORTS_PRINTS := $(addprefix $(HOCKEYMON_SPORTS_GENERATED)/,$(addsuffix .stl,$(HOCKEYMON_SPORTS_PARTS))) $(HOCKEYMON_SPORTS_3MF)
-HOCKEYMON_SPORTS_ASSEMBLY_RENDERS := $(addprefix $(HOCKEYMON_SPORTS_GENERATED)/,assembly_closed.png assembly_open.png)
+HOCKEYMON_SPORTS_ASSEMBLY_RENDERS := $(addprefix $(HOCKEYMON_SPORTS_GENERATED)/,assembly_closed.png assembly_open.png rear_io.png left_cartridge.png lens_boot.png)
 HOCKEYMON_SPORTS_PLATE_OVERVIEW := $(HOCKEYMON_SPORTS_GENERATED)/plate_overview.png
 HORN_DIR := horn
 MISSION1_DUMMY_DIR := mission1-dummy
@@ -576,7 +576,7 @@ $(HOCKEYMOM_CAM_CASE_PLATE_RENDER): $(HOCKEYMOM_CAM_CASE_3MF) \
 		--input "$(abspath $(HOCKEYMOM_CAM_CASE_3MF))" --output "$(abspath $@)"
 	$(PDF_PYTHON) -c "from pathlib import Path; path=Path('$@'); assert path.is_file() and path.stat().st_size > 0, f'Missing plate-overview render: {path}'"
 
-$(HOCKEYMON_SPORTS_PRINTS) &: $(HOCKEYMON_SPORTS_SOURCE) $(HOCKEYMON_CAMERA_CASE_SOURCE) common/print_3mf.py
+$(HOCKEYMON_SPORTS_PRINTS) &: $(HOCKEYMON_SPORTS_SOURCE) $(HOCKEYMON_SPORTS_DIR)/p3768_rear_io.py $(HOCKEYMON_CAMERA_CASE_SOURCE) common/print_3mf.py
 	$(RUN_BLENDER) --python $<
 
 hockeymon-sports-camera: check-hockeymon-sports-camera
@@ -587,7 +587,7 @@ check-hockeymon-sports-camera: $(HOCKEYMON_SPORTS_PRINTS)
 hockeymon-sports-camera-renderings: $(HOCKEYMON_SPORTS_ASSEMBLY_RENDERS) $(HOCKEYMON_SPORTS_PLATE_OVERVIEW)
 
 $(HOCKEYMON_SPORTS_ASSEMBLY_RENDERS) &: $(HOCKEYMON_SPORTS_DIR)/render_sports_camera.py \
-	$(HOCKEYMON_SPORTS_SOURCE) $(HOCKEYMON_CAMERA_CASE_SOURCE)
+	$(HOCKEYMON_SPORTS_SOURCE) $(HOCKEYMON_SPORTS_DIR)/p3768_rear_io.py $(HOCKEYMON_CAMERA_CASE_SOURCE)
 	$(RUN_BLENDER) --python $<
 
 $(HOCKEYMON_SPORTS_PLATE_OVERVIEW): $(HOCKEYMON_SPORTS_DIR)/render_3mf_plate_overview.py \

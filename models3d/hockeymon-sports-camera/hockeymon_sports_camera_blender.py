@@ -8,68 +8,89 @@ from tempfile import TemporaryDirectory
 import bmesh
 import bpy
 from mathutils import Matrix, Vector
+from mathutils.geometry import convex_hull_2d
 
 HERE = Path(__file__).resolve().parent
 GENERATED = HERE / "generated"
 sys.path[:0] = [str(HERE.parent / name) for name in ("hockeymon-camera-case", "common")]
-from hockeymom_cam_case_blender import apply_boolean, polygon_prism_z
+sys.path.insert(0, str(HERE))
+from hockeymom_cam_case_blender import (
+    apply_boolean,
+    create_mesh_object,
+    polygon_prism_z,
+)
+from p3768_rear_io import PORT_PROFILES
 from print_3mf import export_print_project, stl_payload
 
 FLOOR = 3.4
 WALL = 3.2
-RIM = 51.0
-LID = 3.0
-BODY = (
-    (-28, -101),
-    (28, -101),
-    (102, -49.2),
-    (102, 79),
-    (94, 87),
-    (-94, 87),
-    (-102, 79),
-    (-102, -49.2),
-)
-LID_SCREWS = ((0, -95), (96, -39), (95, 77), (15, 81.5), (-96.5, 74), (-96, -39))
+LOWER_SEAM = 8.0
+BAND_TOP = 44.0
+RIM = 49.5
+TOP = 54.0
+BAND_SETBACK = 1.0
+POST_END = 42.5
+CASE_SCREWS = ((0, -91), (95.9, -26), (93, 76), (16, 78), (-96.1, 62), (-95.5, -26))
+# Each sleeve joins the inside of the band via a short radial web.
+SLEEVE_DIRECTIONS = ((0, -1), (1, 0), (1, 0), (0, 1), (-1, 0), (-1, 0))
+HATCH_CENTER = (24, -60)
+HATCH_SCREWS = ((-8, -60), (56, -60))
 
-# Arducam B0249. Local +Y points toward the rear of each module.
-CAMERA_PIVOTS = ((-46, -65), (46, -65))
+# Arducam B0273. Local +Y points toward the rear of each module.
+CAMERA_PIVOTS = ((-41.5, -65), (41.5, -65))
 CAMERA_YAWS = (-35, 35)
 YAW_TRAVEL = 12
 CAMERA_Z = 28.0
 CAMERA_BOARD_Y = -5.6
 CAMERA_PITCH = 34.0
-LENS_KEEP_OUT_RADIUS = 16.5
-LENS_FACE_Y = -37.0
+LENS_KEEP_OUT_RADIUS = 7.4
+LENS_FACE_Y = -28.0
 FOOT_BOTTOM = 7.0
-CLAMP_RADIUS = 18.0
-EYE_WIDTH = 48.0
-EYE_HEIGHT = 39.0
+CLAMP_RADIUS = 14.0
+# Local Y increases toward the electronics. Each boot flange slides down a
+# groove split between the middle band and lid. The glass and collar yaw.
+GROOVE_FRONT = -20.6
+GROOVE_BACK = -18.55
+HOOD_RADIUS = 13.2
+GLASS_RADIUS = 12.5
+GLASS_BACK = -33.6
+GLASS_FRONT = GLASS_BACK - 2.0
 
 # P3768 A04 fabrication drill coordinates, measured from the PCB's left/I/O
 # edges in NVIDIA's top view. Use the four developer-kit stand holes.
-BOARD_RIGHT = 6.0
-BOARD_REAR = 64.0
+IO_FACE = 86.0
+BOARD_RIGHT = 8.0
+BOARD_REAR = IO_FACE - 1.65
 BOARD_XY = (BOARD_RIGHT - 100, BOARD_RIGHT, BOARD_REAR - 79, BOARD_REAR)
-BOARD_Z = 10.6
+BOARD_Z = FLOOR + 12.0
 BOARD_HOLES = tuple(
     (BOARD_RIGHT - x, BOARD_REAR - y) for x in (4.0, 90.0) for y in (17.0, 75.0)
 )
-FAN_XY = (BOARD_RIGHT - 46, BOARD_REAR - 59)
-SINK_TOP = 40.0
+FAN_XY = (BOARD_RIGHT - 48, BOARD_REAR - 59)
+SINK_TOP = BOARD_Z + 29.866
 
 # INIU P62-E1 upper published envelope (ports face the rear).
-PACK = (19.5, 90.5, -44.0, 66.0, 4.6, 33.6)
-PACK_SCREWS = (14.0, 94.8)
+PACK = (18.5, 89.5, -44.0, 66.0, 4.6, 33.6)
+PACK_SCREWS = (13.7, 93.78)
 PACK_BAR_Y = 39.0
 PACK_BAR_Z = 34.9
-TRIPOD_Y = -39.0
+TRIPOD_Y = -36.0
 
 PARTS = (
     "base",
+    "middle_band",
     "lid",
+    "access_hatch",
+    "io_plate",
+    "yaw_turntable",
+    "yaw_pinion",
     "fixed_camera_carrier",
     "adjustable_camera_carrier",
     "battery_bar",
+    "fixed_lens_housing",
+    "adjustable_lens_housing",
+    "fixed_tpu_boot",
+    "adjustable_tpu_boot",
 )
 
 
@@ -133,42 +154,306 @@ def receiver(base, name, xy, radius, top, bore, depth):
     cut(base, cylinder(name + " insert pocket", xy, bore / 2, top - depth, top + 0.3))
 
 
-def camera_eye(index):
-    half_w, half_h = EYE_WIDTH / 2, EYE_HEIGHT / 2
-    chamfer = 7.0
-    profile = (
-        (-half_w + chamfer, CAMERA_Z - half_h),
-        (half_w - chamfer, CAMERA_Z - half_h),
-        (half_w, CAMERA_Z - half_h + chamfer),
-        (half_w, CAMERA_Z + half_h - chamfer),
-        (half_w - chamfer, CAMERA_Z + half_h),
-        (-half_w + chamfer, CAMERA_Z + half_h),
-        (-half_w, CAMERA_Z + half_h - chamfer),
-        (-half_w, CAMERA_Z - half_h + chamfer),
+def body_plan():
+    # One continuous elliptical nose, straight flanks and tangent rear radii.
+    points = [
+        (102 * math.cos(a * math.pi / 96), -15 + 86 * math.sin(a * math.pi / 96))
+        for a in range(96, 193)
+    ]
+    for cx, start in ((92, 0), (-92, 90)):
+        for i in range(19):
+            a = math.radians(start + 5 * i)
+            points.append((cx + 10 * math.cos(a), 77 + 10 * math.sin(a)))
+    return points
+
+
+def loft(name, rings):
+    count = len(rings[0][0])
+    verts = [(x, y, z) for loop, z in rings for x, y in loop]
+    faces = [tuple(reversed(range(count)))]
+    for row in range(len(rings) - 1):
+        for i in range(count):
+            a = row * count + i
+            b = row * count + (i + 1) % count
+            faces.append((a, b, b + count, a + count))
+    faces.append(tuple(range(len(verts) - count, len(verts))))
+    return create_mesh_object(name, verts, faces)
+
+
+def rolled_edge(height, radius):
+    # In print coordinates start at 45 degrees and blend tangentially into
+    # the vertical perimeter. Both skins can grow directly from a flat bed.
+    join = radius * (1 - math.sqrt(0.5))
+    if height <= join:
+        return 2 * join - height
+    return radius - math.sqrt(max(0, radius**2 - (radius - height) ** 2))
+
+
+def capsule(cx, cy, half_span, radius):
+    points = []
+    for dx, start in ((half_span, -90), (-half_span, 90)):
+        for i in range(25):
+            a = math.radians(start + 7.5 * i)
+            points.append((cx + dx + radius * math.cos(a), cy + radius * math.sin(a)))
+    return points
+
+
+def boot_outline(margin=0):
+    """Slide-in gasket profile. Both sides stay straight up to the lid seam."""
+    profile = []
+    for x, z, r, start in (
+        (12, 22.8, 12.0, -90),
+        (22.8, 44.5, 1.2, 0),
+        (-22.8, 44.5, 1.2, 90),
+        (-12, 22.8, 12.0, 180),
+    ):
+        for i in range(25):
+            a = math.radians(start + 90 * i / 24)
+            profile.append(
+                (x + (r + margin) * math.cos(a), z + (r + margin) * math.sin(a))
+            )
+    return profile
+
+
+def socket_tool(index, margin, front, rear):
+    solid = cross_section("Lens gasket seat", boot_outline(margin), front, rear)
+    solid.matrix_world = camera_transform(index)
+    return solid
+
+
+def socket_lip(index, bottom, top):
+    # Build up the shallow side of the curved nose to leave continuous
+    # pressure lands on both faces of the outer TPU flange.
+    lip = loft(
+        "Gasket pressure land",
+        [
+            (boot_outline(r), -y)
+            for r, y in ((4.2, -17.4), (4.2, -19.1), (3.15, -21.6), (2.3, -22.45))
+        ],
     )
-    eye = cross_section("Chamfered lens eye", profile, -40, -11.5)
-    eye.matrix_world = camera_transform(index)
-    return eye
+    lip.data.transform(Matrix.Rotation(math.pi / 2, 4, "X"))
+    if bottom == BAND_TOP:
+        # Fade the projecting land into the rolled roof above the gasket.
+        # In the cap's inverted print orientation this is a supported slope.
+        trim = loft(
+            "Upper gasket chamfer",
+            [
+                ([(-40, -55), (40, -55), (40, y), (-40, y)], z)
+                for y, z in ((-22.46, 46.2), (-17.06, 51.6))
+            ],
+        )
+        cut(lip, trim)
+    lip.matrix_world = camera_transform(index)
+    apply_boolean(
+        lip,
+        box("Shell section", -140, 140, -130, 130, bottom, top),
+        "INTERSECT",
+        "Split gasket seat",
+        solver="EXACT",
+    )
+    return lip
+
+
+def cut_boot_socket(shell, index):
+    cut(shell, socket_tool(index, 0, -55, -10))
+    cut(shell, socket_tool(index, 2.1, GROOVE_FRONT, GROOVE_BACK))
+
+
+def ring_mesh(name, loops):
+    """A closed annular skin; consecutive loops follow its section perimeter."""
+    n = len(loops[0])
+    faces = []
+    for i in range(len(loops)):
+        j = (i + 1) % len(loops)
+        for k in range(n):
+            l = (k + 1) % n
+            faces.append((i * n + k, i * n + l, j * n + l, j * n + k))
+    obj = create_mesh_object(name, [v for ring in loops for v in ring], faces)
+    return obj
+
+
+def build_lens_housing(index):
+    # The printable housing carries the window and the boot load. Both are
+    # isolated from the focus mechanism. Its rear flange shares the PCB screws.
+    angles = [i * math.tau / 96 for i in range(96)]
+
+    def section(r, y, boxiness):
+        loop = []
+        for a in angles:
+            c, s = math.cos(a), math.sin(a)
+            d = (abs(c) ** boxiness + abs(s) ** boxiness) ** (1 / boxiness)
+            loop.append((r * c / d, y, CAMERA_Z + r * s / d))
+        return loop
+
+    rings = [
+        section(r, y, power)
+        for r, y, power in (
+            (14.15, -12.15, 6),
+            (14.15, -17.7, 6),
+            (13.4, -20.2, 3),
+            (HOOD_RADIUS, -24, 2),
+            (HOOD_RADIUS, GLASS_BACK, 2),
+            (11.4, GLASS_BACK, 2),
+            (11.4, -23.4, 2),
+            (11.8, -20.2, 3),
+            (12.6, -17.6, 8),
+            (12.6, -12.15, 8),
+        )
+    ]
+    hood = ring_mesh("Motor-focus lens housing", rings)
+    corners = [
+        (-17, 7.8),
+        (17, 7.8),
+        (20.2, 11),
+        (20.2, 45),
+        (17, 48.2),
+        (-17, 48.2),
+        (-20.2, 45),
+        (-20.2, 11),
+    ]
+    flange = cross_section("Housing mounting flange", corners, -12.45, -10.8)
+    motor_opening = section(12.6, 0, 8)
+    cut(
+        flange,
+        cross_section(
+            "Actuator clearance", [(x, z) for x, _, z in motor_opening], -13, -10
+        ),
+    )
+    for x in (-CAMERA_PITCH / 2, CAMERA_PITCH / 2):
+        for z in (CAMERA_Z - CAMERA_PITCH / 2, CAMERA_Z + CAMERA_PITCH / 2):
+            hole = cylinder("M2 clearance", (x, z), 1.15, 10, 14)
+            hole.data.transform(Matrix.Rotation(math.pi / 2, 4, "X"))
+            cut(flange, hole)
+            bpy.ops.mesh.primitive_cone_add(
+                vertices=48,
+                radius1=2.1,
+                radius2=1.12,
+                depth=0.98,
+                rotation=(-math.pi / 2, 0, 0),
+                location=(x, -12.01, z),
+            )
+            cut(flange, bpy.context.object)
+    fuse(hood, flange)
+    hood.matrix_world = camera_transform(index)
+    return hood
+
+
+def boot_loops(yaw=0, installed=False):
+    """Free print or estimated installed pose; fixed flange, rotating cuff."""
+    outline = boot_outline()
+    # The long straight edges need intermediate points for the round corrugations.
+    samples = []
+    for i, (x, z) in enumerate(outline):
+        x1, z1 = outline[(i + 1) % len(outline)]
+        steps = max(1, math.ceil(math.hypot(x1 - x, z1 - z) / 1.15))
+        samples.extend((i, j / steps) for j in range(steps))
+
+    def rim(offset, y):
+        contour = boot_outline(offset)
+        loop = []
+        for i, t in samples:
+            a, b = contour[i], contour[(i + 1) % len(contour)]
+            loop.append((a[0] + (b[0] - a[0]) * t, y, a[1] + (b[1] - a[1]) * t))
+        return loop
+
+    unit = []
+    for x, _, z in rim(0, 0):
+        direction = Vector((x, z - CAMERA_Z)).normalized()
+        unit.append(tuple(direction))
+    front = GROOVE_FRONT + 0.12
+    back = GROOVE_BACK if installed else GROOVE_BACK + 0.04
+    # The two crests and intermediate roots are continuous around the full eye.
+    # Negative free-state interference is intentional at the barrel and glass.
+    cuff = HOOD_RADIUS if installed else HOOD_RADIUS - 0.25
+    glass = GLASS_RADIUS if installed else GLASS_RADIUS - 0.15
+    bead_front = GROOVE_FRONT if installed else GROOVE_FRONT - 0.13
+    loops = [
+        rim(1.85, back),
+        rim(1.85, front),
+        rim(1.24, front),
+        rim(0.94, bead_front),
+        rim(0.64, front),
+        rim(-0.28, front),
+    ]
+    # An ellipse-to-round transition leaves room for lateral travel where
+    # the boot emerges from the rigid eye. Fractions interpolate its bend.
+    folds = [
+        (22.1, 16.6, -20.65, 0),
+        (18.4, 15.2, -23.1, 0.42),
+        (20.4, 17.1, -25.4, 0.56),
+        (17.8, 15.6, -28.35, 0.71),
+        (19.6, 17.0, -30.8, 0.83),
+        (15.0, 14.8, -35.65, 1),
+    ]
+
+    def circle(rx, rz, y, f):
+        rotation = Matrix.Rotation(math.radians(yaw * f), 4, "Z")
+        power = 2 + 2.2 * (1 - f)
+        loop = []
+        for c, s in unit:
+            d = (abs(c) ** power + abs(s) ** power) ** (1 / power)
+            loop.append(
+                tuple(rotation @ Vector((rx * c / d, y, CAMERA_Z + rz * s / d)))
+            )
+        return loop
+
+    loops += [circle(*r) for r in folds]
+    for r, y in (
+        (14.3, -36.35),
+        (11.75, -36.35),
+        (11.75, GLASS_FRONT),
+        (glass, GLASS_FRONT),
+        (glass, GLASS_BACK),
+        (cuff, GLASS_BACK),
+        (cuff, -31.7),
+    ):
+        loops.append(circle(r, r, y, 1))
+    # Constant printable wall along the corrugations; the flange web closes
+    # the space between the shaped case perimeter and the first fold.
+    # The glass cuff grows continuously from the inner fold in print order.
+    # This tapered backing keeps its first perimeter attached on every layer.
+    loops.append(circle(16.2, 15.05, -28.95, 0.76))
+    for rx, rz, y, f in reversed(folds[:-2]):
+        loops.append(circle(rx - 1.15, rz - 1.15, y, f))
+    loops.append(circle(folds[0][0] - 1.15, folds[0][1] - 1.15, back, 0))
+    return loops
+
+
+def build_boot(index, yaw=0, installed=False):
+    boot = ring_mesh("TPU lens bellows", boot_loops(yaw, installed))
+    boot.matrix_world = camera_transform(index)
+    return boot
 
 
 def build_base():
-    base = polygon_prism_z("Base", BODY, 0, RIM)
-    cut(base, polygon_prism_z("Interior", inset(BODY, WALL), FLOOR, RIM + 1))
-    for index, pivot in enumerate(CAMERA_PIVOTS):
-        cut(base, camera_eye(index))
-        clamp = camera_transform(index) @ Vector((0, CLAMP_RADIUS, 0))
-        receiver(base, "Carrier pivot", pivot, 5.5, FOOT_BOTTOM, 4.1, 5.2)
-        receiver(base, "Carrier clamp", clamp.xy, 4.5, FOOT_BOTTOM, 4.1, 5.2)
+    body = body_plan()
+    levels = [0, 0.8, 1.6, 2.4, 3.2, 4, 4.8, 5.6, 6.4, 7.2, 7.6, LOWER_SEAM]
+    base = loft(
+        "Lower shell",
+        [
+            (inset(body, max(rolled_edge(min(z, 8), 8), max(0, z - 7.4))), z)
+            for z in levels
+        ],
+    )
+    cut(
+        base,
+        polygon_prism_z("Interior", inset(body, WALL + 1.4), FLOOR, LOWER_SEAM + 1),
+    )
+    receiver(base, "Fixed carrier pivot", CAMERA_PIVOTS[0], 5.5, FOOT_BOTTOM, 4.1, 5.2)
+    clamp = camera_transform(0) @ Vector((0, CLAMP_RADIUS, 0))
+    receiver(base, "Fixed carrier clamp", clamp.xy, 4.5, FOOT_BOTTOM, 4.1, 5.2)
+    # The +X station appears on the left when the lenses face up in plan.
+    for pos in (CAMERA_PIVOTS[1], PINION_XY):
+        fuse(base, cylinder("Thrust land", pos, 8.5, FLOOR - 0.3, STAGE_Z))
+        receiver(base, "Journal", pos, 3.85, 6.82, 4.1, 5.4)
+    stop = camera_transform(1) @ Vector((0, CLAMP_RADIUS, 0))
+    fuse(base, cylinder("Travel stop", stop.xy, 1.5, FLOOR - 0.25, 6.8))
+    for xy in CASE_SCREWS:
+        fuse(base, cylinder("Lower screw seat", xy, 4.3, FLOOR - 0.3, LOWER_SEAM))
+        cut(base, cylinder("M3 through", xy, 1.72, -1, LOWER_SEAM + 1))
+        cut(base, cylinder("Recessed socket head", xy, 3.05, -1, 3.25))
     for xy in BOARD_HOLES:
         receiver(base, "P3768 standoff", xy, 3.9, BOARD_Z, 3.5, 6.2)
-    for xy in LID_SCREWS:
-        receiver(base, "Lid post", xy, 5.2, RIM, 4.1, 8.2)
-
-    # Keep the rear I/O row accessible, including the barrel jack nearest the pack.
-    cut(base, box("Rear I/O and DC access", -93, 9.5, 81.5, 88, 8.1, RIM + 1))
-    for y in (-9, 1, 11, 21, 31):
-        cut(base, box("Heatsink side exhaust", -103, -97, y - 2.4, y + 2.4, 23, 37))
-
     x0, x1, y0, y1, _, _ = PACK
     for x in (x0 + 8, x1 - 8):
         fuse(
@@ -187,7 +472,7 @@ def build_base():
         receiver(base, "Battery bar post", (x, PACK_BAR_Y), 3.5, PACK_BAR_Z, 4.1, 7.0)
 
     # Two low crossbars hold loose power/CSI slack down with a small cable tie.
-    for x, y in ((10, -30), (16, 75)):
+    for x, y in ((10, -30), (36, 75)):
         fuse(
             base, box("Cable tie bridge", x - 5, x + 5, y - 3, y + 3, FLOOR - 0.3, 11.0)
         )
@@ -208,47 +493,214 @@ def build_base():
     return base
 
 
-def build_lid():
-    lid = polygon_prism_z("Lid", BODY, RIM, RIM + LID)
-    for x in (-94.5, 94.5):
-        for y in (-27, 59):
-            fuse(
-                lid,
-                box("Locating tab", x - 3.9, x + 3.9, y - 4, y + 4, RIM - 2, RIM + 0.3),
-            )
-    for x, y in LID_SCREWS:
-        cut(lid, cylinder("Lid screw clearance", (x, y), 1.7, RIM - 1, RIM + LID + 1))
-        bpy.ops.mesh.primitive_cone_add(
-            vertices=48,
-            radius1=1.6,
-            radius2=3.3,
-            depth=1.7,
-            location=(x, y, RIM + LID - 0.73),
-        )
-        cut(lid, bpy.context.object)
-    x, y = FAN_XY
-    for index in range(-4, 5):
-        dx = index * 4.7
-        half_length = math.sqrt(23**2 - dx**2)
-        cut(
-            lid,
+def build_band():
+    body = body_plan()
+    band = polygon_prism_z(
+        "Middle band", inset(body, BAND_SETBACK), LOWER_SEAM, BAND_TOP
+    )
+    cavity = polygon_prism_z(
+        "Interior", inset(body, BAND_SETBACK + WALL), LOWER_SEAM - 1, BAND_TOP + 1
+    )
+    for index in (0, 1):
+        cut(cavity, socket_tool(index, 4.2, -50, -16.7))
+    cut(band, cavity)
+    for (x, y), (dx, dy) in zip(CASE_SCREWS, SLEEVE_DIRECTIONS):
+        fuse(band, cylinder("Through sleeve", (x, y), 3.5, LOWER_SEAM, POST_END - 0.15))
+        # Join even the offset front/rear sleeves to the curved wall. Trim the
+        # outside later to preserve the continuous surface.
+        end = (x + dx * 10, y + dy * 10)
+        fuse(
+            band,
             box(
-                "Fan intake slot",
-                x + dx - 1.45,
-                x + dx + 1.45,
-                y - half_length,
-                y + half_length,
-                RIM - 1,
-                RIM + LID + 1,
+                "Sleeve rib",
+                min(x, end[0]) - 1.8,
+                max(x, end[0]) + 1.8,
+                min(y, end[1]) - 1.8,
+                max(y, end[1]) + 1.8,
+                LOWER_SEAM,
+                POST_END - 0.15,
             ),
         )
+        cut(
+            band,
+            cylinder("Through sleeve bore", (x, y), 1.85, LOWER_SEAM - 1, POST_END + 1),
+        )
+    apply_boolean(
+        band,
+        polygon_prism_z(
+            "Outer trim", inset(body, BAND_SETBACK), LOWER_SEAM - 1, BAND_TOP + 1
+        ),
+        "INTERSECT",
+        "Smooth perimeter",
+        solver="EXACT",
+    )
+    for index in (0, 1):
+        fuse(band, socket_lip(index, LOWER_SEAM - 0.4, BAND_TOP + 0.4))
+        cut_boot_socket(band, index)
+    for xy in CASE_SCREWS:
+        cut(band, cylinder("Lid post socket", xy, 3.82, POST_END - 0.10, BAND_TOP + 1))
+    # Straight rain has no line of sight into the elevated inner ends of
+    # the angled passages. Two banks exchange air above and below the board.
+    for y in range(7, 59, 7):
+        for side in (-1, 1):
+            for level in (12.2, 32.0) if side == -1 else (34.5,):
+                x0, x1 = 96 * side, 103 * side
+                section = [
+                    (x0, level + 1.8),
+                    (x1, level - 4.5),
+                    (x1, level + 0.7),
+                    (x0, level + 7.0),
+                ]
+                duct = cross_section(
+                    "Downward-facing side vent", section, y - 2.3, y + 2.3
+                )
+                cut(band, duct)
+    cut(band, box("Panel window", -93, 10.5, 81.7, 88, LOWER_SEAM - 0.5, BAND_TOP + 1))
+    cut(
+        band,
+        box("Slide grooves", -95, 12.5, 83.05, 85.45, LOWER_SEAM - 0.5, BAND_TOP + 1),
+    )
+    cut(band, box("Power lead exit", 24, 30, 81.7, 88, BAND_TOP - 6, BAND_TOP + 1))
+    cut(band, box("Trim lower seam", -140, 140, -130, 130, 0, LOWER_SEAM))
+    cut(band, box("Trim upper seam", -140, 140, -130, 130, BAND_TOP, TOP + 1))
+    return band
+
+
+def build_lid():
+    body = body_plan()
+    # Print the roof exterior down. A raised shoulder meets the recessed band.
+    zs = [BAND_TOP + i * 0.5 for i in range(21)]
+    rings = [(inset(body, rolled_edge(TOP - z, 14)), z) for z in zs]
+    lid = loft("Upper shell", [(rings[0][0], POST_END)] + rings)
+    # Carve the interior and leave the downward posts in the original solid.
+    # This keeps every post within the rolled outside surface.
+    cavity = polygon_prism_z("Skirt clearance", inset(body, -1), POST_END - 1, BAND_TOP)
+    fuse(
+        cavity,
+        polygon_prism_z("Hollow shoulder", inset(body, 7.5), POST_END - 0.5, RIM),
+    )
+    for xy in CASE_SCREWS:
+        cut(cavity, cylinder("Keep lid post", xy, 3.6, POST_END - 1.5, RIM + 0.5))
+    # Continue the flange grooves through the cap. The lower shell remains
+    # open at the top so the booted module can lift vertically out of the case.
+    for index in (0, 1):
+        cap_seat = socket_tool(index, 4.2, -50, -16.7)
+        cut(cap_seat, box("Lower band", -140, 140, -130, 130, 0, BAND_TOP))
+        cut(cavity, cap_seat)
+    cut(lid, cavity)
+    for index in (0, 1):
+        fuse(lid, socket_lip(index, BAND_TOP, RIM + 1.4))
+        cut_boot_socket(lid, index)
+        # Leave a pocket inside the rolled shoulder for the upper PCB corners
+        # and screw heads while retaining the continuous exterior lens arch.
+        points = []
+        for angle in range(-YAW_TRAVEL, YAW_TRAVEL + 1, 3) if index else (0,):
+            pose = camera_transform(index, angle)
+            points.extend(
+                (pose @ Vector((x, y, 0))).xy for x in (-21.6, 21.6) for y in (-14, 1)
+            )
+        outline = [points[i] for i in convex_hull_2d(points)]
+        cut(
+            lid,
+            polygon_prism_z("Carrier clearance", outline, BAND_TOP - 0.5, RIM - 0.1),
+        )
+
+    for xy in CASE_SCREWS:
+        cut(
+            lid,
+            cylinder("Downward M3 insert", xy, 2.05, POST_END - 0.1, POST_END + 6.1),
+        )
+    cut(
+        lid,
+        polygon_prism_z(
+            "Yaw service opening", capsule(*HATCH_CENTER, 14, 13), RIM - 1, TOP + 1
+        ),
+    )
+    for xy in HATCH_SCREWS:
+        cut(lid, cylinder("Hatch M2.5 insert", xy, 1.75, TOP - 3.65, TOP + 0.2))
     return lid
+
+
+def port_profile(points):
+    # In the case the I/O faces +Y. Reflect X to preserve connector handedness.
+    return [(BOARD_RIGHT - 4 - x, BOARD_Z + z) for x, z in points]
+
+
+def build_io_plate():
+    left, right = -92.75, 10.25
+    back, face = IO_FACE - 1.35, IO_FACE
+    outline = [
+        (left - 1.95, 83.32),
+        (left + 0.25, 83.32),
+        (left + 0.25, back),
+        (right - 0.25, back),
+        (right - 0.25, 83.32),
+        (right + 1.95, 83.32),
+        (right + 1.95, 83.7),
+        (right + 0.42, 85.15),
+        (right, 85.15),
+        (right, face),
+        (left, face),
+        (left, 85.15),
+        (left - 0.42, 85.15),
+        (left - 1.95, 83.7),
+    ]
+    plate = polygon_prism_z(
+        "P3768 I/O plate", outline, LOWER_SEAM + 0.15, BAND_TOP - 0.2
+    )
+    for name, _, points in PORT_PROFILES:
+        cut(
+            plate,
+            cross_section(
+                name + " opening",
+                inset(port_profile(points), -0.40),
+                back - 0.5,
+                face + 0.5,
+            ),
+        )
+    return plate
+
+
+def build_hatch():
+    cover = loft(
+        "Yaw access hatch",
+        [
+            (capsule(*HATCH_CENTER, 19, r), z)
+            for r, z in (
+                (18.2, TOP),
+                (18.2, TOP + 0.55),
+                (17.8, TOP + 1.55),
+                (16.8, TOP + 2.3),
+            )
+        ],
+    )
+    for xy in HATCH_SCREWS:
+        cut(cover, cylinder("Hatch screw", xy, 1.45, TOP - 1, TOP + 3))
+        bpy.ops.mesh.primitive_cone_add(
+            vertices=32,
+            radius1=1.4,
+            radius2=2.75,
+            depth=1.35,
+            location=(*xy, TOP + 1.68),
+        )
+        cut(cover, bpy.context.object)
+    seal = polygon_prism_z(
+        "Hatch O-ring gland", capsule(*HATCH_CENTER, 14, 15.65), TOP - 0.3, TOP + 1.15
+    )
+    cut(
+        seal,
+        polygon_prism_z(
+            "Gland clearance", capsule(*HATCH_CENTER, 14, 13.7), TOP - 0.5, TOP + 1.5
+        ),
+    )
+    cut(cover, seal)
+    return cover
 
 
 def clamp_slot():
     # Round-capped arc. With a 3 mm screw in the 3.7 mm slot the clearance
-    # at each end adds about 1.1 degrees to the centerline travel.
-    limit = math.radians(YAW_TRAVEL - 0.87)
+    # at each end adds about 1.4 degrees to the centerline travel.
+    limit = math.radians(YAW_TRAVEL - 1.15)
     directions = [-limit + 2 * limit * i / 24 for i in range(25)]
     width = 1.85
     outer = [
@@ -273,8 +725,93 @@ def clamp_slot():
 
     loop = outer + cap(limit, 0) + inner + cap(-limit, math.pi)
     return polygon_prism_z(
-        "Yaw clamp slot", list(reversed(loop)), FOOT_BOTTOM - 1, FOOT_BOTTOM + 7
+        "Yaw clamp slot", list(reversed(loop)), STAGE_Z - 1, FOOT_BOTTOM + 1
     )
+
+
+# A 20-degree involute pair drives the sector on the removable left stage.
+MODULE = 1.25
+STAGE_TEETH = 40
+PINION_TEETH = 16
+STAGE_Z = 3.95
+PINION_XY = (
+    CAMERA_PIVOTS[1][0] - MODULE * (STAGE_TEETH + PINION_TEETH) / 2,
+    CAMERA_PIVOTS[1][1],
+)
+
+
+def teeth(count, centers):
+    pitch = MODULE * count / 2
+    pressure = math.radians(20)
+    base = pitch * math.cos(pressure)
+    root, tip = pitch - 1.25 * MODULE, pitch + MODULE
+    # Remove 0.12 mm from each tooth at the pitch circle for FDM backlash.
+    half = math.pi / (2 * count) - 0.06 / pitch
+    contour = []
+    for center in centers:
+        flank = []
+        for r in [root] + [
+            max(base, root) + (tip - max(base, root)) * i / 6 for i in range(1, 7)
+        ]:
+            a = math.acos(min(1, base / r))
+            flank.append((r, half + math.tan(pressure) - pressure - (math.tan(a) - a)))
+        for r, t in [(r, -t) for r, t in flank] + flank[::-1]:
+            contour.append((r * math.cos(center + t), r * math.sin(center + t)))
+    return contour
+
+
+def build_turntable():
+    stage = cylinder("Rotary stage", (0, 0), 14, STAGE_Z, FOOT_BOTTOM, sides=72)
+    center = math.pi - math.radians(CAMERA_YAWS[1])
+    sector = [(0, 0)] + teeth(
+        STAGE_TEETH, [center + i * math.tau / STAGE_TEETH for i in range(-3, 4)]
+    )
+    fuse(stage, polygon_prism_z("Sector teeth", sector, STAGE_Z, FOOT_BOTTOM))
+    fuse(stage, box("Stop ear", -7.7, 7.7, 8, 18.0, STAGE_Z, FOOT_BOTTOM))
+    cut(stage, clamp_slot())
+    cut(
+        stage,
+        cylinder("Journal clearance", (0, 0), 4.08, STAGE_Z - 0.5, FOOT_BOTTOM + 0.5),
+    )
+    for x in (-10, 10):
+        cut(
+            stage,
+            cylinder(
+                "M2.5 captive nut",
+                (x, 1),
+                5.25 / math.sqrt(3),
+                STAGE_Z - 0.1,
+                STAGE_Z + 2.15,
+                sides=6,
+            ),
+        )
+        cut(
+            stage,
+            cylinder("Cartridge bolt", (x, 1), 1.44, STAGE_Z - 0.4, FOOT_BOTTOM + 0.4),
+        )
+    stage.matrix_world = camera_transform(1)
+    return stage
+
+
+def build_pinion():
+    angles = [(i + 0.5) * math.tau / PINION_TEETH for i in range(PINION_TEETH)]
+    pinion = polygon_prism_z(
+        "Yaw pinion", teeth(PINION_TEETH, angles), STAGE_Z, FOOT_BOTTOM
+    )
+    grip = [
+        (
+            (7.4 + 0.65 * math.cos(12 * a)) * math.cos(a),
+            (7.4 + 0.65 * math.cos(12 * a)) * math.sin(a),
+        )
+        for a in [math.tau * i / 144 for i in range(144)]
+    ]
+    fuse(pinion, cylinder("Drive shaft", (0, 0), 7.45, FOOT_BOTTOM - 0.25, 31))
+    fuse(pinion, polygon_prism_z("Finger dial", grip, 30.75, 41))
+    cut(pinion, cylinder("Lower journal", (0, 0), 4.08, STAGE_Z - 0.3, 6.98))
+    cut(pinion, cylinder("Pinion screw", (0, 0), 1.8, STAGE_Z - 0.3, 41.3))
+    cut(pinion, cylinder("Retainer access", (0, 0), 3.75, 11.7, 41.3))
+    pinion.matrix_world = Matrix.Translation((*PINION_XY, 0))
+    return pinion
 
 
 def build_carrier(index):
@@ -304,7 +841,7 @@ def build_carrier(index):
         (-19, -7),
     )
     fuse(carrier, polygon_prism_z("Carrier foot", foot, FOOT_BOTTOM, FOOT_BOTTOM + 4.8))
-    cut(carrier, lens_cylinder("CS mount access", 17.8, -13, -5.1))
+    cut(carrier, lens_cylinder("Motor body clearance", 17.8, -13, -5.1))
     for x in (-CAMERA_PITCH / 2, CAMERA_PITCH / 2):
         for z in (CAMERA_Z - CAMERA_PITCH / 2, CAMERA_Z + CAMERA_PITCH / 2):
             post = cylinder("PCB seat", (x, z), 2.65, -CAMERA_BOARD_Y, 8.35)
@@ -313,15 +850,50 @@ def build_carrier(index):
             bore = cylinder("M2 PCB screw", (x, z), 1.15, 4.5, 13)
             bore.data.transform(Matrix.Rotation(math.pi / 2, 4, "X"))
             cut(carrier, bore)
-    cut(carrier, cylinder("Pivot bore", (0, 0), 1.7, FOOT_BOTTOM - 1, FOOT_BOTTOM + 6))
-    lock = (
-        clamp_slot()
-        if index
-        else cylinder(
-            "Fixed yaw bore", (0, CLAMP_RADIUS), 1.7, FOOT_BOTTOM - 1, FOOT_BOTTOM + 6
+    if index == 1:
+        # Clear the stage pivot and travel stop, leaving two mounting toes.
+        cut(
+            carrier,
+            cylinder(
+                "Pivot washer relief", (0, 0), 6.35, FOOT_BOTTOM - 0.5, FOOT_BOTTOM + 6
+            ),
         )
-    )
-    cut(carrier, lock)
+        cut(
+            carrier,
+            box("Open fork", -5.8, 5.8, -3.5, 25, FOOT_BOTTOM - 1, FOOT_BOTTOM + 6),
+        )
+        cut(
+            carrier,
+            box(
+                "Shorten rotating foot",
+                -25,
+                25,
+                8.2,
+                25,
+                FOOT_BOTTOM - 1,
+                FOOT_BOTTOM + 6,
+            ),
+        )
+        for x in (-10, 10):
+            cut(
+                carrier,
+                cylinder(
+                    "M2.5 cartridge bolt",
+                    (x, 1),
+                    1.43,
+                    FOOT_BOTTOM - 1,
+                    FOOT_BOTTOM + 6,
+                ),
+            )
+    else:
+        for y in (0, CLAMP_RADIUS):
+            cut(
+                carrier,
+                cylinder(
+                    "Fixed mount bolt", (0, y), 1.7, FOOT_BOTTOM - 1, FOOT_BOTTOM + 6
+                ),
+            )
+    cut(carrier, box("Housing flange seat", -25, 25, -13, -10.8, 0, 54))
     carrier.matrix_world = camera_transform(index)
     return carrier
 
@@ -356,10 +928,19 @@ def build_assembly():
     bpy.ops.object.delete(use_global=False)
     parts = (
         build_base(),
+        build_band(),
         build_lid(),
+        build_hatch(),
+        build_io_plate(),
+        build_turntable(),
+        build_pinion(),
         build_carrier(0),
         build_carrier(1),
         build_battery_bar(),
+        build_lens_housing(0),
+        build_lens_housing(1),
+        build_boot(0),
+        build_boot(1),
     )
     for obj, name in zip(parts, PARTS):
         obj.name = name.replace("_", " ").title()
@@ -429,8 +1010,10 @@ def export_project(parts, directory=GENERATED):
             angle = (
                 math.pi / 2
                 if name.endswith("camera_carrier")
+                else -math.pi / 2
+                if name == "io_plate" or name.endswith(("tpu_boot", "lens_housing"))
                 else math.pi
-                if name == "lid"
+                if name in ("lid", "access_hatch")
                 else 0
             )
             path = stage / f"{name}.stl"
@@ -441,6 +1024,7 @@ def export_project(parts, directory=GENERATED):
             stage / "hockeymon_sports_camera.3mf",
             stls,
             title="HockeyMON sports camera printable parts",
+            tpu_parts=[name for name in parts if name.endswith("tpu_boot")],
         )
         for path in (*stls, project):
             path.replace(directory / path.name)

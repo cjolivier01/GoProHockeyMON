@@ -10,7 +10,9 @@ from mathutils import Matrix, Vector
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import hockeymon_sports_camera_blender as model
 
-SHELL = (0.18, 0.25, 0.33, 1)
+SHELL = (0.79, 0.83, 0.85, 1)
+BAND = (0.09, 0.115, 0.14, 1)
+TEAL = (0.055, 0.47, 0.52, 1)
 ACCENT = (0.89, 0.31, 0.09, 1)
 PCB = (0.06, 0.32, 0.24, 1)
 METAL = (0.52, 0.58, 0.63, 1)
@@ -25,9 +27,10 @@ def color(obj, rgba):
 
 def show_hardware():
     for index in range(2):
+        previous = set(bpy.context.scene.objects)
         pose = model.camera_transform(index)
         pcb = model.box(
-            "B0249 camera PCB",
+            "B0273 camera PCB",
             -19,
             19,
             model.CAMERA_BOARD_Y,
@@ -36,59 +39,118 @@ def show_hardware():
             47,
         )
         color(pcb, PCB).matrix_world = pose
-        for name, radius, lo, hi, shade in (
-            ("CS mount", 14, -12, model.CAMERA_BOARD_Y, DARK),
-            ("CS lens barrel", 14.1, model.LENS_FACE_Y, -9.5, DARK),
-            ("Focus ring", 15, model.LENS_FACE_Y, model.LENS_FACE_Y + 6, DARK),
-            ("Aperture ring", 15, -25, -21, DARK),
-            (
-                "Front glass",
-                10.3,
-                model.LENS_FACE_Y - 0.04,
-                model.LENS_FACE_Y + 0.2,
-                GLASS,
-            ),
-        ):
-            color(model.lens_cylinder(name, radius, lo, hi), shade).matrix_world = pose
-        for y in (0, model.CLAMP_RADIUS):
-            head = model.cylinder("M3 pan head", (0, y), 2.8, 11.8, 14.0)
-            color(head, METAL).matrix_world = pose
-
-    x0, x1, y0, y1 = model.BOARD_XY
-    color(model.box("P3768 carrier board", x0, x1, y0, y1, model.BOARD_Z, 12.2), PCB)
-    color(
-        model.box("Orin NX heatsink", -69, -11, -13, 28, 14, model.SINK_TOP - 5), DARK
-    )
-    for x in range(-68, -12, 4):
         color(
             model.box(
-                "Heatsink fin", x, x + 1.6, -13, 28, model.SINK_TOP - 5, model.SINK_TOP
+                "Motor focus actuator", -11, 11, -17.4, model.CAMERA_BOARD_Y, 17, 39
             ),
-            METAL,
+            DARK,
+        ).matrix_world = pose
+        for name, radius, lo, hi, shade in (
+            ("M12 focus barrel", 7.0, model.LENS_FACE_Y, -15.9, DARK),
+            ("Front lens", 5.4, model.LENS_FACE_Y - 0.05, model.LENS_FACE_Y, GLASS),
+        ):
+            color(model.lens_cylinder(name, radius, lo, hi), shade).matrix_world = pose
+        # Leave the center of the clear pane transparent in the assembly view.
+        pane = model.lens_cylinder(
+            "Window glass edge", model.GLASS_RADIUS, model.GLASS_FRONT, model.GLASS_BACK
         )
+        model.cut(
+            pane,
+            model.lens_cylinder(
+                "Clear optic", 12.05, model.GLASS_FRONT - 0.3, model.GLASS_BACK + 0.3
+            ),
+        )
+        color(pane, GLASS).matrix_world = pose
+        pane["window"] = True
+        for x in (-17, 17):
+            for z in (11, 45):
+                head = model.cylinder("Camera screw head", (x, z), 1.85, 12.45, 12.48)
+                head.data.transform(Matrix.Rotation(math.pi / 2, 4, "X"))
+                color(head, METAL).matrix_world = pose
+        mounts = ((-10, 1), (10, 1)) if index else ((0, 0), (0, model.CLAMP_RADIUS))
+        for x, y in mounts:
+            head = model.cylinder("Carrier screw head", (x, y), 2.5, 11.8, 13.7)
+            color(head, METAL).matrix_world = pose
+        for obj in set(bpy.context.scene.objects) - previous:
+            obj["camera_station"] = index
+
+    x0, x1, y0, y1 = model.BOARD_XY
     color(
-        model.cylinder(
-            "Stock fan", model.FAN_XY, 18, model.SINK_TOP - 1, model.SINK_TOP + 0.2
+        model.box("P3768 carrier", x0, x1, y0, y1, model.BOARD_Z, model.BOARD_Z + 1.57),
+        PCB,
+    )
+    fx, fy = model.FAN_XY
+    top = model.SINK_TOP
+    color(
+        model.box(
+            "Orin NX heatsink",
+            fx - 29,
+            fx + 29,
+            fy - 19.5,
+            fy + 19.5,
+            model.BOARD_Z + 12,
+            top - 6,
         ),
         DARK,
     )
+    for i in range(15):
+        x = fx - 28 + i * 4
+        color(
+            model.box("Cooling fin", x, x + 1.6, fy - 19.5, fy + 19.5, top - 6, top),
+            METAL,
+        )
+    color(model.cylinder("Fan", model.FAN_XY, 18, top - 0.9, top + 0.15), DARK)
     for angle in range(0, 360, 45):
-        blade = model.box("Fan blade", 4.5, 15, -0.6, 2.4, 40.15, 40.35)
-        blade.matrix_world = Matrix.Translation((*model.FAN_XY, 0)) @ Matrix.Rotation(
+        blade = model.box("Fan blade", 4.5, 15, -0.6, 2.4, top + 0.14, top + 0.32)
+        blade.matrix_world = Matrix.Translation((fx, fy, 0)) @ Matrix.Rotation(
             math.radians(angle), 4, "Z"
         )
         color(blade, METAL)
-    color(model.cylinder("Fan hub", model.FAN_XY, 6, 40.25, 40.6), DARK)
-    for x0, x1, height in (
-        (-89, -79, 8),
-        (-76, -61, 15),
-        (-59, -45, 17),
-        (-42, -28, 17),
-        (-24, -7, 10),
-        (-3, 6, 12),
-    ):
-        color(model.box("Rear I/O", x0, x1, 51, 65.6, 12.2, 12.2 + height), METAL)
-
+    color(model.cylinder("Fan hub", model.FAN_XY, 6, top + 0.25, top + 0.5), DARK)
+    for name, depth, points in model.PORT_PROFILES:
+        loop = model.port_profile(points)
+        face = model.BOARD_REAR + depth
+        color(model.cross_section(name, loop, model.BOARD_REAR - 10, face), METAL)
+        inset = model.inset(loop, 0.48)
+        color(model.cross_section(name + " socket", inset, face, face + 0.035), DARK)
+        xmin, xmax = min(x for x, z in loop), max(x for x, z in loop)
+        zmin, zmax = min(z for x, z in loop), max(z for x, z in loop)
+        if name == "DC":
+            xc = (xmin + xmax) / 2
+            zc = (zmin + zmax) / 2
+            for radius, shade, offset in (
+                (3.2, METAL, 0.06),
+                (2.8, DARK, 0.11),
+                (1.1, METAL, 0.15),
+            ):
+                ring = [
+                    (
+                        xc + radius * math.cos(i * math.tau / 48),
+                        zc + radius * math.sin(i * math.tau / 48),
+                    )
+                    for i in range(48)
+                ]
+                color(
+                    model.cross_section(
+                        "Barrel input", ring, face + 0.035, face + offset
+                    ),
+                    shade,
+                )
+        if name.startswith("USB-A"):
+            for frac in (0.27, 0.74):
+                z = zmin + (zmax - zmin) * frac
+                color(
+                    model.box(
+                        "USB tongue",
+                        xmin + 1.0,
+                        xmax - 1,
+                        face + 0.035,
+                        face + 0.06,
+                        z - 0.6,
+                        z + 0.6,
+                    ),
+                    GLASS,
+                )
     color(model.box("P62-E1 power bank", *model.PACK), (0.34, 0.36, 0.39, 1))
     x0, x1, _, y1, _, z1 = model.PACK
     color(
@@ -140,13 +202,79 @@ def render(path, eye, focus, scale):
 
 def main():
     parts = model.build_assembly()
+    shades = {
+        "base": SHELL,
+        "lid": SHELL,
+        "middle_band": BAND,
+        "io_plate": BAND,
+        "access_hatch": TEAL,
+        "yaw_pinion": TEAL,
+        "fixed_camera_carrier": DARK,
+        "battery_bar": DARK,
+        "fixed_lens_housing": DARK,
+        "adjustable_lens_housing": DARK,
+        "fixed_tpu_boot": (0.17, 0.21, 0.24, 1),
+        "adjustable_tpu_boot": (0.17, 0.21, 0.24, 1),
+        "adjustable_camera_carrier": DARK,
+    }
     for name, obj in parts.items():
-        color(obj, SHELL if name in ("base", "lid") else ACCENT)
+        color(obj, shades.get(name, ACCENT))
     show_hardware()
     model.GENERATED.mkdir(exist_ok=True)
-    render(model.GENERATED / "assembly_closed.png", (125, -265, 158), (0, -8, 22), 282)
+    render(model.GENERATED / "assembly_closed.png", (95, -270, 127), (0, -8, 21), 274)
+    render(model.GENERATED / "rear_io.png", (-40, 272, 82), (-8, 21, 23), 258)
     parts["lid"].hide_render = True
-    render(model.GENERATED / "assembly_open.png", (125, 175, 285), (0, -8, 20), 315)
+    parts["access_hatch"].hide_render = True
+    render(model.GENERATED / "assembly_open.png", (0, 72, 316), (0, -8, 20), 268)
+    # Exploded service view. Keep the assembled module on its removable foot.
+    visible = {
+        parts[key]
+        for key in (
+            "adjustable_camera_carrier",
+            "adjustable_lens_housing",
+            "adjustable_tpu_boot",
+            "yaw_turntable",
+            "yaw_pinion",
+        )
+    }
+    for obj in bpy.context.scene.objects:
+        camera = obj.get("camera_station") == 1
+        obj.hide_render = obj not in visible and not camera
+        if obj in visible - {parts["yaw_turntable"], parts["yaw_pinion"]} or camera:
+            obj.location.z += 16
+    render(model.GENERATED / "left_cartridge.png", (62, 69, 124), (37, -67, 33), 117)
+    # Pull the boot forward off the rigid housing and show its window pocket.
+    pose = model.camera_transform(1)
+    for obj in bpy.context.scene.objects:
+        selected = obj.get("camera_station") == 1 or obj in {
+            parts[key]
+            for key in (
+                "adjustable_lens_housing",
+                "adjustable_tpu_boot",
+                "adjustable_camera_carrier",
+            )
+        }
+        obj.hide_render = not selected
+        if selected:
+            obj.location.z -= 16
+            distance = (
+                20
+                if obj == parts["adjustable_tpu_boot"]
+                else 38
+                if obj.get("window")
+                else 0
+            )
+            obj.location += pose.to_3x3() @ Vector((0, -distance, 0))
+    pane = model.lens_cylinder(
+        "Optical glass", model.GLASS_RADIUS, model.GLASS_FRONT, model.GLASS_BACK
+    )
+    color(pane, (0.39, 0.67, 0.73, 1)).matrix_world = pose @ Matrix.Translation(
+        (0, -38, 0)
+    )
+    color(parts["adjustable_tpu_boot"], (0.20, 0.37, 0.40, 1))
+    focus = pose @ Vector((0, -33, 27))
+    eye = focus + pose.to_3x3() @ Vector((120, -61, 66))
+    render(model.GENERATED / "lens_boot.png", eye, focus, 114)
 
 
 if __name__ == "__main__":
