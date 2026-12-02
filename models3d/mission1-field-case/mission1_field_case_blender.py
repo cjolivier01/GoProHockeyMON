@@ -249,6 +249,12 @@ EXPORT_STL = globals().get("EXPORT_STL", False)
 EXPORT_DIRECTORY = globals().get("EXPORT_DIRECTORY", "")
 SAVE_BLEND = globals().get("SAVE_BLEND", False)
 BLEND_PATH = globals().get("BLEND_PATH", "mission1_field_case.blend")
+# The upper organizer can be printed in the softer legacy TPU or the more
+# rigid Bambu TPU for AMS. AMS is the normal production choice; its pockets
+# add running clearance while smaller nubs retain light friction.
+ACCESSORY_ORGANIZER_MATERIAL_PROFILE = globals().get(
+    "ACCESSORY_ORGANIZER_MATERIAL_PROFILE", "AMS_TPU"
+)
 
 # Keep the hollow TPU gasket aligned as the third compound-lid material and
 # enable slicer-generated beam interlocking at its rigid-shell interface.  Set
@@ -356,7 +362,18 @@ DUAL_FAN_MOUNT_CLEARANCE_WIDTH = 28.0
 DUAL_FAN_MOUNT_CLEARANCE_HEIGHT = 20.0
 ACCESSORY_ORGANIZER_STL_NAME = "mission1_field_case_accessory_organizer.stl"
 ACCESSORY_OEM_REMOTE_BODY = (66.0, 40.0, 19.0)
-# Battery-style pockets are integral with the entire TPU 95A organizer.
+# Battery-style pockets are integral with the organizer.
+ACCESSORY_ORGANIZER_FIT_PROFILES = {
+    "AMS_TPU": {"remote_clearance": 0.50, "remote_grip_interference": 0.12,
+                "battery_clearance": 0.80, "door_clearance": (0.60, 0.75),
+                "cable_bay_extra_clearance": 0.50},
+    "FLEXIBLE_TPU": {"remote_clearance": 0.30, "remote_grip_interference": 0.20,
+                     "battery_clearance": 0.50, "door_clearance": (0.40, 0.50),
+                     "cable_bay_extra_clearance": 0.00},
+}
+if ACCESSORY_ORGANIZER_MATERIAL_PROFILE not in ACCESSORY_ORGANIZER_FIT_PROFILES:
+    raise ValueError("ACCESSORY_ORGANIZER_MATERIAL_PROFILE must be AMS_TPU or FLEXIBLE_TPU")
+ACCESSORY_ORGANIZER_FIT = ACCESSORY_ORGANIZER_FIT_PROFILES[ACCESSORY_ORGANIZER_MATERIAL_PROFILE]
 ACCESSORY_REMOTE_SLOT_DEPTH = 26.0
 # Recessed orientation legends on the organizer's remote shelf.  A 1.2 mm
 # pocket gives the text a reliable two-layer color change while remaining well
@@ -364,8 +381,8 @@ ACCESSORY_REMOTE_SLOT_DEPTH = 26.0
 ACCESSORY_REMOTE_ORIENTATION_TEXT_SIZE = 4.0
 ACCESSORY_REMOTE_ORIENTATION_TEXT_MAX_WIDTH = 45.0
 ACCESSORY_REMOTE_ORIENTATION_TEXT_DEPTH = 1.2
-ACCESSORY_REMOTE_SLOT_CLEARANCE = 0.30  # per side, away from local squeeze nubs
-ACCESSORY_REMOTE_GRIP_INTERFERENCE = 0.20  # local nubs, not the whole pocket
+ACCESSORY_REMOTE_SLOT_CLEARANCE = ACCESSORY_ORGANIZER_FIT["remote_clearance"]
+ACCESSORY_REMOTE_GRIP_INTERFERENCE = ACCESSORY_ORGANIZER_FIT["remote_grip_interference"]
 ACCESSORY_REMOTE_FACE_CLEARANCE = 3.0
 ACCESSORY_REMOTE_TOP_CLEARANCE = 2.0
 ACCESSORY_OEM_PLAIN_END_BAND = 6.0  # front casing guides at both short ends
@@ -1593,6 +1610,15 @@ BATTERY_DOOR_LID_HOLD_DOWN_EXTENSION = (
     CAMERA_FLOOR_Z
     + mission1.BODY_HEIGHT
     - (BATTERY_DOOR_SLOT_FLOOR_Z + BATTERY_DOOR_SIZE[2])
+)
+ACCESSORY_ORGANIZER_BATTERY_POCKET_SIZE = tuple(
+    value + 2.0 * ACCESSORY_ORGANIZER_FIT["battery_clearance"]
+    for value in (BATTERY_WIDTH, BATTERY_THICKNESS)
+)
+ACCESSORY_ORGANIZER_DOOR_SLOT_SIZE = tuple(
+    value + 2.0 * clearance for value, clearance in zip(
+        BATTERY_DOOR_SIZE[:2], ACCESSORY_ORGANIZER_FIT["door_clearance"]
+    )
 )
 
 # Resolved expanded dual-fan layout, measured above the case-floor datum.
@@ -8783,8 +8809,8 @@ def organizer_contents(battery_prefix, door_prefix):
 
 def add_organizer_battery_storage(tray, floor, top):
     for label, poses, size, height, radius in (
-        ("Battery", ORGANIZER_BATTERY_POSES, FAN_CASE_BATTERY_POCKET_SIZE, BATTERY_HEIGHT, 2.0),
-        ("Door", ORGANIZER_DOOR_POSES, FAN_CASE_BATTERY_DOOR_SLOT_SIZE, BATTERY_DOOR_SIZE[2], 1.4),
+        ("Battery", ORGANIZER_BATTERY_POSES, ACCESSORY_ORGANIZER_BATTERY_POCKET_SIZE, BATTERY_HEIGHT, 2.0),
+        ("Door", ORGANIZER_DOOR_POSES, ACCESSORY_ORGANIZER_DOOR_SLOT_SIZE, BATTERY_DOOR_SIZE[2], 1.4),
     ):
         seat = top - height
         for i, pose in enumerate(poses, 1):
@@ -8797,14 +8823,15 @@ def add_organizer_battery_storage(tray, floor, top):
 
 
 def create_accessory_organizer(material):
-    """One TPU 95A tray with five deep molded slots and the original cord bay."""
+    """One profile-fitted tray with deep molded slots and a cable bay."""
     tray = create_fan_case_pair_standalone_tray(
         material, "organizer_bounds", "Field_Case_Coil_And_Remote_Organizer")
     x0, x1, y0, y1, z0, z1 = FAN_CASE_PAIR_OVERHEAD_STORAGE["organizer_bounds"]
     floor = z0 + FAN_CASE_PAIR_STORAGE_BIN_FLOOR
     divider = add_rounded_box("Organizer_Coil_Remote_Divider",
         (3.0, y1 - y0 - 4.0, z1 - floor + 0.5),
-        (50.5, 0.0, (z1 + floor - 0.5) / 2.0), bevel=0.0)
+        (50.5 + ACCESSORY_ORGANIZER_FIT["cable_bay_extra_clearance"], 0.0,
+         (z1 + floor - 0.5) / 2.0), bevel=0.0)
     union_into(tray, divider)
     # A continuous block bonded to the floor, divider and outer wall, then
     # molded for the controls in the same manner as the lower battery pockets.
@@ -8859,7 +8886,7 @@ def create_accessory_organizer(material):
         CASE_CORNER_RADIUS - WALL_THICKNESS - EQUIPMENT_TRAY_SIDE_CLEARANCE)
     boolean_apply(tray, envelope, "INTERSECT")
     cut_accessory_air_channels(tray)
-    tray["material_shore"] = "95A"
+    tray["material_profile"] = ACCESSORY_ORGANIZER_MATERIAL_PROFILE
     assign_material(tray, material)
     return tray
 
@@ -8981,7 +9008,7 @@ def validate_accessory_remote_slots(parts, refs, volume):
             for side_y in (-1, 1):
                 probe = add_rounded_box("TEMPORARY_Remote_Full_Depth_Side_Guide",
                     (1.0, 2.0, 22.0),
-                    (x + side_x * (width / 2 + 0.85),
+                    (x + side_x * (width / 2 + ACCESSORY_REMOTE_SLOT_CLEARANCE + 0.55),
                      y + side_y * (length / 2 - 3.0), spec["seat"] + 13.0), bevel=0)
                 try:
                     if volume(probe, tray) < 43.9:
@@ -17575,6 +17602,11 @@ TPU_FOR_AMS_HINGE_COUPON_SETTINGS = {
     "sparse_infill_density": "45%",
     "sparse_infill_pattern": "rectilinear",
 }
+TPU_FOR_AMS_ORGANIZER_SETTINGS = {
+    "wall_loops": "3",
+    "sparse_infill_density": "15%",
+    "sparse_infill_pattern": "gyroid",
+}
 TPU_95A_TRAY_SETTINGS = {
     "wall_loops": "2",
     "sparse_infill_density": "2%",
@@ -17604,6 +17636,7 @@ PROJECT_OBJECT_SETTING_KEYS = frozenset(
     {
         *TPU_FOR_AMS_LID_SETTINGS,
         *TPU_FOR_AMS_HINGE_COUPON_SETTINGS,
+        *TPU_FOR_AMS_ORGANIZER_SETTINGS,
         *TPU_95A_TRAY_SETTINGS,
         *RIGID_HARDWARE_SETTINGS,
         *LID_SUPPORT_SETTINGS,
@@ -18577,8 +18610,12 @@ def field_case_3mf_groups():
             FAN_CASE_PAIR_STORAGE_BIN_STL_NAME,
         ),
         (
-            "Shared Organizer - Cord, Remotes, Batteries and Covers - TPU 95A HF - 2 Walls - 2% Gyroid",
-            "TPU 95A HF Cord, Remote and Battery Organizer",
+            ("Shared Organizer - Cord, Remotes, Batteries and Covers - TPU for AMS - 3 Walls - 15% Gyroid"
+             if ACCESSORY_ORGANIZER_MATERIAL_PROFILE == "AMS_TPU"
+             else "Shared Organizer - Cord, Remotes, Batteries and Covers - TPU 95A HF - 2 Walls - 2% Gyroid"),
+            ("TPU for AMS Cord, Remote and Battery Organizer"
+             if ACCESSORY_ORGANIZER_MATERIAL_PROFILE == "AMS_TPU"
+             else "TPU 95A HF Cord, Remote and Battery Organizer"),
             "accessory_organizer",
             ACCESSORY_ORGANIZER_STL_NAME,
         ),
@@ -18597,14 +18634,17 @@ def field_case_3mf_groups():
                 or (not EXPANDED_ACCESSORY_STORAGE and key in
                     ("accessory_organizer", "dual_fan_riser", "dual_fan_spacer"))):
             continue
+        organizer_ams = (key == "accessory_organizer"
+                         and ACCESSORY_ORGANIZER_MATERIAL_PROFILE == "AMS_TPU")
         add_group(
             name,
             (key,),
             (source_file,),
-            (TPU_95A_EXTRUDER,),
+            (TPU_FOR_AMS_EXTRUDER,) if organizer_ams else (TPU_95A_EXTRUDER,),
             new_plate(plate_name),
-            role="tpu_95a_tray",
-            process_overrides=TPU_95A_TRAY_SETTINGS,
+            role="tpu_for_ams_organizer" if organizer_ams else "tpu_95a_tray",
+            process_overrides=(TPU_FOR_AMS_ORGANIZER_SETTINGS if organizer_ams
+                               else TPU_95A_TRAY_SETTINGS),
         )
 
     add_group(
@@ -19323,6 +19363,11 @@ def validate_3mf_project(path: Path) -> None:
                 raise ValueError(
                     f"TPU 95A tray object {object_id} has an incorrect filament"
                 )
+        if group["role"] == "tpu_for_ams_organizer":
+            if overrides != TPU_FOR_AMS_ORGANIZER_SETTINGS:
+                raise ValueError("TPU for AMS organizer has incorrect process settings")
+            if group["extruders"] != (TPU_FOR_AMS_EXTRUDER,):
+                raise ValueError("TPU for AMS organizer has an incorrect filament")
         if group["role"] == "tpu_for_ams_coupon":
             if overrides != TPU_FOR_AMS_HINGE_COUPON_SETTINGS:
                 raise ValueError(
@@ -20730,7 +20775,9 @@ def build_mission1_field_case():
         parts["lid_retainer"] = create_lid_retainer(tpu_material)
     parts["fan_case_pair_lid_pad"] = create_fan_case_pair_lid_pad(tpu_material)
     if EXPANDED_ACCESSORY_STORAGE:
-        parts["accessory_organizer"] = create_accessory_organizer(tpu_material)
+        parts["accessory_organizer"] = create_accessory_organizer(
+            tpu_lid_material if ACCESSORY_ORGANIZER_MATERIAL_PROFILE == "AMS_TPU" else tpu_material
+        )
     lid_variant_reference_objects = []
     if GENERATE_ALL_CASE_ASSEMBLIES or ASSEMBLE_VISIBLE_SCENE_AFTER_BUILD:
         tpu_logo.name = TPU_LID_LOGO_REFERENCE_PREFIX
