@@ -9,7 +9,7 @@ import unittest
 import xml.etree.ElementTree as ET
 import zipfile
 
-from print_3mf import export_print_project, tag, validate_print_project
+from print_3mf import PrintPlate, export_print_project, tag, validate_print_project
 
 
 def write_tetra(path, width=20, depth=10, z=0):
@@ -23,6 +23,29 @@ def write_tetra(path, width=20, depth=10, z=0):
 
 
 class PrintProjectTests(unittest.TestCase):
+    def test_grouped_rows_and_materials(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            parts = [write_tetra(root/f'{name}.stl') for name in ('a', 'b', 'c', 'boot')]
+            plates = (PrintPlate('Rigid', (('c',), ('b', 'a')), 12),
+                      PrintPlate('Flexible', (('boot',),)))
+            path = export_print_project(root/'grouped.3mf', parts, tpu_parts=['boot'], plates=plates)
+            with zipfile.ZipFile(path) as archive:
+                model = ET.fromstring(archive.read('3D/3dmodel.model'))
+                items = model.find(tag('build')).findall(tag('item'))
+                centers = [list(map(float, item.get('transform').split()))[9:11] for item in items]
+                self.assertEqual(centers, [[141,138.5],[109,138.5],[125,116.5],[425,127.5]])
+            original = path.read_bytes()
+            for bad_layout in (
+                (PrintPlate('Missing', (('a','b'),)), plates[1]),
+                (PrintPlate('Duplicate', (('a','a','b','c'),)), plates[1]),
+                (PrintPlate('Oversize row', plates[0].rows, 220), plates[1]),
+                (PrintPlate('Mixed', (('c','boot'), ('a','b')), 12),),
+            ):
+                with self.assertRaises(ValueError):
+                    export_print_project(path, parts, tpu_parts=['boot'], plates=bad_layout)
+                self.assertEqual(path.read_bytes(), original)
+
     def test_explicit_parts_on_separate_beds(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

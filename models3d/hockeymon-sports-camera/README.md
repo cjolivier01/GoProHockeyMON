@@ -2,7 +2,7 @@
 
 The 204 × 188 mm enclosure has a continuous elliptical nose, rounded lower tray, removable middle band and rolled upper shell. The body is 54 mm tall, or 56.3 mm including the small access hatch. Six recessed screws run from the bottom through sleeves in the band into inserts in the upper shell. The width-centered 1/4-20 socket accepts a tripod or pole stud. The front knob adds about 9.3 mm to the body depth. Four Ø14 × 8 mm rubber feet add 7.65 mm below the tray.
 
-Looking down with the lenses pointing toward the top of the page, **the left camera rides on a geared cartridge**. Turn the knurled knob between the lenses with the enclosure closed. It uses the original HockeyMON case’s matched single-start worm and 30-tooth wheel. A keyed 16-tooth pinion on the wheel spindle turns the camera sector on a 40-tooth pitch circle. The resulting 75:1 drive gives 4.8° of yaw per knob revolution. Five turns cover the nominal 58°–82° separation range. At the 70° center setting, the 75° lenses overlap by about 5° horizontally at long range. A pin and arc slot provide mechanical stops. Each camera and lens lifts out on its own carrier with all four PCB screws in place.
+Looking down with the lenses pointing toward the top of the page, **the left camera rides on a geared cartridge**. Turn the knurled knob between the lenses with the enclosure closed. It uses the original HockeyMON case’s matched single-start worm and 30-tooth wheel. The brass wheel and the printed 16-tooth pinion below it share one Ø4 mm steel spindle. The wheel’s hub set screw bears on a flat filed along the spindle. The pinion has a matching D-bore, so it turns with the spindle and drives the toothed sector on the left cartridge. The sector has a 40-tooth pitch circle. The resulting 75:1 drive gives 4.8° of yaw per knob revolution. Five turns cover the nominal 58°–82° separation range. At the 70° center setting, the 75° lenses overlap by about 5° horizontally at long range. A pin and arc slot provide mechanical stops. Each camera and lens lifts out on its own carrier with all four PCB screws in place.
 
 ## Hardware fit
 
@@ -25,9 +25,18 @@ make -C models3d hockeymon-sports-camera
 make -C models3d hockeymon-sports-camera-renderings
 ```
 
-The build writes 16 watertight STLs and a 16-plate 3MF into `generated/`. Each part sits in print orientation on a 250 × 255 mm plate. Select PETG for the 14 rigid parts and **95A TPU** for the two lens boots. The 3MF assigns them separate material slots. Both boots use the same geometry and print flange-down. The lower shell and band print upright, the upper shell and I/O plate exterior-down, the carriers lens-side down, and the two lens housings flange-down. In PrusaSlicer use Classic perimeters for the lower tray and a 6 mm brim on the narrow middle band. The exterior rolls grow from their flat print faces at 45° or steeper.
+The build writes 16 watertight STLs and a four-plate 3MF into `generated/`. Each plate is 250 × 255 mm. PETG and 95A TPU have separate material slots.
 
-The rendering target generates closed, open, underside intake, rear-panel, exploded worm-drive and exploded bellows views, plus an overview of the packaged plates.
+| Plate | Material | Parts | Minimum footprint gap |
+| --- | --- | --- | --- |
+| 1 | PETG | Lower tray, I/O plate, both camera carriers, upper spindle bridge | 13 mm |
+| 2 | PETG | Middle band, battery bar, pinion, front knob | 24 mm |
+| 3 | PETG | Lid, access hatch, both lens housings, left turntable | 13 mm |
+| 4 | 95A TPU | Both lens boots | 24 mm |
+
+The tray and band print upright, the lid and I/O plate exterior-down, the carriers lens-side down, and the lens housings and boots flange-down. Both boots use the same geometry. In PrusaSlicer use Classic perimeters for the tray and a 6 mm brim on the narrow middle band. Plate 2 leaves 12 mm between parts even with a 6 mm brim on each. The exterior rolls grow from their flat print faces at 45° or steeper.
+
+The rendering target generates closed, open, underside intake, rear-panel, exploded worm-drive, labeled spindle section and exploded bellows views, plus an overview of the packaged plates.
 
 ## Lens boots and rain exposure
 
@@ -40,7 +49,7 @@ Print the boots with continuous perimeters (0.4 mm nozzle, 0.42 mm extrusion wid
 | Qty | Part |
 | --- | --- |
 | 1 pair | The original case’s matched module-0.5, single-start Ø10 × 20 mm worm and 30T Ø16 mm wheel, both with 4 mm bores and hub set screws. The worm has a 15 mm threaded band and 5 mm hub. The wheel has a 6 mm tooth face and 6 mm hub. |
-| 1 each | Ø4 mm ground rod cut to **58 mm** for the input and **29 mm** for the idler. Leave the input’s seal track round and polished. File a 0.50 mm deep flat on the idler from about 2.5 to 13.6 mm from its lower end to drive the printed pinion. |
+| 1 each | Ø4 mm ground rod cut to **58 mm** for the input and **29 mm** for the idler. Leave the input’s seal track round and polished. File one 0.50 mm deep flat from **2.55 mm above the lower end all the way to the upper end** of the 29 mm spindle. Deburr the upper end so it passes through the pinion. The bottom 2.55 mm stays round in the lower journal. |
 | 2 | 4 mm ID × 8 mm OD × 0.5 mm thrust washers, one either side of the brass worm. |
 | 1 | Rubber-covered 4 × 10 × 4 mm rotary shaft seal, [DDS 4104VC dimensions](https://www.grainger.com/product/DDS-Rotary-Shaft-Seal-1-Lip-53XA27). |
 | 2 | M2.5 × 8 mm screws, washers and M2.5 heat-set inserts to retain the upper idler bridge. |
@@ -49,7 +58,7 @@ Print the boots with continuous perimeters (0.4 mm nozzle, 0.42 mm extrusion wid
 
 1. Install M3 heat-set inserts for Ø4.1 mm pilot holes in the six downward upper-shell posts, the two fixed camera bosses, the stage pivot, and the two battery-bar posts. Use inserts up to 4.5 mm long. Fit four M2.5 inserts for Ø3.5 mm pilots in the Jetson standoffs and two more in the idler bridge posts. Fit two **short** M2.5 inserts (3 mm long) to the hatch pockets from above.
 2. Fit the four Ø14 × 8 mm rubber feet to their shallow locators below the tray. Seat the band on the tray. Remove NVIDIA’s plastic stand and its four original fasteners. Fit the CSI ribbons to the controller before lowering it. Slide the I/O plate over the connectors and lower plate and board together with the fan facing down. Bolt the board to the standoffs with four M2.5 × 6 mm screws and washers. Route both ribbons outside the fan baffle.
-3. Fit the two captive M2.5 nuts to the turntable and seat it on its pivot and stop pin. Retain it with an M3 × 5 mm screw and 12 mm OD washer, leaving enough clearance for the worm to turn it freely. Lower the 29 mm idler spindle into its floor journal and slide the keyed printed pinion onto its flat. Mesh it with the camera sector. Place the purchased wheel above the pinion with its teeth **down** and its set-screw hub up. Leave about 0.1 mm between pinion hub and wheel, then tighten the wheel’s set screw. Fit the upper idler bridge with the blind journal down and the two M2.5 × 8 mm screws.
+3. Fit the two captive M2.5 nuts to the turntable and seat it on its pivot and stop pin. Retain it with an M3 × 5 mm screw and 12 mm OD washer, leaving enough clearance for the worm to turn it freely. Lower the round end of the 29 mm idler spindle into its floor journal and slide the keyed printed pinion onto its flat. Mesh it with the camera sector. Place the purchased wheel above the pinion with its teeth **down** and its set-screw hub up. Leave about 0.1 mm between pinion hub and wheel, then align the hub set screw with the same spindle flat and tighten it. Hold the pinion and gently try to turn the brass wheel by hand to check the coupling before final assembly. Fit the upper idler bridge with the blind journal down and the two M2.5 × 8 mm screws.
 4. Press the rotary seal into the front boss with its sealing lip toward the exterior. Lightly lubricate its lip with a compatible grease. Place the worm and two thrust washers between the base pedestals, with its plain hub **toward the front**. Slide the deburred 58 mm shaft through the seal, journals, washers and worm. Press the knurled knob onto the projecting shaft to about 5.6 mm engagement. Set the knob about 0.85 mm clear of the nose boss and tighten the worm’s set screw. Check engagement and free rotation from stop to stop before installing the cameras. The nominal 3.90 mm blind knob socket is an interference fit on a measured 4.00 mm shaft. Check this fit on the loose parts first.
 5. Place the printed lens housing on the front of each carrier with the B0273 board behind it, CSI connector at the lower edge. Four M2 × 12 mm flat-head screws with washers and nuts on the PCB side clamp the housing flange, carrier and PCB together on the 34 mm hole pattern. Push the TPU cuff around the front of the housing, then seat the optical window under the TPU lip. Lower each complete assembly into the band, sliding the wide TPU flange into its groove. Attach the ribbon. The forked left carrier uses two M2.5 × 8 mm button-head screws and washers. The fixed right carrier uses two M3 × 10 mm button-head screws and washers.
 6. Bond a standard 1/4-20 hex nut into the tripod pocket, keeping adhesive clear of its threads. The first thread is about 5.2 mm above the underside. Place the battery on its rails, ports toward the rear. Fasten its padded bar with two M3 × 10 mm screws and washers. The compressed pad space is about 1.3 mm. Route the CSI and power leads clear of the gear teeth and fan.

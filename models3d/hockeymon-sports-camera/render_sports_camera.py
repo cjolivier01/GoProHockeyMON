@@ -184,7 +184,7 @@ def show_hardware():
         )
 
 
-def render(path, eye, focus, scale):
+def render(path, eye, focus, scale, annotate=None):
     scene = bpy.context.scene
     bpy.ops.object.camera_add(location=eye)
     camera = bpy.context.object
@@ -214,8 +214,86 @@ def render(path, eye, focus, scale):
     scene.render.resolution_percentage = 100
     scene.render.image_settings.file_format = "PNG"
     scene.render.filepath = str(path)
+    if annotate:
+        shading.background_type = "VIEWPORT"
+        shading.background_color = (0.025, 0.036, 0.044)
+        bpy.context.view_layer.update()
+        annotate(camera)
     bpy.ops.render.render(write_still=True)
     bpy.data.objects.remove(camera, do_unlink=True)
+
+
+def render_spindle_section(parts, drive):
+    x, y = model.PINION_XY
+    visible = {
+        parts["yaw_pinion"],
+        parts["yaw_turntable"],
+        drive["wheel"],
+        drive["wheel_screw"],
+        drive["idler_spindle"],
+    }
+    for obj in bpy.context.scene.objects:
+        obj.hide_render = obj not in visible
+    for obj in (drive["wheel"], parts["yaw_pinion"]):
+        model.cut(
+            obj,
+            model.box(
+                "Cutaway toward viewer", x - 16, x + 16, y - 16, y - 0.02, -1, 40
+            ),
+        )
+
+    def labels(camera):
+        # Place the labels and leaders in the image plane. Targets come
+        # from the actual assembly so the leaders end on the named parts.
+        ink = (0.93, 0.96, 1.0, 1)
+
+        def label(body, u, v, size, align="LEFT"):
+            font = bpy.data.curves.new(body, "FONT")
+            font.body, font.size, font.align_x = body, size, align
+            obj = bpy.data.objects.new(body, font)
+            bpy.context.collection.objects.link(obj)
+            obj.matrix_world = camera.matrix_world @ Matrix.Translation((u, v, -20))
+            color(obj, ink)
+
+        label("LEFT CAMERA DRIVE", -51, 30, 3.1)
+        label("Section through the brass wheel and printed pinion", -51, 26.5, 1.8)
+        for body, u, v, elbow, target in (
+            ("4 mm steel spindle", -51, 17, -24, (x, y - 1, model.SPINDLE_TOP - 1)),
+            ("30T brass wheel", -51, 3, -26, (x - 6, y, model.WORM_Z)),
+            ("16T D-bore pinion", -51, -13, -27, (x - 6, y, model.STAGE_Z + 1.6)),
+            (
+                "Set screw on shaft flat",
+                51,
+                14,
+                11,
+                (x + 3.1, y - 0.9, model.WHEEL_SCREW_Z),
+            ),
+            ("Left cartridge sector", 51, -21, 24, (x + 13, y - 4, model.FOOT_BOTTOM)),
+        ):
+            left = u < 0
+            label(body, u, v, 2.2, "LEFT" if left else "RIGHT")
+            tip = camera.matrix_world.inverted() @ Vector(target)
+            line = bpy.data.curves.new(body + " leader", "CURVE")
+            line.dimensions, line.bevel_depth = "3D", 0.095
+            spline = line.splines.new("POLY")
+            spline.points.add(2)
+            for p, (px, py) in zip(
+                spline.points, ((u, v - 0.7), (elbow, v - 0.7), tip.xy)
+            ):
+                p.co = (px, py, -20, 1)
+            leader = bpy.data.objects.new(line.name, line)
+            bpy.context.collection.objects.link(leader)
+            leader.matrix_world = camera.matrix_world.copy()
+            color(leader, ink)
+
+    focus = Vector((x + 14, y, 15.0))
+    render(
+        model.GENERATED / "drive_spindle.png",
+        focus + Vector((32, -145, 53)),
+        focus,
+        110,
+        labels,
+    )
 
 
 def main():
@@ -321,6 +399,7 @@ def main():
     focus = pose @ Vector((0, -33, 27))
     eye = focus + pose.to_3x3() @ Vector((120, -61, 66))
     render(model.GENERATED / "lens_boot.png", eye, focus, 114)
+    render_spindle_section(parts, drive)
 
 
 if __name__ == "__main__":

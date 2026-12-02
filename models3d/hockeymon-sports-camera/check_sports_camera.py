@@ -336,6 +336,27 @@ def check_worm_drive(parts, shell):
                 )
     worm.matrix_world = worm_home
     wheel.matrix_world = wheel_home
+    # Slide the actual D-bore over the top of the spindle to its seat.
+    # A flat trapped between two round shaft ends would fail this check.
+    spindle = tree(hardware["idler_spindle"])
+    pinion = parts["yaw_pinion"]
+    for step in range(math.ceil((m.SPINDLE_TOP - m.STAGE_Z) * 2) + 2):
+        clear(pinion, {"spindle": spindle}, "pinion installation", step / 2)
+    screw = hardware["wheel_screw"]
+    clear(screw, {"brass hub": tree(wheel)}, "wheel screw seating")
+    # If either the tightened hub screw or the pinion tries to rotate
+    # independently of the steel spindle, its drive face must hit the flat.
+    for obj in (screw, pinion):
+        home = obj.matrix_world.copy()
+        for angle in (-10, 10):
+            obj.matrix_world = home @ Matrix.Rotation(math.radians(angle), 4, "Z")
+            if not tree(obj).overlap(spindle):
+                raise ValueError(f"{obj.name} can slip past the spindle flat")
+        obj.matrix_world = home
+    # The short leg of a hex key can reach the hub before fitting the camera.
+    key = m.wheel_radial_cylinder("Set screw tool access", 0.85, 4.8, 22)
+    key.matrix_world = wheel_home
+    clear(key, {**shell_and_cap, "wheel": tree(wheel)}, "wheel screw access")
     # The cap captures the vertical spindle and the two thrust washers fit
     # between the worm hub faces and their support blocks with running play.
     assert math.isclose(m.WORM_BLOCKS[1][0] - m.WORM_BLOCKS[0][1] - 20 - 2 * 0.5, 0.2)
@@ -391,6 +412,7 @@ def main():
     validate_print_project(
         m.GENERATED / "hockeymon_sports_camera.3mf",
         [m.GENERATED / f"{name}.stl" for name in m.PARTS],
+        plates=m.PRINT_PLATES,
     )
     parts = m.build_assembly()
     shell = {
@@ -420,7 +442,7 @@ def main():
                     "TPU" if name.endswith("tpu_boot") else "PETG"
                 )
     print(
-        "Verified sixteen plates, front worm drive, bottom fan inlet and side exhaust, mixed materials, TPU flange seating, focus and field clearance, both intact camera removal paths, left gear engagement and travel stops, "
+        "Verified 16 parts on four material-specific plates, front worm drive and keyed spindle installation, bottom fan inlet and side exhaust, mixed materials, TPU flange seating, focus and field clearance, both intact camera removal paths, left gear engagement and travel stops, "
         "P3768 connectors and underboard airflow, sliding backplate and six through screws"
     )
 

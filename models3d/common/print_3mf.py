@@ -4,6 +4,7 @@ Uses 3MF core meshes plus the Bambu Studio / OrcaSlicer plate convention.
 No printer, material or slicing profile is imposed. Standard 3MF readers can
 import the meshes, but readers without plate support must arrange them.
 """
+from dataclasses import dataclass
 from pathlib import Path
 import json
 import math
@@ -54,11 +55,39 @@ def xml_bytes(node):
     return ET.tostring(node, encoding='utf-8', xml_declaration=True)
 
 
-def export_print_project(path, stl_paths, bed_size=(250.0, 255.0), *, title='HockeyMON camera case printable parts', tpu_parts=()):
-    """Export exactly this run's printable parts, one centered part per plate."""
+@dataclass(frozen=True)
+class PrintPlate:
+    name: str
+    rows: tuple[tuple[str, ...], ...]
+    gap_mm: float = 0.0
+
+
+def plate_centers(plate, dimensions, bed_size):
+    """Center each row horizontally and center the complete stack vertically."""
+    gap = plate.gap_mm
+    if not plate.rows or not all(plate.rows) or not math.isfinite(gap) or gap < 0:
+        raise ValueError(f'Invalid rows or clearance on {plate.name}')
+    heights = [max(dimensions[name][1] for name in row) for row in plate.rows]
+    widths = [sum(dimensions[name][0] for name in row) + gap * (len(row) - 1)
+              for row in plate.rows]
+    height = sum(heights) + gap * (len(heights) - 1)
+    if max(widths) > bed_size[0] + 0.001 or height > bed_size[1] + 0.001:
+        raise ValueError(f'Parts and clearance exceed the bed on {plate.name}')
+    y = (bed_size[1] - height) / 2
+    for row, width, row_height in zip(plate.rows, widths, heights):
+        x = (bed_size[0] - width) / 2
+        for name in row:
+            part_width = dimensions[name][0]
+            yield name, (x + part_width / 2, y + row_height / 2)
+            x += part_width + gap
+        y += row_height + gap
+
+
+def export_print_project(path, stl_paths, bed_size=(250.0, 255.0), *, title='HockeyMON camera case printable parts', tpu_parts=(), plates=None):
+    """Pack the selected STLs, defaulting to one centered part per plate."""
     path = Path(path)
     stl_paths = [Path(item) for item in stl_paths]
-    if not stl_paths or len({p.name for p in stl_paths}) != len(stl_paths):
+    if not stl_paths or len({p.stem for p in stl_paths}) != len(stl_paths):
         raise ValueError('3MF requires a nonempty, unique printable part list')
     flexible = set(tpu_parts)
     if not flexible.issubset(p.stem for p in stl_paths):
@@ -75,8 +104,15 @@ def export_print_project(path, stl_paths, bed_size=(250.0, 255.0), *, title='Hoc
     resources = ET.SubElement(model, tag('resources'))
     build = ET.SubElement(model, tag('build'))
     settings = ET.Element('config')
-    columns = math.ceil(math.sqrt(len(stl_paths)))
+    if plates is None:
+        plates = [PrintPlate(p.stem.removeprefix('hockeymom_cam_case_').replace('_', ' '),
+                             ((p.stem,),)) for p in stl_paths]
+    names = [name for plate in plates for row in plate.rows for name in row]
+    if sorted(names) != sorted(p.stem for p in stl_paths):
+        raise ValueError('Each printable part must appear exactly once in the plate layout')
+    columns = math.ceil(math.sqrt(len(plates)))
     manifest = []
+    dimensions, bounds_by_name, items = {}, {}, {}
     for index, source in enumerate(stl_paths):
         object_id = str(index + 1)
         vertices, faces = stl_payload(source)
@@ -95,9 +131,9 @@ def export_print_project(path, stl_paths, bed_size=(250.0, 255.0), *, title='Hoc
         triangle_node = ET.SubElement(mesh, tag('triangles'))
         for face in faces:
             ET.SubElement(triangle_node, tag('triangle'), {key: str(value) for key, value in zip(('v1','v2','v3'), face)})
-        origin = ((index % columns)*bed_size[0]*1.2, -(index//columns)*bed_size[1]*1.2)
-        x, y = [origin[a]+bed_size[a]/2-sum(bounds[a])/2 for a in range(2)]
-        ET.SubElement(build, tag('item'), {'objectid': object_id, 'printable': '1', 'transform': f'1 0 0 0 1 0 0 0 1 {x:.9g} {y:.9g} 0'})
+        dimensions[source.stem] = spans
+        bounds_by_name[source.stem] = bounds
+        items[source.stem] = ET.SubElement(build, tag('item'), {'objectid': object_id, 'printable': '1'})
         extruder = '2' if source.stem in flexible else '1'
         config_obj = ET.SubElement(settings, 'object', {'id': object_id})
         metadata(config_obj, 'name', name)
@@ -106,14 +142,25 @@ def export_print_project(path, stl_paths, bed_size=(250.0, 255.0), *, title='Hoc
         metadata(part, 'name', name)
         metadata(part, 'source_file', source.name)
         metadata(part, 'extruder', extruder)
+        manifest.append({'source': source.name, 'object_id': index+1, 'dimensions_mm': spans})
+    for index, layout in enumerate(plates):
+        if len({name in flexible for row in layout.rows for name in row}) > 1:
+            raise ValueError(f'Mixed materials on {layout.name}')
+        origin = ((index % columns)*bed_size[0]*1.2, -(index//columns)*bed_size[1]*1.2)
         plate = ET.SubElement(settings, 'plate')
         metadata(plate, 'plater_id', index+1)
-        metadata(plate, 'plater_name', name)
+        metadata(plate, 'plater_name', layout.name)
         metadata(plate, 'locked', 'false')
-        instance = ET.SubElement(plate, 'model_instance')
-        for key, value in (('object_id',object_id),('instance_id',0),('identify_id',index+1)):
-            metadata(instance, key, value)
-        manifest.append({'source': source.name, 'object_id': index+1, 'plate': index+1, 'plate_origin': origin, 'dimensions_mm': spans})
+        for name, center in plate_centers(layout, dimensions, bed_size):
+            item = items[name]
+            object_id = int(item.get('objectid'))
+            bounds = bounds_by_name[name]
+            x, y = [origin[a]+center[a]-sum(bounds[a])/2 for a in range(2)]
+            item.set('transform', f'1 0 0 0 1 0 0 0 1 {x:.9g} {y:.9g} 0')
+            instance = ET.SubElement(plate, 'model_instance')
+            for key, value in (('object_id',object_id),('instance_id',0),('identify_id',object_id)):
+                metadata(instance, key, value)
+            manifest[object_id-1].update(plate=index+1, plate_origin=origin)
     ET.SubElement(settings, 'assemble')
     types = ET.Element('Types', {'xmlns': CONTENT})
     for extension, content_type in (('rels','application/vnd.openxmlformats-package.relationships+xml'),('model','application/vnd.ms-package.3dmanufacturing-3dmodel+xml'),('config','application/octet-stream'),('json','application/json')):
@@ -148,15 +195,15 @@ def export_print_project(path, stl_paths, bed_size=(250.0, 255.0), *, title='Hoc
                 info = zipfile.ZipInfo(name, date_time=(1980,1,1,0,0,0))
                 info.compress_type = zipfile.ZIP_DEFLATED
                 archive.writestr(info, data)
-        validate_print_project(temporary, stl_paths)
+        validate_print_project(temporary, stl_paths, plates=plates)
         temporary.replace(path)
     finally:
         temporary.unlink(missing_ok=True)
-    print(f'EXPORTED_3MF {path} parts={len(stl_paths)} plates={len(stl_paths)} bed={bed_size[0]:g}x{bed_size[1]:g}mm')
+    print(f'EXPORTED_3MF {path} parts={len(stl_paths)} plates={len(plates)} bed={bed_size[0]:g}x{bed_size[1]:g}mm')
     return path
 
 
-def validate_print_project(path, stl_paths):
+def validate_print_project(path, stl_paths, *, plates=None):
     """Read back package, compare each STL mesh and check placed bed bounds."""
     with zipfile.ZipFile(path) as archive:
         if archive.testzip():
@@ -167,13 +214,35 @@ def validate_print_project(path, stl_paths):
     assert model.get('unit') == 'millimeter'
     objects = model.find(tag('resources')).findall(tag('object'))
     items = model.find(tag('build')).findall(tag('item'))
-    plates = config.findall('plate')
-    assert len(objects) == len(items) == len(plates) == len(stl_paths) == len(manifest['parts'])
-    for index, (obj, item, plate, source, record) in enumerate(zip(objects, items, plates, stl_paths, manifest['parts']), 1):
+    beds = config.findall('plate')
+    assert len(objects) == len(items) == len(stl_paths) == len(manifest['parts'])
+    if plates is not None:
+        assert len(beds) == len(plates)
+    membership = {}
+    columns = math.ceil(math.sqrt(len(beds)))
+    bed_size = manifest['bed_size_mm']
+    for index, bed in enumerate(beds, 1):
+        assert bed.find("metadata[@key='plater_id']").get('value') == str(index)
+        instances = bed.findall('model_instance')
+        assert instances
+        assigned = []
+        for instance in instances:
+            values = {m.get('key'): m.get('value') for m in instance.findall('metadata')}
+            object_id = int(values['object_id'])
+            assert values['instance_id'] == '0' and 1 <= object_id <= len(items) and object_id not in membership
+            membership[object_id] = index
+            assigned.append(Path(stl_paths[object_id-1]).stem)
+        if plates is not None:
+            assert bed.find("metadata[@key='plater_name']").get('value') == plates[index-1].name
+            assert assigned == [name for row in plates[index-1].rows for name in row]
+    assert len(membership) == len(items)
+    footprints = [[] for _ in beds]
+    for index, (obj, item, source, record) in enumerate(zip(objects, items, stl_paths, manifest['parts']), 1):
         assert obj.get('id') == item.get('objectid') == str(index)
-        values = {m.get('key'): m.get('value') for m in plate.find('model_instance').findall('metadata')}
-        assert values['object_id'] == str(index) and values['instance_id'] == '0'
-        assert record['source'] == Path(source).name
+        bed = membership[index]-1
+        assert record['source'] == Path(source).name and record['plate'] == bed+1 and record['object_id'] == index
+        origin = [(bed % columns)*bed_size[0]*1.2, -(bed//columns)*bed_size[1]*1.2]
+        assert record['plate_origin'] == origin
         expected_vertices, expected_faces = stl_payload(source)
         mesh = obj.find(tag('mesh'))
         vertices = [tuple(float(v.get(a)) for a in ('x','y','z')) for v in mesh.find(tag('vertices'))]
@@ -182,8 +251,16 @@ def validate_print_project(path, stl_paths):
         assert all(abs(a-b)<0.000001 for v,w in zip(vertices,expected_vertices) for a,b in zip(v,w))
         transform = list(map(float, item.get('transform').split()))
         assert transform[:9] == [1,0,0,0,1,0,0,0,1] and transform[11] == 0
+        footprint = []
         for axis in range(2):
-            low = min(v[axis] for v in vertices)+transform[9+axis]-record['plate_origin'][axis]
-            high = max(v[axis] for v in vertices)+transform[9+axis]-record['plate_origin'][axis]
-            assert low >= -0.001 and high <= manifest['bed_size_mm'][axis]+0.001
+            low = min(v[axis] for v in vertices)+transform[9+axis]-origin[axis]
+            high = max(v[axis] for v in vertices)+transform[9+axis]-origin[axis]
+            assert low >= -0.001 and high <= bed_size[axis]+0.001
+            footprint.append((low, high))
+        gap = plates[bed].gap_mm if plates is not None else 0
+        for other in footprints[bed]:
+            separations = [max(low - other_high, other_low - high)
+                           for (low, high), (other_low, other_high) in zip(footprint, other)]
+            assert max(separations) >= gap - 0.001, f'Insufficient part spacing near {source}'
+        footprints[bed].append(footprint)
         assert abs(min(v[2] for v in vertices)) < 0.001

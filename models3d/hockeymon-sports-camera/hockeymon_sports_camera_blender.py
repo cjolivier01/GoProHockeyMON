@@ -24,7 +24,7 @@ from hockeymom_cam_case_blender import (
     polygon_prism_z,
 )
 from p3768_rear_io import PORT_PROFILES
-from print_3mf import export_print_project, stl_payload
+from print_3mf import PrintPlate, export_print_project, stl_payload
 
 FLOOR = 3.4
 WALL = 3.2
@@ -101,6 +101,44 @@ PARTS = (
     "adjustable_lens_housing",
     "fixed_tpu_boot",
     "adjustable_tpu_boot",
+)
+
+PRINT_PLATES = (
+    PrintPlate(
+        "PETG tray and camera mounts",
+        (
+            ("base",),
+            (
+                "io_plate",
+                "fixed_camera_carrier",
+                "adjustable_camera_carrier",
+                "idler_cap",
+            ),
+        ),
+        13,
+    ),
+    PrintPlate(
+        "PETG middle band and hardware",
+        (
+            ("middle_band",),
+            ("battery_bar", "yaw_pinion", "front_knob"),
+        ),
+        24,
+    ),
+    PrintPlate(
+        "PETG lid and lens housings",
+        (
+            ("lid",),
+            (
+                "access_hatch",
+                "fixed_lens_housing",
+                "adjustable_lens_housing",
+                "yaw_turntable",
+            ),
+        ),
+        13,
+    ),
+    PrintPlate("TPU lens boots", (("fixed_tpu_boot", "adjustable_tpu_boot"),), 24),
 )
 
 
@@ -795,6 +833,11 @@ WHEEL_Z = WORM_Z - 3.0
 WORM_Y = PINION_XY[1]
 WORM_BLOCKS = ((WORM_Y - 17.6, WORM_Y - 13.1), (WORM_Y + 8.1, WORM_Y + 12.6))
 CAP_BOTTOM = WHEEL_Z + 12.30
+SPINDLE_BOTTOM = 1.15
+SPINDLE_TOP = SPINDLE_BOTTOM + 29
+SPINDLE_FLAT_X = 1.50  # 0.50 mm filed off a 4 mm rod
+SPINDLE_FLAT_START = STAGE_Z - 0.25
+WHEEL_SCREW_Z = WHEEL_Z + 9  # middle of the purchased wheel's upper hub
 IDLER_POSTS = [(PINION_XY[0], WORM_Y + offset) for offset in (-15, 15)]
 PORT_FACE = -102.4
 KNOB_BACK = PORT_FACE - 0.85
@@ -909,24 +952,30 @@ def drive_hardware():
     )
     wheel = worm_wheel_reference()
     shaft = worm_axis_cylinder("Input shaft", 2, SHAFT_FRONT, SHAFT_BACK)
-    spindle = cylinder("Idler spindle", PINION_XY, 2, 1.15, 30.15)
-    # Mill/file only the driven section; both ends remain full-round journals.
+    spindle = cylinder("Idler spindle", PINION_XY, 2, SPINDLE_BOTTOM, SPINDLE_TOP)
+    # The pinion slides over the filed end. The wheel screw seats on the
+    # same flat. Leave the lower journal round to locate the spindle.
     x, y = PINION_XY
     cut(
         spindle,
         box(
             "Pinion drive flat",
-            x + 1.50,
+            x + SPINDLE_FLAT_X,
             x + 3,
             y - 3,
             y + 3,
-            STAGE_Z - 0.25,
-            WHEEL_Z + 0.2,
+            SPINDLE_FLAT_START,
+            SPINDLE_TOP + 0.2,
         ),
     )
+    # Schematic hub screw without threads. Its inner face bears on the flat.
+    screw = wheel_radial_cylinder("Wheel set screw", 1.25, SPINDLE_FLAT_X, 4.75)
+    cut(screw, wheel_radial_cylinder("Hex socket", 0.72, 3.65, 4.95, sides=6))
+    screw.matrix_world = Matrix.Translation((*PINION_XY, 0))
     parts = {
         "worm": worm,
         "wheel": wheel,
+        "wheel_screw": screw,
         "input_shaft": shaft,
         "idler_spindle": spindle,
     }
@@ -960,6 +1009,14 @@ def teeth(count, centers, module=MODULE):
     return contour
 
 
+def wheel_radial_cylinder(name, radius, x0, x1, sides=48):
+    obj = cylinder(name, (0, 0), radius, x0, x1, sides=sides)
+    obj.data.transform(
+        Matrix.Translation((0, 0, WHEEL_SCREW_Z)) @ Matrix.Rotation(math.pi / 2, 4, "Y")
+    )
+    return obj
+
+
 def worm_wheel_reference():
     # Illustrate the purchased wheel with the mating lead across its face.
     # Set a tooth (not a gap) at the pitch point of the right-hand worm.
@@ -973,6 +1030,7 @@ def worm_wheel_reference():
     wheel = loft("Purchased 30-tooth worm wheel", rings)
     fuse(wheel, cylinder("Wheel hub", (0, 0), 5, WORM_Z + 2.9, WHEEL_Z + 12))
     cut(wheel, cylinder("4 mm wheel bore", (0, 0), 2, WHEEL_Z - 0.1, WHEEL_Z + 12.1))
+    cut(wheel, wheel_radial_cylinder("Set screw bore", 1.27, 0, 5.2))
     wheel.matrix_world = Matrix.Translation((*PINION_XY, 0))
     return wheel
 
@@ -1242,6 +1300,7 @@ def export_project(parts, directory=GENERATED):
             stls,
             title="HockeyMON sports camera printable parts",
             tpu_parts=[name for name in parts if name.endswith("tpu_boot")],
+            plates=PRINT_PLATES,
         )
         for path in (*stls, project):
             path.replace(directory / path.name)
