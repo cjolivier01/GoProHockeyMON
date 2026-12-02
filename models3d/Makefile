@@ -27,6 +27,14 @@ FAN_CASE_DIR := fan-case
 FAN_SILENCER_DIR := fan-silencer
 FLAT_FAN_COVER_DIR := flat-fan-cover
 HOCKEYMON_CAMERA_CASE_DIR := hockeymon-camera-case
+HOCKEYMON_SPORTS_DIR := hockeymon-sports-camera
+HOCKEYMON_SPORTS_GENERATED := $(HOCKEYMON_SPORTS_DIR)/generated
+HOCKEYMON_SPORTS_SOURCE := $(HOCKEYMON_SPORTS_DIR)/hockeymon_sports_camera_blender.py
+HOCKEYMON_SPORTS_PARTS := base middle_band lid access_hatch io_plate yaw_turntable yaw_pinion idler_cap front_knob fixed_camera_carrier adjustable_camera_carrier battery_bar fixed_lens_housing adjustable_lens_housing fixed_tpu_boot adjustable_tpu_boot
+HOCKEYMON_SPORTS_3MF := $(HOCKEYMON_SPORTS_GENERATED)/hockeymon_sports_camera.3mf
+HOCKEYMON_SPORTS_PRINTS := $(addprefix $(HOCKEYMON_SPORTS_GENERATED)/,$(addsuffix .stl,$(HOCKEYMON_SPORTS_PARTS))) $(HOCKEYMON_SPORTS_3MF)
+HOCKEYMON_SPORTS_ASSEMBLY_RENDERS := $(addprefix $(HOCKEYMON_SPORTS_GENERATED)/,assembly_closed.png assembly_open.png rear_io.png left_cartridge.png drive_spindle.png lens_boot.png bottom_intake.png)
+HOCKEYMON_SPORTS_PLATE_OVERVIEW := $(HOCKEYMON_SPORTS_GENERATED)/plate_overview.png
 HORN_DIR := horn
 MISSION1_DUMMY_DIR := mission1-dummy
 MISSION1_FIELD_CASE_DIR := mission1-field-case
@@ -313,6 +321,7 @@ STL_FILES := \
 	mission1-field-case-dim-pdf check-mission1-field-case-dim-pdf-sync \
 	flat-fan-cover wrapping-fan-cover horn horn-renderings mission1-dummy mission1-field-case mission1-field-case-plate-overview dual-fan fan-silencer \
 	fan-silencer-cross-section fan-silencer-mounted-view fan-case hockeymon-camera-case hockeymon-camera-case-plate-overview hockeymom-cam-case \
+	hockeymon-sports-camera hockeymon-sports-camera-renderings check-hockeymon-sports-camera clean-hockeymon-sports-camera \
 	hockeymom-keystone-test-coupon check-hockeymon-battery-slot check-hockeymon-fan-cover check-hockeymon-eye-closures check-mission1-field-case-scene check-print-3mf \
 	clean clean-flat-fan-cover clean-wrapping-fan-cover clean-horn \
 	clean-mission1-dummy clean-mission1-field-case clean-dual-fan clean-fan-silencer clean-fan-case clean-hockeymom-cam-case \
@@ -323,7 +332,7 @@ STL_FILES := \
 # Each PDF target also depends on its generator, so any configuration or
 # documentation-layout change is reflected by the next normal `make all`.
 all: $(STL_FILES) $(MISSION1_FIELD_CASE_3MF) $(HOCKEYMOM_CAM_CASE_STLS) $(HOCKEYMOM_CAM_CASE_3MF) \
-	$(DUAL_FAN_DIMENSION_PDF) $(FAN_CASE_DIMENSION_PDF) \
+	$(HOCKEYMON_SPORTS_PRINTS) $(DUAL_FAN_DIMENSION_PDF) $(FAN_CASE_DIMENSION_PDF) \
 	$(MISSION1_FIELD_CASE_DIMENSION_PDF) $(DIMENSION_PDF) \
 	check-dual-fan-dim-pdf-sync check-fan-case-dim-pdf-sync \
 	check-mission1-field-case-dim-pdf-sync check-dim-pdf-sync
@@ -346,11 +355,13 @@ print_targets:
 		'fan-silencer              Build a fan silencer; set FAN_SILENCER_SIZE=40/60/80/120.' \
 		'fan-case                  Build the case, optional rear-fan horn, baffle, buttons, gate, and keeper STLs.' \
 		'hockeymon-camera-case     Build all HockeyMON camera-case component STLs.' \
+		'hockeymon-sports-camera   Build and check the dual-IMX477 case STLs and 3MF.' \
 		'hockeymom-cam-case        Backward-compatible alias for hockeymon-camera-case.' \
 		'hockeymom-keystone-test-coupon  Build a small standalone keystone socket fit-test STL.' \
 		'' \
 		'Renders' \
 		'-------' \
+		'hockeymon-sports-camera-renderings  Render the assemblies and actual 3MF plates.' \
 		'horn-renderings             Render default and mixed-size standard-fan horns.' \
 		'mission1-field-case-plate-overview  Render the actual labeled all-parts 3MF plates.' \
 		'check-mission1-field-case-scene  Generate and validate both case/lid scene variants.' \
@@ -565,6 +576,27 @@ $(HOCKEYMOM_CAM_CASE_PLATE_RENDER): $(HOCKEYMOM_CAM_CASE_3MF) \
 		--input "$(abspath $(HOCKEYMOM_CAM_CASE_3MF))" --output "$(abspath $@)"
 	$(PDF_PYTHON) -c "from pathlib import Path; path=Path('$@'); assert path.is_file() and path.stat().st_size > 0, f'Missing plate-overview render: {path}'"
 
+$(HOCKEYMON_SPORTS_PRINTS) &: $(HOCKEYMON_SPORTS_SOURCE) $(HOCKEYMON_SPORTS_DIR)/p3768_rear_io.py $(HOCKEYMON_CAMERA_CASE_SOURCE) common/print_3mf.py
+	$(RUN_BLENDER) --python $<
+
+hockeymon-sports-camera: check-hockeymon-sports-camera
+
+check-hockeymon-sports-camera: $(HOCKEYMON_SPORTS_PRINTS)
+	$(RUN_BLENDER) --python $(HOCKEYMON_SPORTS_DIR)/check_sports_camera.py
+
+hockeymon-sports-camera-renderings: $(HOCKEYMON_SPORTS_ASSEMBLY_RENDERS) $(HOCKEYMON_SPORTS_PLATE_OVERVIEW)
+
+$(HOCKEYMON_SPORTS_ASSEMBLY_RENDERS) &: $(HOCKEYMON_SPORTS_DIR)/render_sports_camera.py \
+	$(HOCKEYMON_SPORTS_SOURCE) $(HOCKEYMON_SPORTS_DIR)/p3768_rear_io.py $(HOCKEYMON_CAMERA_CASE_SOURCE)
+	$(RUN_BLENDER) --python $<
+
+$(HOCKEYMON_SPORTS_PLATE_OVERVIEW): $(HOCKEYMON_SPORTS_DIR)/render_3mf_plate_overview.py \
+	$(HOCKEYMON_SPORTS_3MF) $(MISSION1_FIELD_CASE_PLATE_RENDER_SOURCE)
+	$(RUN_BLENDER) --python $<
+
+clean-hockeymon-sports-camera:
+	$(RM) $(HOCKEYMON_SPORTS_PRINTS) $(HOCKEYMON_SPORTS_ASSEMBLY_RENDERS) $(HOCKEYMON_SPORTS_PLATE_OVERVIEW)
+
 check-hockeymon-eye-closures:
 	$(RUN_BLENDER) \
 		--python $(HOCKEYMON_CAMERA_CASE_DIR)/check_lid_eye_closures.py
@@ -591,7 +623,7 @@ hockeymom-keystone-test-coupon: $(HOCKEYMOM_CAM_CASE_KEYSTONE_TEST_COUPON_STL)
 
 clean: clean-flat-fan-cover clean-wrapping-fan-cover clean-horn \
 	clean-mission1-dummy clean-mission1-field-case clean-dual-fan clean-fan-silencer clean-fan-case clean-hockeymom-cam-case \
-	clean-dual-fan-dim-pdf clean-fan-case-dim-pdf \
+	clean-hockeymon-sports-camera clean-dual-fan-dim-pdf clean-fan-case-dim-pdf \
 	clean-mission1-field-case-dim-pdf clean-dim-pdf
 
 clean-flat-fan-cover:
