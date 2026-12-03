@@ -492,9 +492,9 @@ proves a continuous matching shell/TPU interface and zero overlapping volume
 before the slicer generates its alternating-material beams.
 
 Set `PRINT_TPU_GASKET_WITH_LID = False` before generation to restore a separate
-Z = 0 hollow-gasket STL and its own TPU plate. That mode removes the gasket from
-the compound lid and disables project beam interlocking; seat the separately
-printed gasket in the unchanged lid channel during assembly.
+Z = 0 hollow-gasket STL. The project includes two alternative plates for this
+same gasket. Print plate 04 for the rigid lid (slot 3) or plate 05 for the snap
+lid (orange slot 5). Seat the gasket in the lid channel during assembly.
 
 ## Pelican toggle latches
 
@@ -968,12 +968,9 @@ supports enabled, and the same **30-degree support threshold** as the full lid.
 
 ![Compact TPU lid latch-station coupon outer-protector shoulder connection](renderings/mission1_tpu_lid_latch_coupon_compact_outer_profile.png)
 
-The optional TPU lid is included on its own clearly labeled 3MF plate beside
-the rigid-lid alternative. Its orange logo and integrated gasket are already
-aligned and assigned to their correct rigid-orange and TPU filaments. When
-`PRINT_TPU_GASKET_WITH_LID = False`, both lid plates omit the gasket and the
-project adds one separately printable Z = 0 gasket plate for installation after
-the selected lid is complete.
+On the snap-lid plate, the orange logo and integrated gasket share TPU-for-AMS
+slot 5. With `PRINT_TPU_GASKET_WITH_LID = False`, select the separate orange
+gasket plate for this lid.
 
 ## Suggested printing
 

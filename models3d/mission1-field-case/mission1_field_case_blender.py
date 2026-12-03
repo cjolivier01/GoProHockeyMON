@@ -256,9 +256,9 @@ ACCESSORY_ORGANIZER_MATERIAL_PROFILE = globals().get(
     "ACCESSORY_ORGANIZER_MATERIAL_PROFILE", "AMS_TPU"
 )
 
-# Keep the hollow TPU gasket aligned as the third compound-lid material and
+# Keep the hollow TPU gasket aligned as the third part of each compound lid and
 # enable slicer-generated beam interlocking at its rigid-shell interface.  Set
-# this False before generation to restore a separate hollow-gasket print plate.
+# this False before generation to print a separate gasket in the selected lid’s filament.
 PRINT_TPU_GASKET_WITH_LID = True
 
 BASE_STL_NAME = "mission1_field_case_base.stl"
@@ -18554,14 +18554,12 @@ def field_case_3mf_groups():
         print_rotations={key: (0.0, 0.0, math.pi / 2.0) for key in tpu_lid_keys} if EXPANDED_ACCESSORY_STORAGE else {},
     )
     if not PRINT_TPU_GASKET_WITH_LID:
-        add_group(
-            "Separate Hollow TPU Gasket",
-            ("gasket",),
-            (GASKET_STL_NAME,),
-            (TPU_FOR_AMS_EXTRUDER,),
-            new_plate("04 - Separate Hollow TPU Gasket"),
-            role="gasket",
-        )
+        for plate_name, name, extruder in (
+            ("04 - Separate Gasket for Rigid Lid", "Rigid Lid Gasket", TPU_FOR_AMS_EXTRUDER),
+            ("05 - Separate Orange Gasket for Snap Lid", "Snap Lid Gasket", ORANGE_TPU_FOR_AMS_EXTRUDER),
+        ):
+            add_group(name, ("gasket",), (GASKET_STL_NAME,), (extruder,),
+                      new_plate(plate_name), role="gasket")
 
     for plate_name, name, key, source_file in (
         (
@@ -18759,7 +18757,7 @@ def export_3mf_project(path: Path, parts) -> Path:
                 "including rigid and TPU-for-AMS compound-lid alternatives."
                 if PRINT_TPU_GASKET_WITH_LID
                 else "Every printable field-case part on labeled 250 mm plates, "
-                "including both lid alternatives and a separate TPU gasket."
+                "including separate color-matched gasket plates for the two lids."
             ),
         ),
         ("License", "Repository license applies"),
@@ -20775,7 +20773,7 @@ def build_mission1_field_case():
     parts["logo_orange_inlay"] = logo_orange
     tpu_snap_lid, tpu_logo = create_lid(
         tpu_lid_material,
-        logo_orange_material,
+        tpu_material,
         hinge_profile=HINGE_PROFILE_TPU_68D_SNAP,
     )
     parts["tpu_snap_lid"] = tpu_snap_lid
