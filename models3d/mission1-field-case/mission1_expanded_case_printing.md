@@ -23,8 +23,8 @@ the interior stays solid up to the lid seam.
 
 Reuse the **151 × 3.8 mm stainless dowel**. Print the revised base and your
 chosen lid as a pair, since the rear slots and knuckle positions have changed.
-The 3MF uses four walls and 45% infill for the base, and six walls and 45%
-infill for either lid. For the snap lid, print the updated full-bank coupon
+The 3MF uses four walls and 45% infill for the base. Both lids use six wall
+loops. The rigid lid uses 45% infill and the TPU snap lid uses 15% grid infill. For the snap lid, print the updated full-bank coupon
 in the intended material first and try it on the actual dowel. Each snap
 clip has at least 4.6 mm of material on both sides of the mouth, and the
 force needed to snap it over the pin depends on the filament.
@@ -200,7 +200,7 @@ Before reprinting a complete TPU lid, print
 latch station: its inner and outer protector, rounded crown-to-corner shoulder,
 the outer protector's tapered crown return, deep molded bay, load ledge, capture
 rail, and side webs. It prints crown-down in Bambu TPU for AMS with **6 wall
-loops, 45% grid infill**, and the same **30-degree support threshold** as the
+loops, 15% grid infill**, and the same **30-degree support threshold** as the
 complete lid. The
 new 30.96 mm latch hook seats on the coupon's production rail and ledge, so the
 small print checks protector surface quality and latch fit before committing to
@@ -414,9 +414,11 @@ mount tray. There is no
 separate retainer STL or extra retainer plate; the complete project contains
 21 unique STLs on 16 plates.
 
-The optional snap lid, hinge coupon, and lid-latch coupon use
-`Bambu TPU for AMS @BBL P1P`. The lid and exact-crop latch coupon use **6 wall
-loops and 45% grid infill**; the hinge coupon retains **45% rectilinear
+On plate 03, the snap-lid body uses TPU for AMS in slot 3. Its lettering and
+gasket share slot 5, orange TPU for AMS (`#F23809`). On plate 02, the rigid
+lid uses orange PETG lettering in slot 2 and a TPU gasket in slot 3. Both
+TPU coupons use the body filament in slot 3. The lid and exact-crop latch coupon use **6 wall
+loops and 15% grid infill**; the hinge coupon retains **45% rectilinear
 infill**. Supports are enabled for the lid-latch coupon and complete lid, and
 disabled for the hinge coupon. The rigid lid alternative also has per-object
 supports enabled. Both

@@ -405,7 +405,7 @@ same project even when it is not used with the selected lid or insert set.
 The revised alternate plates are labeled `Key-Notched Rear Tray` and
 `2 mm Lid Pad` to distinguish them from older exports.
 
-Each lid-choice plate is an independently printable, aligned three-material
+Each lid-choice plate is an independently printable, aligned three-part
 compound object:
 
 - rigid black or hard-TPU shell, according to the chosen plate
@@ -418,10 +418,11 @@ second file. Both standalone trays print flat-floor-down, open-side-up, in the
 3MF and their STL exports. All installed inserts are normalized to Z = 0,
 and validation rejects any out-of-bed or mutually overlapping plate placement.
 
-The 3MF declares four filament slots: black and orange
-`Bambu PETG HF @BBL X1C`, `Bambu TPU for AMS @BBL P1P`, and
-`Bambu TPU 95A HF @BBL X1C`. The optional TPU
-lid, gasket, hinge coupon, and lid-latch coupon use the TPU-for-AMS slot. Every internal tray and
+On the rigid lid (plate 02), the shell uses black PETG HF (slot 1), the lettering
+uses orange PETG HF (slot 2), and the gasket uses TPU for AMS (slot 3). On the
+snap lid (plate 03), the shell uses slot 3. The lettering and gasket print
+together from slot 5, orange TPU for AMS (`#F23809`). Both coupons use slot 3.
+Slot 4 holds TPU 95A HF. Every internal tray and
 pad uses the TPU 95A slot with object overrides for **2 wall loops and 2% gyroid
 infill**. The latch lever, latch hook, and handle use **4 wall loops and 45%
 sparse infill**. Load the soft TPU 95A HF from the external spool or another supported
@@ -853,7 +854,7 @@ coupon retain their existing geometry; the coupon checks snap fit, not the
 expanded shoulder's strength.
 The expanded rigid-lid 3MF plate now explicitly uses **6 wall loops and 45%
 infill**, instead of inheriting the generic process preset's wall count. The
-TPU lid retains its existing 6 walls and 45% grid infill. These settings add
+TPU lid uses 6 walls and 15% grid infill. These settings add
 perimeter material through the wider hinge roots; they do not remove layer
 anisotropy. The base's print settings are unchanged.
 
@@ -941,7 +942,7 @@ and the continuous shared root spine. The reinforced plate-to-barrel root,
 9.6 mm arc, blunt mouth, and exported print orientation match the lid through
 the same construction helper. Test progressive snapping, repeated opening, and
 removal on each complete bank. Print the lid at the project 0.20 mm layer
-height with **6 wall loops and 45% grid infill**. The hinge coupon retains
+height with **6 wall loops and 15% grid infill**. The hinge coupon retains
 **45% rectilinear infill**. Supports are enabled for the lid and disabled for
 the hinge coupon. Choose the smallest throat
 that snaps repeatedly without whitening, cracking, or requiring excessive
@@ -960,7 +961,7 @@ the compact lid and coupon, the outer protector's own profile continues
 caseward across the rounded soft edge into the bed-level crown. Both coupons
 also include the molded bay, load ledge, capture rail, and side webs. The
 existing production latch hook fits the unchanged rail and ledge. Print the
-coupon crown-down with Bambu TPU for AMS, **6 wall loops and 45% grid infill**,
+coupon crown-down with Bambu TPU for AMS, **6 wall loops and 15% grid infill**,
 supports enabled, and the same **30-degree support threshold** as the full lid.
 
 ![Compact TPU lid latch-station coupon in print, hook-fit, and outer-protector side views](renderings/mission1_tpu_lid_latch_coupon_compact.png)
@@ -989,7 +990,7 @@ the selected lid is complete.
   the plug channels with support. Print both standalone trays flat-floor-down
   and open-side-up; neither has feet or long lid-mounted projections.
 - Optional snap-on lid: Bambu TPU for AMS, 0.20 mm layers, **6 wall loops, and
-  45% grid infill**. Its latch-station coupon uses the same profile. Both have
+  15% grid infill**. Its latch-station coupon uses the same profile. Both have
   supports enabled with a 30-degree threshold. The separate hinge coupon uses
   the same material with **45% rectilinear infill** and remains support-free.
 - Gasket: relatively hard TPU with a 0.4 mm nozzle and 0.20 mm layers. The air
