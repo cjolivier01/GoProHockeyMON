@@ -48,7 +48,7 @@ PLATE_STRIDE_Y = 300.0
 BED_EXCLUDE_SIZE = (18.0, 28.0)
 PROJECT_TITLE = "FIELD CASE"
 PROJECT_NOTICE = None
-MATERIAL_LEGEND = "DARK = RIGID  •  ORANGE = RIGID INLAY  •  CORAL = TPU FOR AMS  •  BLUE = TPU 95A  •  RED CORNER = PRINTER EXCLUSION"
+MATERIAL_LEGEND = "DARK = RIGID  •  ORANGE = INLAY / SNAP-LID GASKET  •  CORAL = TPU FOR AMS  •  BLUE = TPU 95A  •  RED CORNER = PRINTER EXCLUSION"
 
 
 def core_tag(name: str) -> str:
@@ -555,10 +555,11 @@ def render_overview(project: ThreeMFProject, output_path: Path, width: int) -> N
     materials = {
         0: make_material("Unassigned_3MF_Part", (0.72, 0.75, 0.80, 1.0)),
         1: make_material("Rigid_Black", (0.055, 0.075, 0.105, 1.0)),
-        2: make_material("Rigid_Orange_Inlay", (1.0, 0.20, 0.025, 1.0)),
+        2: make_material("Orange_Lid_Accent", (1.0, 0.20, 0.025, 1.0)),
         3: make_material("TPU_For_AMS", (0.90, 0.29, 0.18, 1.0)),
         4: make_material("TPU_95A", (0.20, 0.48, 0.88, 1.0)),
     }
+    materials[5] = materials[2]  # Orange TPU uses the same color as the orange PETG.
     if PROJECT_TITLE != "FIELD CASE":
         materials = {
             0: make_material("Camera_Case_Unassigned", (0.72, 0.82, 0.90, 1.0)),

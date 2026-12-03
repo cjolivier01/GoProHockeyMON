@@ -17593,9 +17593,11 @@ BAMBU_TPU_FOR_AMS_FILAMENT_SETTINGS_ID = "Bambu TPU for AMS @BBL P1P"
 BAMBU_TPU_95A_FILAMENT_SETTINGS_ID = "Bambu TPU 95A HF @BBL X1C"
 TPU_FOR_AMS_EXTRUDER = 3
 TPU_95A_EXTRUDER = 4
+ORANGE_TPU_FOR_AMS_EXTRUDER = 5
+LID_LETTERING_COLOR = "#F23809"
 TPU_FOR_AMS_LID_SETTINGS = {
     "wall_loops": "6",
-    "sparse_infill_density": "45%",
+    "sparse_infill_density": "15%",
     "sparse_infill_pattern": "grid",
 }
 TPU_FOR_AMS_HINGE_COUPON_SETTINGS = {
@@ -18382,10 +18384,10 @@ def add_model_settings_object(config, group) -> None:
 
 
 def project_settings_bytes() -> bytes:
-    filament_count = 4
+    filament_count = 5
     settings = {
         "bed_exclude_area": ["0x0", "18x0", "18x28", "0x28"],
-        "default_filament_colour": ["", "", "", ""],
+        "default_filament_colour": [""] * filament_count,
         # Bambu stores one process entry, one entry per filament, and one
         # printer entry in each preset group. Its CLI derives filament count
         # from this array length, so omitting the two non-filament slots can
@@ -18402,19 +18404,21 @@ def project_settings_bytes() -> bytes:
         "extruder_clearance_max_radius": "68",
         "filament_colour": [
             "#161616",
-            "#F23809",
+            LID_LETTERING_COLOR,
             "#E66A4E",
             "#4D8FD6",
+            LID_LETTERING_COLOR,
         ],
-        "filament_ids": ["", "", "", ""],
-        "filament_is_support": ["0", "0", "0", "0"],
+        "filament_ids": [""] * filament_count,
+        "filament_is_support": ["0"] * filament_count,
         "filament_settings_id": [
             BAMBU_RIGID_FILAMENT_SETTINGS_ID,
             BAMBU_RIGID_FILAMENT_SETTINGS_ID,
             BAMBU_TPU_FOR_AMS_FILAMENT_SETTINGS_ID,
             BAMBU_TPU_95A_FILAMENT_SETTINGS_ID,
+            BAMBU_TPU_FOR_AMS_FILAMENT_SETTINGS_ID,
         ],
-        "filament_type": ["PETG", "PETG", "TPU-AMS", "TPU"],
+        "filament_type": ["PETG", "PETG", "TPU-AMS", "TPU", "TPU-AMS"],
         "flush_multiplier": ["1"],
         "flush_volumes_matrix": [
             "0" if row == column else "280"
@@ -18503,14 +18507,14 @@ def field_case_3mf_groups():
     rigid_lid_extruders = (1, 2)
     tpu_lid_keys = ("tpu_snap_lid", "logo_orange_inlay")
     tpu_lid_sources = (TPU_SNAP_LID_STL_NAME, LOGO_ORANGE_INLAY_STL_NAME)
-    tpu_lid_extruders = (3, 2)
+    tpu_lid_extruders = (TPU_FOR_AMS_EXTRUDER, ORANGE_TPU_FOR_AMS_EXTRUDER)
     if PRINT_TPU_GASKET_WITH_LID:
         rigid_lid_keys += ("gasket",)
         rigid_lid_sources += (GASKET_STL_NAME,)
-        rigid_lid_extruders += (3,)
+        rigid_lid_extruders += (TPU_FOR_AMS_EXTRUDER,)
         tpu_lid_keys += ("gasket",)
         tpu_lid_sources += (GASKET_STL_NAME,)
-        tpu_lid_extruders += (3,)
+        tpu_lid_extruders += (ORANGE_TPU_FOR_AMS_EXTRUDER,)
     add_group(
         "Rigid AMS Lid - Shell, Orange Inlay, and TPU Gasket"
         if PRINT_TPU_GASKET_WITH_LID
@@ -18537,7 +18541,7 @@ def field_case_3mf_groups():
         tpu_lid_sources,
         tpu_lid_extruders,
         new_plate(
-            "03 - Optional TPU for AMS Lid - 6 Walls - 45% Grid - "
+            "03 - Optional TPU for AMS Lid - 6 Walls - 15% Grid - "
             "Supports On at 30deg "
             "(Choose This or Plate 02)"
         ),
@@ -18669,7 +18673,7 @@ def field_case_3mf_groups():
         (TPU_LID_LATCH_COUPON_STL_NAME,),
         (TPU_FOR_AMS_EXTRUDER,),
         new_plate(
-            "TPU for AMS Lid Latch Coupon - 6 Walls - 45% Grid - "
+            "TPU for AMS Lid Latch Coupon - 6 Walls - 15% Grid - "
             "Supports On at 30deg"
         ),
         role="tpu_lid_coupon",
@@ -19388,7 +19392,7 @@ def validate_3mf_project(path: Path) -> None:
             }
             if overrides != expected:
                 raise ValueError(
-                    "TPU for AMS lid must use 6 walls, 45% grid infill, and supports"
+                    "TPU for AMS lid must use 6 walls, 15% grid infill, and supports"
                 )
         if group["role"] == "tpu_lid_coupon":
             expected = {
@@ -19397,7 +19401,7 @@ def validate_3mf_project(path: Path) -> None:
             }
             if overrides != expected:
                 raise ValueError(
-                    "TPU lid-latch coupon must use 6 walls, 45% grid infill, "
+                    "TPU lid-latch coupon must use 6 walls, 15% grid infill, "
                     "and 30-degree supports"
                 )
             if group["extruders"] != (TPU_FOR_AMS_EXTRUDER,):
@@ -19550,7 +19554,11 @@ def validate_3mf_project(path: Path) -> None:
                 ):
                     raise ValueError(f"3MF plate {plate_index + 1} has colliding parts")
 
+    filament_count = 5
     expected_project_settings = {
+        "default_filament_colour": [""] * filament_count,
+        "filament_ids": [""] * filament_count,
+        "filament_is_support": ["0"] * filament_count,
         "curr_bed_type": "Textured PEI Plate",
         "enable_prime_tower": "0",
         "enable_support": "0",
@@ -19558,23 +19566,25 @@ def validate_3mf_project(path: Path) -> None:
         "initial_layer_print_height": f"{PROJECT_LAYER_HEIGHT:g}",
         "filament_colour": [
             "#161616",
-            "#F23809",
+            LID_LETTERING_COLOR,
             "#E66A4E",
             "#4D8FD6",
+            LID_LETTERING_COLOR,
         ],
-        "filament_type": ["PETG", "PETG", "TPU-AMS", "TPU"],
+        "filament_type": ["PETG", "PETG", "TPU-AMS", "TPU", "TPU-AMS"],
         "filament_settings_id": [
             BAMBU_RIGID_FILAMENT_SETTINGS_ID,
             BAMBU_RIGID_FILAMENT_SETTINGS_ID,
             BAMBU_TPU_FOR_AMS_FILAMENT_SETTINGS_ID,
             BAMBU_TPU_95A_FILAMENT_SETTINGS_ID,
+            BAMBU_TPU_FOR_AMS_FILAMENT_SETTINGS_ID,
         ],
         "printer_settings_id": BAMBU_PRINTER_SETTINGS_ID,
         "print_settings_id": BAMBU_PROCESS_SETTINGS_ID,
         "flush_volumes_matrix": [
             "0" if row == column else "280"
-            for row in range(4)
-            for column in range(4)
+            for row in range(filament_count)
+            for column in range(filament_count)
         ],
         "interlocking_beam": "1" if PRINT_TPU_GASKET_WITH_LID else "0",
         "interlocking_beam_layer_count": str(GASKET_INTERLOCK_BEAM_LAYER_COUNT),
@@ -19588,8 +19598,8 @@ def validate_3mf_project(path: Path) -> None:
         "interlocking_orientation": format_3mf_number(
             GASKET_INTERLOCK_ORIENTATION
         ),
-        "different_settings_to_system": [""] * 6,
-        "inherits_group": [""] * 6,
+        "different_settings_to_system": [""] * (filament_count + 2),
+        "inherits_group": [""] * (filament_count + 2),
     }
     for key, expected_value in expected_project_settings.items():
         if project_settings.get(key) != expected_value:
@@ -19612,7 +19622,7 @@ def validate_3mf_project(path: Path) -> None:
         f"gasket_with_lid={str(PRINT_TPU_GASKET_WITH_LID).lower()} "
         f"beam_interlock={project_settings['interlocking_beam']} "
         f"build_items={len(build_items)} extruders={','.join(sorted(extruders))} "
-        f"tpu_lid=6_walls_45%_grid hinge_coupon=45%_rectilinear "
+        f"tpu_lid=6_walls_15%_grid hinge_coupon=45%_rectilinear "
         f"soft_tpu_hf=2_walls_2%_gyroid rigid_hardware=4_walls_45% "
         f"support_objects={len(support_object_ids)}"
     )
