@@ -88,10 +88,8 @@ MISSION1_FIELD_CASE_STLS := \
 	$(MISSION1_FIELD_CASE_DIR)/mission1_field_case_hinge_pin.stl \
 	$(MISSION1_FIELD_CASE_DIR)/mission1_field_case_lid_logo_orange_inlay.stl
 MISSION1_FIELD_CASE_AUXILIARY_STLS := \
-	$(MISSION1_FIELD_CASE_DIR)/mission1_field_case_lower_fan_cradle_tpu.stl \
-	$(MISSION1_FIELD_CASE_DIR)/mission1_field_case_upper_equipment_tray_tpu.stl \
-	$(MISSION1_FIELD_CASE_DIR)/mission1_field_case_dual_fan_tray_riser_tpu.stl \
-	$(MISSION1_FIELD_CASE_DIR)/mission1_field_case_dual_fan_storage_spacer_tpu.stl \
+	$(MISSION1_FIELD_CASE_DIR)/mission1_field_case_dual_fan_cradle_petg.stl \
+	$(MISSION1_FIELD_CASE_DIR)/mission1_field_case_dual_fan_camera_tray_petg.stl \
 	$(MISSION1_FIELD_CASE_DIR)/mission1_field_case_lid_tpu_68d_snap.stl \
 	$(MISSION1_FIELD_CASE_DIR)/mission1_field_case_tpu_68d_hinge_coupon.stl \
 	$(MISSION1_FIELD_CASE_DIR)/mission1_field_case_tpu_lid_latch_station_coupon.stl \
@@ -106,6 +104,10 @@ MISSION1_FIELD_CASE_PLATE_RENDER := \
 MISSION1_FIELD_CASE_OUTPUTS := $(MISSION1_FIELD_CASE_STLS) \
 	$(MISSION1_FIELD_CASE_AUXILIARY_STLS) $(MISSION1_FIELD_CASE_3MF)
 MISSION1_FIELD_CASE_OBSOLETE_STL_NAMES := \
+	mission1_field_case_lower_fan_cradle_tpu.stl \
+	mission1_field_case_upper_equipment_tray_tpu.stl \
+	mission1_field_case_dual_fan_tray_riser_tpu.stl \
+	mission1_field_case_dual_fan_storage_spacer_tpu.stl \
 	mission1_field_case_remote_retainer_tpu.stl \
 	mission1_field_case_lid_retainer_tpu.stl \
 	mission1_field_case_fan_case_pair_overhead_carrier_tpu.stl \
@@ -511,8 +513,8 @@ $(MISSION1_FIELD_CASE_OUTPUTS) &: $(MISSION1_FIELD_CASE_SOURCE) \
 	$(MISSION1_DUMMY_SOURCE) $(DUAL_FAN_SOURCE) $(FAN_CASE_SOURCE) \
 	$(WRAPPING_FAN_COVER_SOURCE) $(FAN_PRESET_SOURCE) \
 	$(MISSION1_FIELD_CASE_DIR)/build_print_project.py
-	$(RM) $(MISSION1_FIELD_CASE_OBSOLETE_STLS)
-	$(RUN_BLENDER) --python $(MISSION1_FIELD_CASE_DIR)/build_print_project.py -- $(MISSION1_FIELD_CASE_OUTPUTS)
+	$(RUN_BLENDER) --python $(MISSION1_FIELD_CASE_DIR)/build_print_project.py -- $(MISSION1_FIELD_CASE_OUTPUTS) \
+		--retire $(MISSION1_FIELD_CASE_OBSOLETE_STLS)
 
 $(MISSION1_FIELD_CASE_PLATE_RENDER): $(MISSION1_FIELD_CASE_3MF) \
 	$(MISSION1_FIELD_CASE_PLATE_RENDER_SOURCE)

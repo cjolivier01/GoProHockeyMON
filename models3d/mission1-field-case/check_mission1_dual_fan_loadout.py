@@ -28,9 +28,7 @@ parts = {key: bpy.data.objects[name] for key, name in {
     "tpu_snap_lid": "Field_Case_Lid_TPU_68D_Snap_Hinge",
     "accessory_organizer": "Field_Case_Coil_And_Remote_Organizer",
     "fan_cradle": "Field_Case_Expanded_Dual_Fan_Cradle",
-    "equipment_tray": "Field_Case_Removable_Upper_TPU_Equipment_Tray",
-    "dual_fan_riser": "Field_Case_Dual_Fan_Tray_Riser",
-    "dual_fan_spacer": "Field_Case_Dual_Fan_Storage_Spacer",
+    "equipment_tray": "Field_Case_Dual_Fan_Camera_And_Cord_Tray",
 }.items()}
 
 
@@ -96,24 +94,24 @@ try:
 finally:
     f.CASE_DEPTH = saved_depth
 
-# Removing the riser's bearing must fail even if its outer mesh is valid.
-riser = parts["dual_fan_riser"]
-location = riser.location.copy()
+# The loaded camera tray must sit on the floor cradle's lands.
+tray = parts["equipment_tray"]
+location = tray.location.copy()
 try:
-    riser.location.z -= .5
+    tray.location.z -= .5
     bpy.context.view_layer.update()
-    reject("displaced_tray_bearing", "intersects shared shell")
+    reject("displaced_tray_bearing", "inserts overlap")
 finally:
-    riser.location = location
+    tray.location = location
     bpy.context.view_layer.update()
 
-# Reintroduce the two previously blocked extraction paths. Both modifications
-# fit when seated, so the removal sweep itself must reject them.
+# Each extra boss fits when seated but hits the bolted mount or the shell
+# rails during removal. In particular a full-width rigid floor cannot lift.
 for key, dimensions, center, expected in (
-        ("equipment_tray", (16.0, 23.0, 35.0), (-16.6, -47.355, 68.5),
+        ("equipment_tray", (44.0, 18.0, 6.0), (-29.0, -47.355, 54.1),
          "equipment_tray extraction blocked"),
-        ("dual_fan_riser", (30.0, 4.0, 12.0), (15.0, -82.5, 45.0),
-         "dual_fan_riser extraction blocked")):
+        ("fan_cradle", (6.0, 12.0, 3.0), (105.5, 0.0, 16.0),
+         "fan_cradle extraction blocked")):
     original = parts[key]
     blocked = original.copy()
     blocked.data = original.data.copy()

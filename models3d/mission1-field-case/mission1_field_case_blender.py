@@ -4,10 +4,11 @@ The generator creates every printable component without loading an STL or font
 from disk. The default expanded alternate kit holds two complete upright
 fan-case camera assemblies, their batteries/doors/cables/PWM plugs, an assembled
 approximately 205 x 140 x 35 mm mount, five remotes, and a rolled 150 x 40 mm cord.
-A lower front utility bin, TPU 95A mount tray and TPU 95A upper organizer preserve
-additional storage. The dual-fan loadout uses that same shell and upper cord /
-five-remote organizer, two battery wells, two individual door wells, and an
-attached two-prong mount extending straight outward from the three-prong joint.
+A lower front utility bin, TPU 95A mount tray and TPU-for-AMS upper organizer
+provide additional storage. The dual-fan loadout adds a rigid PETG floor cradle
+and camera tray with integral supports. It shares the shell and upper cord /
+five-remote organizer, including two battery wells and two door wells. An
+attached two-prong mount extends straight outward from the three-prong joint.
 It reserves 36 mm of outward reach within the fixed shell. Both loadouts use
 the same roof pad to retain the flush spares. The rounded base is 234 x 180 x 160 mm, the closed
 case is 195 mm high, and all parts fit a 250 mm bed.
@@ -55,7 +56,7 @@ the Outliner.
 
 Set ``EXPORT_STL = True`` below, or use
 ``make -C models3d mission1-field-case`` from the repository root, to emit
-the 21-part expanded kit (19 parts for the compact profile), and
+the 19-part expanded kit (19 parts for the compact profile), and
 ``mission1_field_case_ams_project.3mf``.
 The 3MF contains every printable part on labeled plates; by default both its
 rigid and TPU-for-AMS lid alternatives are complete compound objects with one flush
@@ -263,11 +264,15 @@ PRINT_TPU_GASKET_WITH_LID = True
 
 BASE_STL_NAME = "mission1_field_case_base.stl"
 LID_STL_NAME = "mission1_field_case_lid.stl"
-FAN_CRADLE_STL_NAME = "mission1_field_case_lower_fan_cradle_tpu.stl"
-EQUIPMENT_TRAY_STL_NAME = "mission1_field_case_upper_equipment_tray_tpu.stl"
+FAN_CRADLE_STL_NAME = (
+    "mission1_field_case_dual_fan_cradle_petg.stl"
+    if EXPANDED_ACCESSORY_STORAGE else "mission1_field_case_lower_fan_cradle_tpu.stl"
+)
+EQUIPMENT_TRAY_STL_NAME = (
+    "mission1_field_case_dual_fan_camera_tray_petg.stl"
+    if EXPANDED_ACCESSORY_STORAGE else "mission1_field_case_upper_equipment_tray_tpu.stl"
+)
 LID_RETAINER_STL_NAME = "mission1_field_case_lid_retainer_tpu.stl"
-DUAL_FAN_RISER_STL_NAME = "mission1_field_case_dual_fan_tray_riser_tpu.stl"
-DUAL_FAN_SPACER_STL_NAME = "mission1_field_case_dual_fan_storage_spacer_tpu.stl"
 GASKET_STL_NAME = "mission1_field_case_gasket_tpu.stl"
 LATCH_LEVER_STL_NAME = "mission1_field_case_pelican_latch_lever_print_two.stl"
 LATCH_HOOK_STL_NAME = "mission1_field_case_pelican_latch_hook_print_two.stl"
@@ -311,7 +316,6 @@ PRINTABLE_STL_NAMES = (
 if EXPANDED_ACCESSORY_STORAGE:
     PRINTABLE_STL_NAMES = tuple(name for name in PRINTABLE_STL_NAMES
                                if name != LID_RETAINER_STL_NAME)
-    PRINTABLE_STL_NAMES += (DUAL_FAN_RISER_STL_NAME, DUAL_FAN_SPACER_STL_NAME)
 
 
 # These mutually exclusive loadout/calibration parts are exported beside the
@@ -1634,10 +1638,6 @@ ORGANIZER_DOOR_POSES = ((48, -76, 0), (68, 75, 0))
 
 
 DUAL_FAN_TRAY_INSTALLED_Z = EQUIPMENT_TRAY_INSTALLED_Z + DUAL_FAN_STORAGE_LIFT
-DUAL_FAN_RISER_BOTTOM_Z = EQUIPMENT_TRAY_INSTALLED_Z
-DUAL_FAN_RISER_TOP_Z = DUAL_FAN_TRAY_INSTALLED_Z
-DUAL_FAN_SPACER_BOTTOM_Z = DUAL_FAN_TRAY_INSTALLED_Z + TRAY_HEIGHT
-DUAL_FAN_SPACER_TOP_Z = ACCESSORY_ORGANIZER_BOTTOM_Z
 
 LID_RETAINER_HEIGHT = 12.4
 LID_BUTTON_RELIEF_DEPTH = 4.2
@@ -9540,7 +9540,7 @@ def create_tpu_hinge_coupon(material):
     return coupon
 
 
-def create_equipment_tray(material):
+def create_equipment_tray(material, *, camera_cutters=None):
     inner_width = CASE_WIDTH - 2.0 * WALL_THICKNESS
     inner_depth = CASE_DEPTH - 2.0 * WALL_THICKNESS
     tray_width = inner_width - 2.0 * EQUIPMENT_TRAY_SIDE_CLEARANCE
@@ -9558,11 +9558,12 @@ def create_equipment_tray(material):
     # bevels, side/top controls, tapered lens shoulder, and full square lens
     # housing instead of approximating the camera as a rectangular envelope.
     for index, placement in enumerate(CAMERA_PLACEMENTS, start=1):
-        cutter = build_placed_camera(
-            f"Camera_{index}_True_Shape_Cavity_Cutter",
-            placement,
-            as_cutter=True,
-        )
+        if camera_cutters is None:
+            cutter = build_placed_camera(
+                f"Camera_{index}_True_Shape_Cavity_Cutter", placement, as_cutter=True,
+            )
+        else:
+            cutter = camera_cutters[index - 1]
         difference_from(tray, cutter)
 
         hood_relief = extrude_loop_z(
@@ -17614,6 +17615,11 @@ TPU_95A_TRAY_SETTINGS = {
     "sparse_infill_density": "2%",
     "sparse_infill_pattern": "gyroid",
 }
+DUAL_FAN_PETG_TRAY_SETTINGS = {
+    "wall_loops": "4",
+    "sparse_infill_density": "20%",
+    "sparse_infill_pattern": "gyroid",
+}
 RIGID_HARDWARE_SETTINGS = {
     "wall_loops": "4",
     "sparse_infill_density": "45%",
@@ -18561,6 +18567,15 @@ def field_case_3mf_groups():
             add_group(name, ("gasket",), (GASKET_STL_NAME,), (extruder,),
                       new_plate(plate_name), role="gasket")
 
+    if EXPANDED_ACCESSORY_STORAGE:
+        for key, name, source in (
+            ("fan_cradle", "Dual-Fan Floor Cradle", FAN_CRADLE_STL_NAME),
+            ("equipment_tray", "Dual-Fan Camera and Cord Tray", EQUIPMENT_TRAY_STL_NAME),
+        ):
+            add_group(name, (key,), (source,), (1,),
+                      new_plate(f"Default Loadout - {name} - PETG - Integral Supports"),
+                      role="rigid_dual_tray", process_overrides=DUAL_FAN_PETG_TRAY_SETTINGS)
+
     for plate_name, name, key, source_file in (
         (
             "Default Loadout - Lower Dual-Fan Cradle - TPU 95A HF - 2 Walls - 2% Gyroid",
@@ -18579,14 +18594,6 @@ def field_case_3mf_groups():
             "Default TPU 95A HF Lid Retainer Pad",
             "lid_retainer",
             LID_RETAINER_STL_NAME,
-        ),
-        (
-            "Dual Fan - Camera Tray Riser - TPU 95A HF - 2 Walls - 2% Gyroid",
-            "Dual Fan Camera Tray Riser", "dual_fan_riser", DUAL_FAN_RISER_STL_NAME,
-        ),
-        (
-            "Dual Fan - Storage Spacer - TPU 95A HF - 2 Walls - 2% Gyroid",
-            "Dual Fan Storage Spacer", "dual_fan_spacer", DUAL_FAN_SPACER_STL_NAME,
         ),
         (
             "Alternate Fan-Case - Lower Insert - TPU 95A HF - 2 Walls - 2% Gyroid",
@@ -18632,9 +18639,8 @@ def field_case_3mf_groups():
             FAN_CASE_PAIR_LID_PAD_STL_NAME,
         ),
     ):
-        if ((EXPANDED_ACCESSORY_STORAGE and key == "lid_retainer")
-                or (not EXPANDED_ACCESSORY_STORAGE and key in
-                    ("accessory_organizer", "dual_fan_riser", "dual_fan_spacer"))):
+        if ((EXPANDED_ACCESSORY_STORAGE and key in ("lid_retainer", "fan_cradle", "equipment_tray"))
+                or (not EXPANDED_ACCESSORY_STORAGE and key == "accessory_organizer")):
             continue
         organizer_ams = (key == "accessory_organizer"
                          and ACCESSORY_ORGANIZER_MATERIAL_PROFILE == "AMS_TPU")
@@ -19356,6 +19362,9 @@ def validate_3mf_project(path: Path) -> None:
         overrides = group["process_overrides"]
         if group["role"] == "rigid_lid" and overrides != RIGID_LID_SETTINGS:
             raise ValueError("Rigid lid must retain its reinforced wall/infill and support settings")
+        if group["role"] == "rigid_dual_tray":
+            if group["extruders"] != (1,) or overrides != DUAL_FAN_PETG_TRAY_SETTINGS:
+                raise ValueError("Integral dual-fan trays require their rigid PETG profile")
         if group["role"] == "tpu_95a_tray":
             if overrides != TPU_95A_TRAY_SETTINGS:
                 raise ValueError(
@@ -20584,7 +20593,7 @@ def configure_assembled_scene_visibility(parts, reference_objects):
             "equipment_tray",
         }
         if EXPANDED_ACCESSORY_STORAGE:
-            visible_part_keys.update(("dual_fan_riser", "dual_fan_spacer", "accessory_organizer"))
+            visible_part_keys.add("accessory_organizer")
         visible_reference_prefixes = common_reference_prefixes + (
             "REFERENCE_ONLY_Stored_",
             "REFERENCE_ONLY_Installed_80mm_Fan_",
@@ -20878,7 +20887,11 @@ def build_mission1_field_case():
         dual_loadout, _directory = import_companion_module(
             "mission1_dual_fan_loadout", "mission1-field-case"
         )
-        _added_parts, dual_references = dual_loadout.build_loadout(globals(), parts, tpu_material)
+        _added_parts, dual_references = dual_loadout.build_loadout(
+            globals(), parts, shell_material, camera_material=camera_material,
+            battery_material=battery_material, fan_material=fan_reference_material,
+            hardware_material=hardware_material, metal_material=latch_rod_reference_material,
+        )
         if BUILD_REFERENCE_MOCKUPS:
             reference_objects.extend(dual_references)
         else:
@@ -20976,8 +20989,6 @@ def build_mission1_field_case():
             (FAN_CRADLE_STL_NAME, parts.get("fan_cradle")),
             (EQUIPMENT_TRAY_STL_NAME, parts.get("equipment_tray")),
             (LID_RETAINER_STL_NAME, parts.get("lid_retainer")),
-            (DUAL_FAN_RISER_STL_NAME, parts.get("dual_fan_riser")),
-            (DUAL_FAN_SPACER_STL_NAME, parts.get("dual_fan_spacer")),
             (GASKET_STL_NAME, parts.get("gasket")),
             (LATCH_LEVER_STL_NAME, parts.get("latch_lever")),
             (LATCH_HOOK_STL_NAME, parts.get("latch_hook")),

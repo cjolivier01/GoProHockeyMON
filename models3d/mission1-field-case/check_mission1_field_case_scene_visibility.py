@@ -44,9 +44,7 @@ def build_from_validated_scene(scene_path):
         "fan_case_pair_lid_pad": "Field_Case_Fan_Case_Pair_TPU_Lid_Pad",
         "accessory_organizer": "Field_Case_Coil_And_Remote_Organizer",
         "fan_cradle": "Field_Case_Expanded_Dual_Fan_Cradle",
-        "equipment_tray": "Field_Case_Removable_Upper_TPU_Equipment_Tray",
-        "dual_fan_riser": "Field_Case_Dual_Fan_Tray_Riser",
-        "dual_fan_spacer": "Field_Case_Dual_Fan_Storage_Spacer",
+        "equipment_tray": "Field_Case_Dual_Fan_Camera_And_Cord_Tray",
     }.items()}
     references = [o for o in objects if o.name.startswith("REFERENCE_ONLY_")]
     for key, prefix in (("logo_orange_inlay", "TPU_LID_LOGO_REFERENCE_PREFIX"),
@@ -633,7 +631,7 @@ fan_case_prefixes = hardware_prefixes + (
     "REFERENCE_ONLY_Shared_Y_Cable_",
     "REFERENCE_ONLY_Field_Accessory_",
 )
-original_parts = {"fan_cradle", "equipment_tray", "dual_fan_riser", "dual_fan_spacer", "accessory_organizer"}
+original_parts = {"fan_cradle", "equipment_tray", "accessory_organizer"}
 original_prefixes = hardware_prefixes + (
     "REFERENCE_ONLY_Stored_",
     "REFERENCE_ONLY_Installed_80mm_Fan_",
