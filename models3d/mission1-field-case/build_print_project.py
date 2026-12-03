@@ -1,5 +1,6 @@
 """Build and verify the expanded field-case exports before replacing the previous kit."""
 
+from argparse import ArgumentParser
 from pathlib import Path
 import runpy
 import shutil
@@ -22,7 +23,7 @@ def verify_export(path):
             raise ValueError(f"Corrupt 3MF member: {bad_member}")
 
 
-def publish_exports(staging, outputs):
+def publish_exports(staging, outputs, retired=()):
     # Claim the short publication step across independent Make invocations.
     # Keeping backups outside staging also preserves them if rollback fails.
     previous = outputs[0].parent / ".field-case-previous-exports"
@@ -36,10 +37,11 @@ def publish_exports(staging, outputs):
     saved = []
     installed = []
     try:
-        for output in outputs:
+        for output in (*outputs, *retired):
             if output.is_file() or output.is_symlink():
                 output.replace(previous / output.name)
                 saved.append(output)
+        for output in outputs:
             (staging / output.name).replace(output)
             installed.append(output)
     except BaseException:
@@ -52,7 +54,7 @@ def publish_exports(staging, outputs):
     shutil.rmtree(previous)
 
 
-def main(outputs):
+def main(outputs, retired=()):
     try:
         from shapely import constrained_delaunay_triangles, geos_version
     except ImportError as error:
@@ -75,8 +77,12 @@ def main(outputs):
         staging = Path(directory)
         for output in outputs:
             verify_export(staging / output.name)
-        publish_exports(staging, outputs)
+        publish_exports(staging, outputs, retired)
 
 
 if __name__ == "__main__":
-    main([Path(arg) for arg in sys.argv[sys.argv.index("--") + 1:]])
+    parser = ArgumentParser()
+    parser.add_argument("outputs", nargs="+", type=Path)
+    parser.add_argument("--retire", nargs="+", type=Path, default=())
+    args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:])
+    main(args.outputs, args.retire)

@@ -14,6 +14,7 @@ from PIL import Image, ImageDraw, ImageFont
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import mission1_field_case_blender as case
+from mission1_dual_fan_loadout import create_stored_fan
 
 
 def main():
@@ -82,6 +83,48 @@ def main():
             draw.text((x + 24, y + height + 6), heading, font=title, fill="#122e38")
             draw.text((x + 24, y + height + 51), detail, font=font, fill="#35505a")
         page.save(directory / filename, optimize=True)
+
+    def render_dual_trays(image):
+        lower = mesh(case.FAN_CRADLE_STL_NAME, (.23, .43, .48, 1))
+        upper = mesh(case.EQUIPMENT_TRAY_STL_NAME, (.75, .45, .22, 1))
+        organizer = mesh(case.ACCESSORY_ORGANIZER_STL_NAME, (.42, .52, .57, 1))
+        lower.location.z = case.FAN_CRADLE_INSTALLED_Z
+        upper.location.z = case.DUAL_FAN_TRAY_INSTALLED_Z
+        organizer.location.z = case.ACCESSORY_ORGANIZER_BOTTOM_Z
+        floor_view = view([lower], (.34, -.85, .94), image)
+        tray_view = view([upper], (.24, -.78, 1.15), image)
+        holder, adapter, mount, screw, fans, _clearance = create_stored_fan(case)
+        fan = [holder, adapter, mount, screw, *fans]
+        for obj in fan:
+            obj.color = (.26, .31, .35, 1)
+        for obj in fans:
+            obj.color = (.48, .51, .52, 1)
+        fan_view = view([lower, *fan], (.15, -.66, .98), image)
+        cameras = [case.build_placed_camera(f"Stored_Camera_{i}", placement)
+                   for i, placement in enumerate(case.DUAL_FAN_CAMERA_PLACEMENTS, 1)]
+        for obj in cameras:
+            case.translate_object(obj, (0, 0, case.DUAL_FAN_TRAY_INSTALLED_Z))
+            obj.color = (.21, .26, .29, 1)
+        camera_view = view([upper, *cameras], (.24, -.78, 1.15), image)
+        layers = [lower, *fan, upper, *cameras, organizer]
+        seated = view(layers, (.43, -.95, .34), image)
+        upper.location.z += 44
+        organizer.location.z += 88
+        for obj in cameras:
+            obj.location.z += 44
+        exploded = view(layers, (.38, -.96, .42), image)
+        sheet("mission1_dual_fan_integral_trays.png", 2, [
+            (floor_view, "Fan cradle", "Three bearing lands and a center locator, all one PETG print"),
+            (tray_view, "Camera and cord tray", "Four raised lands carry the organizer above the cameras"),
+            (fan_view, "Bolted fan in its cradle", "The center key and front stops locate the fan frames"),
+            (camera_view, "Cameras seated", "Both side wells remain accessible for cords"),
+            (seated, "Installed stack", "Each upper tray bears directly on the tray below"),
+            (exploded, "Lift-out order", "Organizer first, then camera tray, bolted fan, and cradle")])
+
+    with tempfile.TemporaryDirectory() as tmp:
+        render_dual_trays(Path(tmp) / "integral-tray-view.png")
+    if "--dual-trays" in sys.argv:
+        return
 
     base = mesh(case.BASE_STL_NAME, shell)
     lid = mesh(case.LID_STL_NAME, lid_color)

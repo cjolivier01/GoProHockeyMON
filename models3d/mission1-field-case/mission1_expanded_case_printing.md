@@ -103,17 +103,28 @@ Use `mission1_field_case_accessory_organizer.stl` with either camera loadout.
 The dual-fan camera tray has two **47 × 143 × 32 mm** cord wells where the
 old side pockets, batteries and doors sat. Each well accepts a continuous
 length of cord alongside the camera pair.
-The riser seats on the shell's existing 39 mm ledges; the spacer supports
-the shared organizer on the camera tray. Both rings print upright without
-supports. The front passages let the attached mount and thumb head pass
-while lifting the inserts. Remove the shared organizer, spacer, loaded camera
-tray and riser in that order before lifting the bolted fan/mount assembly.
+The dual-fan loadout uses **two one-piece PETG trays**. The lower cradle has
+two front bearing lands and one rear land that carry the camera tray at
+Z = 51 mm. A center key and front stops locate the fan frame. The cradle
+is 213 mm wide through the shell's 215 mm rail opening. The camera tray has
+four integral supports that carry the organizer at Z = 118 mm. The open sides
+give access to the cord wells, and the front-center opening clears the bolted
+mount and thumb screw.
 
-Fit the **shared form-fitting roof pad** inside either lid. It covers the battery
-and door wells while clearing the five remotes and their buttons.
-The all-parts 3MF contains the four dual-fan inserts on labeled TPU 95A plates
-and a single shared cable/remote organizer plate; install one lower insert
-set at a time. The mount and utility trays retain their existing packing order.
+![One-piece fan cradle and camera tray, stacked and separated](renderings/mission1_dual_fan_integral_trays.png)
+
+**Pack from the bottom up:** seat the cradle, lower the assembled dual fan into
+its pocket, lower the camera tray onto the three lands, then seat the loaded
+organizer on the camera tray's four supports. To unpack, lift the organizer
+and loaded camera tray, then the fan assembly. The empty cradle lifts straight
+through the side rails. Both trays print floor-down in PETG HF with four wall
+loops and 20% gyroid infill. Use the matching pair when replacing the old
+loose riser and spacer. In the default 3MF, print **plate 04, Dual-Fan Floor
+Cradle**, and **plate 05, Dual-Fan Camera and Cord Tray**. Both use AMS slot 1.
+
+The form-fitting roof pad inside either lid retains the flush batteries and
+door covers and clears the five remotes. The alternate camera loadout keeps
+its own lower insert, front bin and mount tray.
 
 The shell exterior follows the supplied `build_hardcase.py`: **25 mm plan-view
 corners**, a rounded bottom blending over 30 mm with a 14 mm inset, narrower
@@ -146,7 +157,7 @@ hinge, packing and fan-back renderings from the production STLs, run
 `make -C models3d fan-case`, then run
 `blender -b -P models3d/mission1-field-case/render_mission1_supported_case.py`.
 
-The project contains **21 unique STLs on 16 plates**, including rigid PETG and
+The project contains **19 unique STLs on 14 plates**, including rigid PETG and
 TPU-for-AMS lid alternatives. Select one lid. The compact dual-fan kit remains separately
 available with `make -C models3d mission1-field-case-compact`; its exports go in
 `mission1-field-case/compact/`. It retains its original corner radius and lid
@@ -226,7 +237,7 @@ scan. It fits assembled as shown within the reserved envelope; tuck the tether
 inside that envelope. The cord allowance accepts modest winding variation; a
 looser bundle larger than Ø154 × 42 mm needs recoiling.
 
-The entire organizer is now **one piece of TPU 95A**, including five integral
+The entire organizer is now **one piece of TPU for AMS by default**, including five integral
 remote slots. Its outer envelope remains **223 × 169 × 46.3 mm**, with the
 3 mm main floor, rear key notch and stack bearings. Local air passages
 under the front/rear edges leave at least 2 mm of floor above their roofs. The right-hand strip
@@ -303,7 +314,7 @@ remains around the channels. The storage compartments stay closed at the
 bottom. The organizer remains **223 × 169 × 46.3 mm**; the goalpost tray remains
 **223 × 169 × 42.03 mm**, with its original **217 × 163 mm** inner footprint and
 the same **210 × 146 × 37 mm** mount clearance envelope. The mount tray remains
-dimensionally unchanged; both trays now use TPU 95A.
+dimensionally unchanged. The mount tray uses TPU 95A; the organizer defaults to TPU for AMS.
 
 Solid air probes check **eight continuous routes per tray**, against the case
 and the actual supporting parts: the mount tray beneath the organizer, and
@@ -343,7 +354,7 @@ Pack from the bottom upward:
    24.7 mm** of nominal usable storage beneath the mount tray. Both straight fan covers clear the bin.
 3. Fit the TPU 95A mount tray and lay the assembled mount flat inside it. The
    tray rests on the rear cradle ledges and the front utility bin's side walls.
-4. Fit the one-piece TPU 95A upper organizer. Put the rolled cord in the large
+4. Fit the one-piece TPU-for-AMS upper organizer. Put the rolled cord in the large
    left bay. Load three custom remotes in the short front pockets and two OEM
    remotes in the longer rear pockets, in the orientation described above.
    Load the two batteries and two individual covers in the same organizer.
@@ -395,16 +406,15 @@ any particular printer's dimensional error.
 
 Every rigid project object is assigned to `Bambu PETG HF @BBL X1C`. The latch
 lever, latch hook, and handle have object overrides for **4 wall loops and 45%
-sparse infill**; supports remain enabled only for the lever and hook. Every
-internal tray—the lower insert, mount tray, front utility bin,
-remote organizer, and raised roof pad—is assigned to
+sparse infill**; supports remain enabled only for the lever and hook. The alternate
+lower insert, mount tray, front utility bin, and raised roof pad use
 `Bambu TPU 95A HF @BBL X1C` with **2 wall loops and 2% gyroid infill**. Load this
 soft TPU from the external spool or another supported manual workflow instead
 of an unsupported AMS path. The trays print floor down; their air passages
 have 45° roofs and retain the required floor above them.
 
 The entire **upper organizer**
-(`mission1_field_case_accessory_organizer.stl`) prints floor down in TPU 95A.
+(`mission1_field_case_accessory_organizer.stl`) prints floor down in TPU for AMS by default (three walls and 15% gyroid).
 Its upward-open slots have no roofs, the small retention nubs have rounded
 edges, and the underside air passages use 45° roofs. Supports remain disabled
 for this part and every other internal tray. A diagnostic
@@ -412,7 +422,7 @@ for this part and every other internal tray. A diagnostic
 The earlier air-channel revision required reprinting both the organizer and
 mount tray. There is no
 separate retainer STL or extra retainer plate; the complete project contains
-21 unique STLs on 16 plates.
+19 unique STLs on 14 plates.
 
 On plate 03, the snap-lid body uses TPU for AMS in slot 3. Its lettering and
 gasket share slot 5, orange TPU for AMS (`#F23809`). On plate 02, the rigid
@@ -527,11 +537,11 @@ latch and handle regression scripts.
 ## Checks
 
 The dual-fan checks validate both adapter halves, the screw and thumb head,
-two batteries, two doors, seated tray bearings, the loaded shared organizer, both lid
+two batteries, two doors, individual integral bearing lands, horizontal fan location, the loaded shared organizer, both lid
 closures and support-free print layers. Removal checks lift the inserts,
 bolted fan assembly and cameras at 1 mm intervals. The regression rejects a
 straight two-inch mount, misaligned adapter fingers, shell growth, a displaced
-tray bearing, a blocked thumb-head passage and a closed riser passage. Reuse
+tray bearing, a blocked thumb-head passage and a cradle too wide to lift through the shell rails. Reuse
 a validated complete single-profile scene for these focused checks:
 
 ```sh
