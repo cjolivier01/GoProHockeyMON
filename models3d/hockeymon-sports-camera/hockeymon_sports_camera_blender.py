@@ -10,7 +10,30 @@ import bpy
 from mathutils import Matrix, Vector
 from mathutils.geometry import convex_hull_2d
 
-HERE = Path(__file__).resolve().parent
+
+def project_directory():
+    script = Path(__file__)
+    directories = [script.resolve().parent]
+    # Run Script gives __file__ a virtual path inside the .blend. An
+    # external Text keeps its disk path, which may be relative to the scene.
+    active_text = getattr(bpy.context.space_data, "text", None)
+    for block in (active_text, bpy.data.texts.get(script.name)):
+        if block and block.filepath:
+            directories.append(Path(bpy.path.abspath(block.filepath)).resolve().parent)
+    if bpy.data.filepath:
+        directories.append(Path(bpy.data.filepath).resolve().parent)
+    directories.append(Path.cwd())
+    for directory in directories:
+        for project in (directory, directory / "hockeymon-sports-camera"):
+            if (project / "p3768_rear_io.py").is_file():
+                return project
+    raise FileNotFoundError(
+        "Could not locate hockeymon-sports-camera/p3768_rear_io.py. "
+        "Open the generator from the repository in Blender's Text Editor."
+    )
+
+
+HERE = project_directory()
 GENERATED = HERE / "generated"
 sys.path[:0] = [str(HERE.parent / name) for name in ("hockeymon-camera-case", "common")]
 sys.path.insert(0, str(HERE))
