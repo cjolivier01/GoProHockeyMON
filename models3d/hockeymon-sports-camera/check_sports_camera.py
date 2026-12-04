@@ -257,12 +257,12 @@ def check_electronics(parts, shell):
                 raise ValueError("Obstructed bottom inlet")
     if open_area < 910:
         raise ValueError("Insufficient bottom grille area")
-    # All three louver rows have through paths between the sink and ambient.
+    # All five circular vent rows have through paths between the sink and ambient.
     for y in range(-7, 57, 7):
-        for level in (12.5, 21.4, 30.3):
+        for level in m.VENT_LEVELS:
             if (
                 shell["middle_band"].ray_cast(
-                    (-103, y, level - 0.8), Vector((7, 0, 6)).normalized(), 10
+                    (-104, y, level), Vector((1, 0, 0)), 10
                 )[0]
                 is not None
             ):
@@ -408,6 +408,65 @@ def check_worm_drive(parts, shell):
         parts[key].matrix_world = m.camera_transform(1)
 
 
+def check_mount_and_m3(parts):
+    import hockeymom_cam_case_blender as original
+
+    base = parts["base"]
+    # Reuse the original mount's seat, backing and insertion checks in its
+    # coordinate frame, with this enclosure's actual floor thickness.
+    base.data.transform(Matrix.Rotation(-math.pi / 2, 4, "Z"))
+    saved_floor = original.BOTTOM_THICKNESS
+    try:
+        original.BOTTOM_THICKNESS = m.FLOOR
+        original.validate_final_bottom_mount_nut_holder(base, (m.TRIPOD_Y, -m.TRIPOD_X))
+        volume = tree(base)
+        apothem = original.bottom_mount_nut_pocket_across_flats() / 2
+        shoulder = original.bottom_mount_nut_snap_shoulder_axis()
+        def solid(radial, tangent, axial, angle):
+            x = radial * math.cos(angle) - tangent * math.sin(angle)
+            y = radial * math.sin(angle) + tangent * math.cos(angle)
+            point = Vector(original.bottom_mount_frame_point((m.TRIPOD_Y, -m.TRIPOD_X), x, y, axial))
+            return original.point_inside_closed_bvh(volume, point)
+        for index in range(6):
+            angle = math.radians(60 * index)
+            assert solid(apothem - 0.2, 0, shoulder + 0.1, angle), "Missing retaining lip"
+            assert not solid(apothem + 1.05, 0, shoulder, angle), "Blocked tongue back relief"
+            for side in (-1, 1):
+                assert not solid(apothem + 0.4, side * 2.05, shoulder, angle), "Blocked tongue side slot"
+    finally:
+        original.BOTTOM_THICKNESS = saved_floor
+        base.data.transform(Matrix.Rotation(math.pi / 2, 4, "Z"))
+
+    cable = m.box("Cable tie access", 8, 12, -12, -4, 5.1, 8.4)
+    clear(cable, {"base": tree(base)}, "cable tie threading")
+    bpy.data.objects.remove(cable, do_unlink=True)
+
+    for name, points, low, high in (
+        ("access_hatch", m.HATCH_SCREWS, m.TOP - 0.1, m.TOP + 2.4),
+        ("idler_cap", m.IDLER_POSTS, m.CAP_BOTTOM - 0.1, m.CAP_BOTTOM + 4.5),
+        ("adjustable_camera_carrier", ((-10, 1), (10, 1)), m.FOOT_BOTTOM - 0.1, m.FOOT_BOTTOM + 4.9),
+        ("yaw_turntable", ((-10, 1), (10, 1)), m.STAGE_Z - 0.1, m.FOOT_BOTTOM + 0.1),
+    ):
+        for xy in points:
+            gauge = m.cylinder("M3 shank gauge", xy, 1.6, low, high)
+            if name in ("adjustable_camera_carrier", "yaw_turntable"):
+                gauge.matrix_world = m.camera_transform(1)
+            clear(gauge, {name: tree(parts[name])}, "M3 fastening")
+            bpy.data.objects.remove(gauge, do_unlink=True)
+
+    for name, points, low, high in (
+        ("lid", m.HATCH_SCREWS, m.TOP - 3.55, m.TOP + 0.1),
+        ("base", m.IDLER_POSTS, m.CAP_BOTTOM - 4.9, m.CAP_BOTTOM + 0.1),
+        ("yaw_turntable", ((-10, 1), (10, 1)), m.STAGE_Z + 0.01, m.STAGE_Z + 2.55),
+    ):
+        for xy in points:
+            gauge = m.cylinder("M3 insert pilot gauge", xy, 2.0, low, high)
+            if name == "yaw_turntable":
+                gauge.matrix_world = m.camera_transform(1)
+            clear(gauge, {name: tree(parts[name])}, "heat insert installation")
+            bpy.data.objects.remove(gauge, do_unlink=True)
+
+
 def main():
     validate_print_project(
         m.GENERATED / "hockeymon_sports_camera.3mf",
@@ -426,6 +485,7 @@ def main():
         "lid seating",
         0.025,
     )
+    check_mount_and_m3(parts)
     check_cameras(parts, shell)
     check_lens_seals(parts, shell)
     check_electronics(parts, shell)
@@ -442,7 +502,7 @@ def main():
                     "TPU" if name.endswith("tpu_boot") else "PETG"
                 )
     print(
-        "Verified 16 parts on four material-specific plates, front worm drive and keyed spindle installation, bottom fan inlet and side exhaust, mixed materials, TPU flange seating, focus and field clearance, both intact camera removal paths, left gear engagement and travel stops, "
+        "Verified 17 parts on four material-specific plates, front worm drive and keyed spindle installation, bottom fan inlet and side exhaust, mixed materials, TPU flange seating, focus and field clearance, both intact camera removal paths, left gear engagement and travel stops, "
         "P3768 connectors and underboard airflow, sliding backplate and six through screws"
     )
 
