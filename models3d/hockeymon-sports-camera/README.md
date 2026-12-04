@@ -25,7 +25,9 @@ make -C models3d hockeymon-sports-camera
 make -C models3d hockeymon-sports-camera-renderings
 ```
 
-The build writes 16 watertight STLs and a four-plate 3MF into `generated/`. Each plate is 250 × 255 mm. PETG and 95A TPU have separate material slots.
+The build writes `generated/hockeymon_sports_camera.3mf` and 16 individual watertight STLs in the same directory. The 3MF has four 250 × 255 mm plates and separate material slots for PETG and 95A TPU.
+
+In Blender, open `hockeymon_sports_camera_blender.py` in the Text Editor of a scratch scene and choose **Run Script**. It replaces the scene objects and writes the same print files.
 
 | Plate | Material | Parts | Minimum footprint gap |
 | --- | --- | --- | --- |
