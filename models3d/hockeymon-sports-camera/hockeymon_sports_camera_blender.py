@@ -39,6 +39,7 @@ sys.path[:0] = [str(HERE.parent / name) for name in ("hockeymon-camera-case", "c
 sys.path.insert(0, str(HERE))
 from hockeymom_cam_case_blender import (
     apply_boolean,
+    add_bottom_mount_hole,
     camera_worm_center_z,
     create_camera_worm,
     create_mesh_object,
@@ -105,7 +106,12 @@ PACK = (18.5, 89.5, -44.0, 66.0, 4.6, 33.6)
 PACK_SCREWS = (13.7, 93.78)
 PACK_BAR_Y = 39.0
 PACK_BAR_Z = 34.9
-TRIPOD_Y = -36.0
+TRIPOD_X = -3.0
+TRIPOD_Y = -30.0
+M3_CLEARANCE = 3.4
+M3_INSERT_PILOT = 4.1
+VENT_RADIUS = 2.4
+VENT_LEVELS = (12, 18, 24, 30, 36)
 
 PARTS = (
     "base",
@@ -124,6 +130,7 @@ PARTS = (
     "adjustable_lens_housing",
     "fixed_tpu_boot",
     "adjustable_tpu_boot",
+    "worm_shaft_reference",
 )
 
 PRINT_PLATES = (
@@ -144,7 +151,7 @@ PRINT_PLATES = (
         "PETG middle band and hardware",
         (
             ("middle_band",),
-            ("battery_bar", "yaw_pinion", "front_knob"),
+            ("battery_bar", "yaw_pinion", "front_knob", "worm_shaft_reference"),
         ),
         24,
     ),
@@ -519,7 +526,7 @@ def build_base():
     receiver(base, "Stage pivot", CAMERA_PIVOTS[1], 3.85, 6.82, 4.1, 5.4)
     cut(base, cylinder("Idler lower journal", PINION_XY, 2.12, 0.85, STAGE_Z + 0.3))
     for xy in IDLER_POSTS:
-        receiver(base, "Idler cap post", xy, 3.65, CAP_BOTTOM, 3.5, 5)
+        receiver(base, "Idler cap post", xy, 3.65, CAP_BOTTOM, M3_INSERT_PILOT, 5)
     for y0, y1 in WORM_BLOCKS:
         fuse(
             base,
@@ -562,24 +569,17 @@ def build_base():
         receiver(base, "Battery bar post", (x, PACK_BAR_Y), 3.5, PACK_BAR_Z, 4.1, 7.0)
 
     # Two low crossbars hold loose power/CSI slack down with a small cable tie.
-    for x, y in ((10, -30), (36, 75)):
+    for x, y in ((10, -8), (36, 75)):
         fuse(
             base, box("Cable tie bridge", x - 5, x + 5, y - 3, y + 3, FLOOR - 0.3, 11.0)
         )
         cut(base, box("Cable tie tunnel", x - 2.2, x + 2.2, y - 4, y + 4, 5.0, 8.5))
 
-    tripod = (0, TRIPOD_Y)
-    fuse(
-        base,
-        cylinder(
-            "Tripod load pad", tripod, 16.5, FLOOR - 0.3, 11.5, phase=math.tau / 96
-        ),
-    )
-    cut(base, cylinder("Tripod stud through bore", tripod, 3.45, -1, 13))
-    cut(
-        base,
-        cylinder("Captive 1/4-20 nut", tripod, 11.5 / math.sqrt(3), 5.2, 12, sides=6),
-    )
+    # The original case defines forward along -X; this enclosure uses -Y.
+    # Reuse its entire tilted seat and six relieved snap tongues unchanged.
+    base.data.transform(Matrix.Rotation(-math.pi / 2, 4, "Z"))
+    add_bottom_mount_hole(base, (TRIPOD_Y, -TRIPOD_X))
+    base.data.transform(Matrix.Rotation(math.pi / 2, 4, "Z"))
     # The inverted cooler draws straight through a guarded intake. The short
     # annular baffle separates that inlet from heated air leaving the fins.
     fuse(
@@ -640,17 +640,13 @@ def build_band():
         cut_boot_socket(band, index)
     for xy in CASE_SCREWS:
         cut(band, cylinder("Lid post socket", xy, 3.82, POST_END - 0.10, BAND_TOP + 1))
-    # Exhaust from the sides of the cooler leaves under the carrier PCB.
-    # Keep exterior mouths lower than interior mouths to shed rainfall.
+    # Small round horizontal bores leave only a 4.8 mm crown to bridge.
+    # No wide flat louver roof: print the band upright without vent supports.
     for y in range(-7, 57, 7):
-        for level in (12.5, 21.4, 30.3):
-            section = [
-                (-96, level + 2),
-                (-103, level - 4),
-                (-103, level + 2.4),
-                (-96, level + 8.4),
-            ]
-            cut(band, cross_section("Side exhaust louver", section, y - 2.4, y + 2.4))
+        for level in VENT_LEVELS:
+            vent = cylinder("Round side exhaust", (-level, y), VENT_RADIUS, -104, -94)
+            vent.data.transform(Matrix.Rotation(math.pi / 2, 4, "Y"))
+            cut(band, vent)
     # Face-mounted rotary shaft seal, backed by a shoulder. The undercut
     # reaches the curved band on both sides of the flat front sealing face.
     fuse(band, worm_axis_cylinder("Front seal boss", 7.25, PORT_FACE, -94.3))
@@ -723,7 +719,7 @@ def build_lid():
         ),
     )
     for xy in HATCH_SCREWS:
-        cut(lid, cylinder("Hatch M2.5 insert", xy, 1.75, TOP - 3.65, TOP + 0.2))
+        cut(lid, cylinder("Hatch M3 insert", xy, M3_INSERT_PILOT / 2, TOP - 3.65, TOP + 0.2))
     return lid
 
 
@@ -781,13 +777,13 @@ def build_hatch():
         ],
     )
     for xy in HATCH_SCREWS:
-        cut(cover, cylinder("Hatch screw", xy, 1.45, TOP - 1, TOP + 3))
+        cut(cover, cylinder("Hatch screw", xy, M3_CLEARANCE / 2, TOP - 1, TOP + 3))
         bpy.ops.mesh.primitive_cone_add(
             vertices=32,
-            radius1=1.4,
-            radius2=2.75,
-            depth=1.35,
-            location=(*xy, TOP + 1.68),
+            radius1=M3_CLEARANCE / 2,
+            radius2=3.15,
+            depth=1.45,
+            location=(*xy, TOP + 1.625),
         )
         cut(cover, bpy.context.object)
     seal = polygon_prism_z(
@@ -933,7 +929,7 @@ def build_idler_cap():
     for xy in IDLER_POSTS:
         cut(
             cap,
-            cylinder("M2.5 clearance", xy, 1.45, CAP_BOTTOM - 0.1, CAP_BOTTOM + 4.6),
+            cylinder("M3 clearance", xy, M3_CLEARANCE / 2, CAP_BOTTOM - 0.1, CAP_BOTTOM + 4.6),
         )
     cut(
         cap,
@@ -1075,17 +1071,16 @@ def build_turntable():
         cut(
             stage,
             cylinder(
-                "M2.5 captive nut",
+                "Short M3 heat insert",
                 (x, 1),
-                5.25 / math.sqrt(3),
+                M3_INSERT_PILOT / 2,
                 STAGE_Z - 0.1,
-                STAGE_Z + 2.15,
-                sides=6,
+                STAGE_Z + 2.6,
             ),
         )
         cut(
             stage,
-            cylinder("Cartridge bolt", (x, 1), 1.44, STAGE_Z - 0.4, FOOT_BOTTOM + 0.4),
+            cylinder("Cartridge bolt", (x, 1), M3_CLEARANCE / 2, STAGE_Z - 0.4, FOOT_BOTTOM + 0.4),
         )
     stage.matrix_world = camera_transform(1)
     return stage
@@ -1174,9 +1169,9 @@ def build_carrier(index):
             cut(
                 carrier,
                 cylinder(
-                    "M2.5 cartridge bolt",
+                    "M3 cartridge bolt",
                     (x, 1),
-                    1.43,
+                    M3_CLEARANCE / 2,
                     FOOT_BOTTOM - 1,
                     FOOT_BOTTOM + 6,
                 ),
@@ -1239,6 +1234,7 @@ def build_assembly():
         build_lens_housing(1),
         build_boot(0),
         build_boot(1),
+        worm_axis_cylinder("REFERENCE ONLY - replace with steel shaft", 2, SHAFT_FRONT, SHAFT_BACK),
     )
     for obj, name in zip(parts, PARTS):
         obj.name = name.replace("_", " ").title()
@@ -1307,7 +1303,7 @@ def export_project(parts, directory=GENERATED):
         for name, obj in parts.items():
             angle = (
                 math.pi / 2
-                if name.endswith("camera_carrier") or name == "front_knob"
+                if name.endswith("camera_carrier") or name in ("front_knob", "worm_shaft_reference")
                 else -math.pi / 2
                 if name == "io_plate" or name.endswith(("tpu_boot", "lens_housing"))
                 else math.pi
