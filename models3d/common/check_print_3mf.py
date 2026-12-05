@@ -1,6 +1,7 @@
 """Exercise 3MF placement and reject unsafe or incomplete STL inputs."""
 from pathlib import Path
 import json
+import os
 import shutil
 import subprocess
 import struct
@@ -125,6 +126,12 @@ class PrintProjectTests(unittest.TestCase):
             self.assertFalse(project.exists())
             project.write_bytes(b'interrupted save')
             self.assertTrue(is_slicer_save(project))
+            # A later save with the same timestamp must not replace the earlier one.
+            os.utime(project, ns=(kept.stat().st_mtime_ns,) * 2)
+            later = set_aside_slicer_save(project)
+            self.assertEqual(later.name, f'{kept.stem}-2.3mf')
+            self.assertEqual(later.read_bytes(), b'interrupted save')
+            self.assertEqual(kept.read_bytes(), saved)
 
 
 if __name__ == '__main__':

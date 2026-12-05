@@ -106,6 +106,10 @@ def set_aside_slicer_save(path):
         return None
     saved = time.strftime('%Y%m%d-%H%M%S', time.localtime(path.stat().st_mtime))
     kept = path.with_name(f'{path.stem}.slicer-{saved}{path.suffix}')
+    copy = 1
+    while kept.exists():
+        copy += 1
+        kept = path.with_name(f'{path.stem}.slicer-{saved}-{copy}{path.suffix}')
     path.replace(kept)
     print(f'SET_ASIDE_SLICER_3MF {kept}')
     return kept
