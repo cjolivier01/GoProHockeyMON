@@ -33,6 +33,9 @@ class PrintProjectTests(unittest.TestCase):
                       PrintPlate('Flexible', (('boot',),)))
             path = export_print_project(root/'grouped.3mf', parts, tpu_parts=['boot'], plates=plates)
             with zipfile.ZipFile(path) as archive:
+                config = json.loads(archive.read('Metadata/project_settings.config'))
+                self.assertEqual(config['printer_settings_id'], '')
+                self.assertNotIn('printer_model', config)
                 model = ET.fromstring(archive.read('3D/3dmodel.model'))
                 items = model.find(tag('build')).findall(tag('item'))
                 centers = [list(map(float, item.get('transform').split()))[9:11] for item in items]
@@ -84,6 +87,14 @@ class PrintProjectTests(unittest.TestCase):
                 names = [{m.get('key'):m.get('value') for m in p.findall('metadata')}['plater_name']
                          for p in config.findall('plate')]
                 self.assertEqual(names,[f'part {i}' for i in range(5)])
+
+    def test_excluded_corner_rejects_overlapping_footprint(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            part = write_tetra(root/'wide.stl', width=245, depth=220)
+            with self.assertRaisesRegex(ValueError, 'overlaps the excluded corner'):
+                export_print_project(root/'test.3mf', [part], bed_size=(256, 256),
+                                     bambu_printer_model='Bambu Lab P1S', excluded_corner=(18, 28))
 
     def test_invalid_input_preserves_previous_project(self):
         with tempfile.TemporaryDirectory() as temporary:

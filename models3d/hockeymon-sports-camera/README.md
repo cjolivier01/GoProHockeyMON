@@ -25,7 +25,7 @@ make -C models3d hockeymon-sports-camera
 make -C models3d hockeymon-sports-camera-renderings
 ```
 
-The build writes `generated/hockeymon_sports_camera.3mf` and 17 individual watertight STLs in the same directory. The 3MF has four 250 × 255 mm plates and separate material slots for PETG and 95A TPU.
+The build writes `generated/hockeymon_sports_camera.3mf` and 17 individual watertight STLs in the same directory. The 3MF opens in Bambu Studio with the **Bambu Lab P1S 0.4 mm nozzle** preset. It has four 256 × 256 mm plates, clears the 18 × 28 mm front-left exclusion zone, and has separate material slots for PETG and 95A TPU.
 
 A slicer such as Bambu Studio saves over the project it opened. The next build keeps such a save beside the project as `hockeymon_sports_camera.slicer-<date>-<time>.3mf`, with its printer, filament and support settings, and writes the generated project again. Use **Save Project As** to choose the name yourself; `make clean-hockeymon-sports-camera` deletes a save that is still at the project path.
 

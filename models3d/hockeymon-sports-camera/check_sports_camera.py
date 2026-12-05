@@ -583,9 +583,15 @@ def main():
     check_worm_drive(parts, shell)
     with zipfile.ZipFile(m.GENERATED / "hockeymon_sports_camera.3mf") as archive:
         settings = ET.fromstring(archive.read("Metadata/model_settings.config"))
-        types = json.loads(archive.read("Metadata/project_settings.config"))[
-            "filament_type"
-        ]
+        project = json.loads(archive.read("Metadata/project_settings.config"))
+        assert project["printer_settings_id"] == "Bambu Lab P1S 0.4 nozzle"
+        assert project["printer_model"] == "Bambu Lab P1S"
+        assert project["printer_variant"] == "0.4" and project["nozzle_diameter"] == ["0.4"]
+        assert project["printable_area"] == ["0x0", "256x0", "256x256", "0x256"]
+        assert project["bed_exclude_area"] == ["0x0", "18x0", "18x28", "0x28"]
+        assert project["filament_settings_id"] == ["Generic PETG", "Generic TPU"]
+        assert project["filament_diameter"] == ["1.75", "1.75"]
+        types = project["filament_type"]
         for obj, name in zip(settings.findall("object"), m.PARTS, strict=True):
             for node in (obj, obj.find("part")):
                 slot = int(node.find("metadata[@key='extruder']").get("value"))

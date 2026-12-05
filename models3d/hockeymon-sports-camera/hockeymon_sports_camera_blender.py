@@ -1358,6 +1358,9 @@ def export_project(parts, directory=GENERATED):
         project = export_print_project(
             stage / "hockeymon_sports_camera.3mf",
             stls,
+            bed_size=(256, 256),
+            bambu_printer_model="Bambu Lab P1S",
+            excluded_corner=(18, 28),
             title="HockeyMON sports camera printable parts",
             tpu_parts=[name for name in parts if name.endswith("tpu_boot")],
             plates=PRINT_PLATES,
