@@ -31,6 +31,27 @@ def clear(obj, obstacles, context, lift=0):
             raise ValueError(f"{obj.name} hits {label} during {context}")
 
 
+def check_band_prints_unsupported(band):
+    """Upright on the bed, no band surface may be shallow enough to draw supports."""
+    lands = [m.camera_transform(index).inverted() for index in (0, 1)]
+    shallow = math.cos(math.radians(40))
+    area = 0.0
+    for polygon in band.data.polygons:
+        center = band.matrix_world @ polygon.center
+        normal = band.matrix_world.to_3x3() @ polygon.normal
+        if normal.z > -shallow or center.z < m.LOWER_SEAM + 0.05:
+            continue
+        # The rounded lens-socket lands leave the bed at 28 degrees or more.
+        if center.z < m.LOWER_SEAM + 3 and any(
+            -23 < (pose @ center).y < -16.5 and abs((pose @ center).x) < 26
+            for pose in lands
+        ):
+            continue
+        area += polygon.area
+    if area > 0.05:
+        raise ValueError(f"Middle band needs supports under {area:.1f} mm² of overhang")
+
+
 def check_cameras(parts, shell):
     pcb = m.box(
         "IMX477 PCB", -19.1, 19.1, m.CAMERA_BOARD_Y, m.CAMERA_BOARD_Y + 1.8, 8.9, 47.1
@@ -257,7 +278,7 @@ def check_electronics(parts, shell):
                 raise ValueError("Obstructed bottom inlet")
     if open_area < 910:
         raise ValueError("Insufficient bottom grille area")
-    # All five circular vent rows have through paths between the sink and ambient.
+    # Every teardrop vent has a through path between the sink and ambient.
     for y in range(-7, 57, 7):
         for level in m.VENT_LEVELS:
             if (
@@ -485,6 +506,7 @@ def main():
         "lid seating",
         0.025,
     )
+    check_band_prints_unsupported(parts["middle_band"])
     check_mount_and_m3(parts)
     check_cameras(parts, shell)
     check_lens_seals(parts, shell)
@@ -502,7 +524,7 @@ def main():
                     "TPU" if name.endswith("tpu_boot") else "PETG"
                 )
     print(
-        "Verified 17 parts on four material-specific plates, front worm drive and keyed spindle installation, bottom fan inlet and side exhaust, mixed materials, TPU flange seating, focus and field clearance, both intact camera removal paths, left gear engagement and travel stops, "
+        "Verified 17 parts on four material-specific plates, front worm drive and keyed spindle installation, bottom fan inlet and side exhaust, support-free band bores, mixed materials, TPU flange seating, focus and field clearance, both intact camera removal paths, left gear engagement and travel stops, "
         "P3768 connectors and underboard airflow, sliding backplate and six through screws"
     )
 

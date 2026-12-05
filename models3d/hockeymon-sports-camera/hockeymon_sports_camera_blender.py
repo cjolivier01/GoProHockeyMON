@@ -110,8 +110,9 @@ TRIPOD_X = -3.0
 TRIPOD_Y = -30.0
 M3_CLEARANCE = 3.4
 M3_INSERT_PILOT = 4.1
-VENT_RADIUS = 2.4
-VENT_LEVELS = (12, 18, 24, 30, 36)
+# Four teardrop rows match the open area and height of five round rows.
+VENT_RADIUS = 2.6
+VENT_LEVELS = (12.2, 19.7, 27.2, 34.7)
 
 PARTS = (
     "base",
@@ -184,6 +185,21 @@ def cylinder(name, xy, radius, z0, z1, sides=48, phase=0):
         )
         for i in range(sides)
     ]
+    return polygon_prism_z(name, loop, z0, z1)
+
+
+def teardrop(name, xy, radius, z0, z1, apex, sides=48):
+    """Round bore with a 45-degree roof toward `apex`; it prints sideways unsupported."""
+    start = apex + math.pi / 4
+    loop = [
+        (
+            xy[0] + radius * math.cos(start + 1.5 * math.pi * i / sides),
+            xy[1] + radius * math.sin(start + 1.5 * math.pi * i / sides),
+        )
+        for i in range(sides + 1)
+    ]
+    peak = radius * math.sqrt(2)
+    loop.append((xy[0] + peak * math.cos(apex), xy[1] + peak * math.sin(apex)))
     return polygon_prism_z(name, loop, z0, z1)
 
 
@@ -640,20 +656,24 @@ def build_band():
         cut_boot_socket(band, index)
     for xy in CASE_SCREWS:
         cut(band, cylinder("Lid post socket", xy, 3.82, POST_END - 0.10, BAND_TOP + 1))
-    # Small round horizontal bores leave only a 4.8 mm crown to bridge.
-    # No wide flat louver roof: print the band upright without vent supports.
+    # Every sideways bore ends in a 45 degree roof, so the band prints upright
+    # without supports even when the slicer has them enabled.
     for y in range(-7, 57, 7):
         for level in VENT_LEVELS:
-            vent = cylinder("Round side exhaust", (-level, y), VENT_RADIUS, -104, -94)
+            vent = teardrop(
+                "Teardrop side exhaust", (-level, y), VENT_RADIUS, -104, -94, math.pi
+            )
             vent.data.transform(Matrix.Rotation(math.pi / 2, 4, "Y"))
             cut(band, vent)
     # Face-mounted rotary shaft seal, backed by a shoulder. The undercut
     # reaches the curved band on both sides of the flat front sealing face.
-    fuse(band, worm_axis_cylinder("Front seal boss", 7.25, PORT_FACE, -94.3))
-    cut(band, worm_axis_cylinder("Smooth shaft passage", 2.32, PORT_FACE - 0.3, -93.9))
+    # The boss gains a roof over the seal pocket and a keel down to the bed.
+    for apex in (math.pi / 2, -math.pi / 2):
+        fuse(band, worm_axis_teardrop("Front seal boss", 7.25, PORT_FACE, -94.3, apex))
+    cut(band, worm_axis_teardrop("Smooth shaft passage", 2.32, PORT_FACE - 0.3, -93.9))
     cut(
         band,
-        worm_axis_cylinder(
+        worm_axis_teardrop(
             "4 x 10 x 4 lip seal pocket", 5.0, PORT_FACE - 0.3, PORT_FACE + 4.05
         ),
     )
@@ -882,6 +902,13 @@ def intake_slots():
 
 def worm_axis_cylinder(name, radius, y0, y1):
     obj = cylinder(name, (WORM_X, WORM_Z), radius, -y1, -y0, sides=64)
+    obj.data.transform(Matrix.Rotation(math.pi / 2, 4, "X"))
+    return obj
+
+
+def worm_axis_teardrop(name, radius, y0, y1, apex=math.pi / 2):
+    """Worm-axis bore or boss whose 45-degree roof points up, or down as a keel."""
+    obj = teardrop(name, (WORM_X, WORM_Z), radius, -y1, -y0, apex, sides=64)
     obj.data.transform(Matrix.Rotation(math.pi / 2, 4, "X"))
     return obj
 
