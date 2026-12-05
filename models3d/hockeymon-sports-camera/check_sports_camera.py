@@ -109,6 +109,17 @@ def check_camera_mount_access(index, parts, pcb):
         )
 
 
+def camera_field_rays(pose):
+    # Check both possible alignments of the rectangular sensor in the case.
+    for half_width, half_height in ((37.5, 28.1), (28.1, 37.5)):
+        for h in (-half_width, 0, half_width):
+            for v in (-half_height, 0, half_height):
+                local = Vector(
+                    (math.tan(math.radians(h)), -1, math.tan(math.radians(v)))
+                )
+                yield h, v, pose.to_3x3() @ local.normalized()
+
+
 def check_cameras(parts, shell):
     pcb = m.box(
         "IMX477 PCB", -19.1, 19.1, m.CAMERA_BOARD_Y, m.CAMERA_BOARD_Y + 1.8, 8.9, 47.1
@@ -185,16 +196,13 @@ def check_cameras(parts, shell):
                             f"Gear drive loses engagement at {angle} degrees"
                         )
             origin = pose @ Vector((0, m.LENS_FACE_Y + 3, m.CAMERA_Z))
-            for h in (-37.5, 0, 37.5):
-                for v in (-28.1, 0, 28.1):
-                    direction = pose.to_3x3() @ Vector(
-                        (math.tan(math.radians(h)), -1, math.tan(math.radians(v)))
+            for h, v, ray in camera_field_rays(pose):
+                if any(
+                    b.ray_cast(origin, ray, 120)[0] is not None for b in shell.values()
+                ):
+                    raise ValueError(
+                        f"Blocked field of view at yaw {angle}, field {h}, {v}"
                     )
-                    if any(
-                        b.ray_cast(origin, direction.normalized(), 120)[0] is not None
-                        for b in shell.values()
-                    ):
-                        raise ValueError(f"Blocked field of view at {angle} degrees")
             if step in (-24, 0, 24):
                 for lift in range(1, 56):
                     for obj in (carrier, pcb, lens):
@@ -283,18 +291,13 @@ def check_lens_seals(parts, shell):
             optical = [boot_surface, tree(housing), *shell.values()]
             for px, pz in ((0, 0), (-1, 0), (1, 0), (0, 1), (0, -1)):
                 origin = pose @ Vector((px, -25.0, m.CAMERA_Z + pz))
-                for h in (-37.5, 0, 37.5):
-                    for v in (-28.1, 0, 28.1):
-                        ray = pose.to_3x3() @ Vector(
-                            (math.tan(math.radians(h)), -1, math.tan(math.radians(v)))
+                for h, v, ray in camera_field_rays(pose):
+                    if any(
+                        t.ray_cast(origin, ray, 110)[0] is not None for t in optical
+                    ):
+                        raise ValueError(
+                            f"Weather housing vignettes at yaw {yaw}, field {h}, {v}"
                         )
-                        if any(
-                            t.ray_cast(origin, ray.normalized(), 110)[0] is not None
-                            for t in optical
-                        ):
-                            raise ValueError(
-                                f"Weather housing vignettes at yaw {yaw}, field {h}, {v}"
-                            )
             if abs(yaw) in (0, 12):
                 lower = {name: shell[name] for name in ("base", "middle_band")}
                 for lift in range(1, 55, 2):
