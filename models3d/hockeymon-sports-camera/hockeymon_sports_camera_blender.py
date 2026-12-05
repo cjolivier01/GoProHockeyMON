@@ -48,7 +48,7 @@ from hockeymom_cam_case_blender import (
     polygon_prism_z,
 )
 from p3768_rear_io import PORT_PROFILES
-from print_3mf import PrintPlate, export_print_project, stl_payload
+from print_3mf import PrintPlate, export_print_project, set_aside_slicer_save, stl_payload
 
 FLOOR = 3.4
 WALL = 3.2
@@ -1321,6 +1321,7 @@ def export_project(parts, directory=GENERATED):
             tpu_parts=[name for name in parts if name.endswith("tpu_boot")],
             plates=PRINT_PLATES,
         )
+        set_aside_slicer_save(directory / project.name)
         for path in (*stls, project):
             path.replace(directory / path.name)
 

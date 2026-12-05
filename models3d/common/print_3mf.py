@@ -10,6 +10,7 @@ import json
 import math
 import struct
 import tempfile
+import time
 import xml.etree.ElementTree as ET
 import zipfile
 
@@ -17,6 +18,10 @@ CORE = 'http://schemas.microsoft.com/3dmanufacturing/core/2015/02'
 REL = 'http://schemas.openxmlformats.org/package/2006/relationships'
 CONTENT = 'http://schemas.openxmlformats.org/package/2006/content-types'
 MODEL_REL = 'http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel'
+# Only this exporter writes the manifest. Slicers rebuild the package when they
+# save, so its absence marks a project that is no longer the generated one. The
+# Makefile looks for the same name to decide whether to rebuild a project.
+MANIFEST = 'Metadata/print_manifest.json'
 
 
 def tag(name):
@@ -81,6 +86,29 @@ def plate_centers(plate, dimensions, bed_size):
             yield name, (x + part_width / 2, y + row_height / 2)
             x += part_width + gap
         y += row_height + gap
+
+
+def is_slicer_save(path):
+    """Report whether another program has rewritten a generated project."""
+    try:
+        with zipfile.ZipFile(path) as archive:
+            return MANIFEST not in archive.namelist()
+    except FileNotFoundError:
+        return False
+    except zipfile.BadZipFile:
+        return True
+
+
+def set_aside_slicer_save(path):
+    """Rename a slicer's save so that regenerating the project keeps its settings."""
+    path = Path(path)
+    if not is_slicer_save(path):
+        return None
+    saved = time.strftime('%Y%m%d-%H%M%S', time.localtime(path.stat().st_mtime))
+    kept = path.with_name(f'{path.stem}.slicer-{saved}{path.suffix}')
+    path.replace(kept)
+    print(f'SET_ASIDE_SLICER_3MF {kept}')
+    return kept
 
 
 def export_print_project(path, stl_paths, bed_size=(250.0, 255.0), *, title='HockeyMON camera case printable parts', tpu_parts=(), plates=None):
@@ -186,7 +214,7 @@ def export_print_project(path, stl_paths, bed_size=(250.0, 255.0), *, title='Hoc
             'filament_is_support': ['0', '0'], 'flush_multiplier': ['1', '1'],
             'flush_volumes_matrix': ['0'] * 4,
         })
-    members = {'[Content_Types].xml': xml_bytes(types), '_rels/.rels': xml_bytes(relationships), '3D/3dmodel.model': xml_bytes(model), 'Metadata/model_settings.config': xml_bytes(settings), 'Metadata/project_settings.config': json.dumps(project_settings).encode(), 'Metadata/print_manifest.json': json.dumps({'bed_size_mm': bed_size, 'parts': manifest}, indent=2).encode()}
+    members = {'[Content_Types].xml': xml_bytes(types), '_rels/.rels': xml_bytes(relationships), '3D/3dmodel.model': xml_bytes(model), 'Metadata/model_settings.config': xml_bytes(settings), 'Metadata/project_settings.config': json.dumps(project_settings).encode(), MANIFEST: json.dumps({'bed_size_mm': bed_size, 'parts': manifest}, indent=2).encode()}
     with tempfile.NamedTemporaryFile(dir=path.parent, prefix='.'+path.name, delete=False) as stream:
         temporary = Path(stream.name)
     try:
@@ -208,8 +236,11 @@ def validate_print_project(path, stl_paths, *, plates=None):
     with zipfile.ZipFile(path) as archive:
         if archive.testzip():
             raise ValueError('Corrupt 3MF archive')
+        if MANIFEST not in archive.namelist():
+            raise ValueError(f'{path} was not written by this exporter; a slicer has probably saved over it. '
+                             'Rename that save to keep it, then regenerate the project.')
         model = ET.fromstring(archive.read('3D/3dmodel.model'))
-        manifest = json.loads(archive.read('Metadata/print_manifest.json'))
+        manifest = json.loads(archive.read(MANIFEST))
         config = ET.fromstring(archive.read('Metadata/model_settings.config'))
     assert model.get('unit') == 'millimeter'
     objects = model.find(tag('resources')).findall(tag('object'))
