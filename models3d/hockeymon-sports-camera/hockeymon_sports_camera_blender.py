@@ -1159,7 +1159,21 @@ def build_carrier(index):
         (-19, -7),
     )
     fuse(carrier, polygon_prism_z("Carrier foot", foot, FOOT_BOTTOM, FOOT_BOTTOM + 4.8))
+    # Carry the load beneath the PCB and outside the turntable. These ribs
+    # run from the camera face across the thin section under the board.
+    for sign in (-1, 1):
+        x0, x1 = sorted((sign * 11.5, sign * 18.5))
+        rib = box("Under-board rib", x0, x1, -11.5, 0.3, 4.7, 7.6)
+        if index:
+            cut(rib, cylinder("Turntable clearance", (0, 0), 14.5, 4, FOOT_BOTTOM + 0.3))
+        fuse(carrier, rib)
+        # Open the whole side behind each lower post to a nut driver.
+        x0, x1 = sorted((sign * 13.6, sign * 23))
+        cut(carrier, box("Lower screw access", x0, x1, -6.05, 25, 7.65, 14))
+    cut(carrier, box("PCB lower edge", -20, 20, -6.05, -3.35, 8.55, 13))
     cut(carrier, lens_cylinder("Motor body clearance", 17.8, -13, -5.1))
+    # Insert the populated board just above the foot, then lower it onto its seats.
+    cut(carrier, box("Raised actuator clearance", -11.6, 11.6, -13, -5.1, 28, 43.1))
     for x in (-CAMERA_PITCH / 2, CAMERA_PITCH / 2):
         for z in (CAMERA_Z - CAMERA_PITCH / 2, CAMERA_Z + CAMERA_PITCH / 2):
             post = cylinder("PCB seat", (x, z), 2.65, -CAMERA_BOARD_Y, 8.35)

@@ -184,7 +184,7 @@ def show_hardware():
         )
 
 
-def render(path, eye, focus, scale, annotate=None):
+def render(path, eye, focus, scale, annotate=None, *, clip_end=1000, background=0.14):
     scene = bpy.context.scene
     bpy.ops.object.camera_add(location=eye)
     camera = bpy.context.object
@@ -193,6 +193,7 @@ def render(path, eye, focus, scale, annotate=None):
     )
     camera.data.type = "ORTHO"
     camera.data.ortho_scale = scale
+    camera.data.clip_end = clip_end
     scene.camera = camera
     scene.render.engine = "BLENDER_WORKBENCH"
     shading = scene.display.shading
@@ -207,7 +208,7 @@ def render(path, eye, focus, scale, annotate=None):
     shading.show_specular_highlight = True
     shading.show_object_outline = False
     shading.background_type = "WORLD"
-    scene.world.color = (0.14, 0.14, 0.14)
+    scene.world.color = (background,) * 3
     scene.view_settings.view_transform = "Standard"
     scene.render.resolution_x = 1440
     scene.render.resolution_y = 1080
@@ -293,6 +294,37 @@ def render_spindle_section(parts, drive):
         focus,
         110,
         labels,
+    )
+
+
+def render_print_details(parts):
+    band = parts["middle_band"]
+    for obj in bpy.context.scene.objects:
+        obj.hide_render = obj != band
+    color(band, SHELL)
+    # Clip beyond the near wall so the opposite wall cannot hide the holes.
+    render(
+        model.GENERATED / "band_vents.png",
+        (-245, 20, 37),
+        (-100, 24.5, 24),
+        84,
+        clip_end=160,
+        background=0.025,
+    )
+
+    # Rear view of the bare prints, looking along the camera screw paths.
+    band.hide_render = True
+    for name, x in (("fixed_camera_carrier", 28), ("adjustable_camera_carrier", -28)):
+        carrier = parts[name]
+        carrier.hide_render = False
+        carrier.matrix_world = Matrix.Translation((x, 0, 0))
+        color(carrier, SHELL)
+    render(
+        model.GENERATED / "carrier_access.png",
+        (22, 160, 57),
+        (0, 0, 23),
+        110,
+        background=0.025,
     )
 
 
@@ -401,6 +433,7 @@ def main():
     eye = focus + pose.to_3x3() @ Vector((120, -61, 66))
     render(model.GENERATED / "lens_boot.png", eye, focus, 114)
     render_spindle_section(parts, drive)
+    render_print_details(parts)
 
 
 if __name__ == "__main__":

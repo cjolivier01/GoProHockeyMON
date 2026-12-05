@@ -52,6 +52,63 @@ def check_band_prints_unsupported(band):
         raise ValueError(f"Middle band needs supports under {area:.1f} mm² of overhang")
 
 
+def check_camera_mount_access(index, parts, pcb):
+    label = "adjustable" if index else "fixed"
+    pose = m.camera_transform(index)
+    frame = {label + " carrier": tree(parts[label + "_camera_carrier"])}
+    stack = {**frame, "lens housing": tree(parts[label + "_lens_housing"])}
+
+    def check_gauge(gauge, obstacles, context):
+        gauge.matrix_world = pose
+        clear(gauge, obstacles, context)
+        bpy.data.objects.remove(gauge, do_unlink=True)
+
+    # On the bench, slide the board forward 3.4 mm above its final height,
+    # then lower it between the four seats and the foot. Check the entire
+    # swept volumes with 0.025 mm between the PCB and its mating seats.
+    front = m.CAMERA_BOARD_Y + 0.025
+    for y_end, low, high in ((35, 12.3, 50.5), (front + 1.8, 8.9, 50.5)):
+        check_gauge(
+            m.box("PCB sweep", -19.1, 19.1, front, y_end, low, high),
+            frame,
+            "board installation",
+        )
+    for y_end, low in ((35, 20.1), (front, 16.7)):
+        check_gauge(
+            m.box("Lens and actuator sweep", -11.3, 11.3, -31, y_end, low, 42.7),
+            frame,
+            "populated board installation",
+        )
+
+    for x in (-17, 17):
+        for z in (11, 45):
+            # The rear driver envelope includes the M2 washer and nut.
+            for name, radius, y0, y1 in (
+                ("M2 shank", 1.0, -14, 0),
+                ("Front screwdriver", 2.0, -55, -12.48),
+                ("Rear nut driver", 3.0, front + 1.6, 40),
+            ):
+                gauge = m.cylinder(name, (x, z), radius, -y1, -y0)
+                gauge.data.transform(Matrix.Rotation(math.pi / 2, 4, "X"))
+                check_gauge(gauge, stack, label + " camera fastener access")
+
+    # The populated cartridge bolts to the printed tray or turntable from above.
+    pcb.matrix_world = pose
+    installed = {**stack, "PCB": tree(pcb)}
+    mounts = ((-10, 1), (10, 1)) if index else ((0, 0), (0, m.CLAMP_RADIUS))
+    for xy in mounts:
+        check_gauge(
+            m.cylinder("M3 shank", xy, 1.5, m.FOOT_BOTTOM - 0.1, 15),
+            installed,
+            "case mounting bolt",
+        )
+        check_gauge(
+            m.cylinder("M3 washer and driver", xy, 3.5, m.FOOT_BOTTOM + 4.825, 55),
+            installed,
+            "case mounting tool access",
+        )
+
+
 def check_cameras(parts, shell):
     pcb = m.box(
         "IMX477 PCB", -19.1, 19.1, m.CAMERA_BOARD_Y, m.CAMERA_BOARD_Y + 1.8, 8.9, 47.1
@@ -59,7 +116,6 @@ def check_cameras(parts, shell):
     lens = m.lens_cylinder(
         "Lens keepout", m.LENS_KEEP_OUT_RADIUS, m.LENS_FACE_Y - 3, m.CAMERA_BOARD_Y
     )
-    ribbon = m.box("CSI slack", -6.5, 6.5, -3.6, 8, 15.5, 24)
     stage, pinion = parts["yaw_turntable"], parts["yaw_pinion"]
     pinion_home = pinion.matrix_world.copy()
     bank = m.box(
@@ -81,6 +137,11 @@ def check_cameras(parts, shell):
     lower = {name: shell[name] for name in ("base", "middle_band")}
     for index, name in enumerate(("fixed_camera_carrier", "adjustable_camera_carrier")):
         carrier = parts[name]
+        check_camera_mount_access(index, parts, pcb)
+        # Allow the side-exiting ribbon to run 1 mm past the edge, bend back
+        # on a 3.5 mm radius, and return inboard along the rear of the PCB.
+        x0, x1 = (7, 23.8) if index else (-23.8, -7)
+        ribbon = m.box("CSI side exit and return bend", x0, x1, -3.95, 3.8, 21.5, 34.5)
         for step in range(-24, 25) if index else (0,):
             angle = step / 2
             pose = m.camera_transform(index, angle)
@@ -278,16 +339,21 @@ def check_electronics(parts, shell):
                 raise ValueError("Obstructed bottom inlet")
     if open_area < 910:
         raise ValueError("Insufficient bottom grille area")
-    # Every teardrop vent has a through path between the sink and ambient.
+    # Probe the pointed roof as well as the center. A circular or missing
+    # opening fails even if a ray on the vent axis reaches the heatsink.
+    wall = shell["middle_band"]
+    r = m.VENT_RADIUS
     for y in range(-7, 57, 7):
         for level in m.VENT_LEVELS:
-            if (
-                shell["middle_band"].ray_cast(
-                    (-104, y, level), Vector((1, 0, 0)), 10
-                )[0]
-                is not None
+            for dy, dz, open_path in (
+                (0, 0, True),
+                (0, 1.2 * r, True),
+                (-0.45 * r, 1.2 * r, False),
+                (0.45 * r, 1.2 * r, False),
             ):
-                raise ValueError("Blocked side exhaust")
+                hit = wall.ray_cast((-104, y + dy, level + dz), (1, 0, 0), 10)[0]
+                if (hit is None) != open_path:
+                    raise ValueError(f"Incorrect teardrop vent at Y={y}, Z={level}")
     plate = parts["io_plate"]
     fixed = {k: shell[k] for k in ("base", "middle_band")}
     for lift in range(0, 57, 2):
@@ -524,7 +590,7 @@ def main():
                     "TPU" if name.endswith("tpu_boot") else "PETG"
                 )
     print(
-        "Verified 17 parts on four material-specific plates, front worm drive and keyed spindle installation, bottom fan inlet and side exhaust, support-free band bores, mixed materials, TPU flange seating, focus and field clearance, both intact camera removal paths, left gear engagement and travel stops, "
+        "Verified 17 parts on four material-specific plates, front worm drive and keyed spindle installation, bottom fan inlet and side exhaust, support-free band bores, mixed materials, TPU flange seating, focus and field clearance, populated board installation, camera and foot bolt access, both intact camera removal paths, left gear engagement and travel stops, "
         "P3768 connectors and underboard airflow, sliding backplate and six through screws"
     )
 
