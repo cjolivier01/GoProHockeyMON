@@ -582,10 +582,14 @@ $(HOCKEYMOM_CAM_CASE_PLATE_RENDER): $(HOCKEYMOM_CAM_CASE_3MF) \
 # generator did not write, so it lacks the manifest named in common/print_3mf.py.
 # ZIP member names are stored uncompressed, which keeps this check cheap enough
 # to run for every goal. Rebuild such a project; the generator sets the save aside.
-ifneq ($(shell grep -qsF Metadata/print_manifest.json $(HOCKEYMON_SPORTS_3MF) || echo rebuild),)
+ifneq ($(shell LC_ALL=C grep -qsF Metadata/print_manifest.json $(HOCKEYMON_SPORTS_3MF) || echo rebuild),)
 .PHONY: $(HOCKEYMON_SPORTS_3MF)
 endif
 
+# These outputs are staged and validated before they are moved into place. Keep
+# existing peers, and a slicer's save, when GNU Make handles a failed or
+# interrupted grouped recipe.
+.PRECIOUS: $(HOCKEYMON_SPORTS_PRINTS)
 $(HOCKEYMON_SPORTS_PRINTS) &: $(HOCKEYMON_SPORTS_SOURCE) $(HOCKEYMON_SPORTS_DIR)/p3768_rear_io.py $(HOCKEYMON_CAMERA_CASE_SOURCE) common/print_3mf.py
 	$(RUN_BLENDER) --python $<
 
