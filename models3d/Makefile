@@ -578,6 +578,14 @@ $(HOCKEYMOM_CAM_CASE_PLATE_RENDER): $(HOCKEYMOM_CAM_CASE_3MF) \
 		--input "$(abspath $(HOCKEYMOM_CAM_CASE_3MF))" --output "$(abspath $@)"
 	$(PDF_PYTHON) -c "from pathlib import Path; path=Path('$@'); assert path.is_file() and path.stat().st_size > 0, f'Missing plate-overview render: {path}'"
 
+# A slicer that saves in place leaves a project newer than its sources that the
+# generator did not write, so it lacks the manifest named in common/print_3mf.py.
+# ZIP member names are stored uncompressed, which keeps this check cheap enough
+# to run for every goal. Rebuild such a project; the generator sets the save aside.
+ifneq ($(shell grep -qsF Metadata/print_manifest.json $(HOCKEYMON_SPORTS_3MF) || echo rebuild),)
+.PHONY: $(HOCKEYMON_SPORTS_3MF)
+endif
+
 $(HOCKEYMON_SPORTS_PRINTS) &: $(HOCKEYMON_SPORTS_SOURCE) $(HOCKEYMON_SPORTS_DIR)/p3768_rear_io.py $(HOCKEYMON_CAMERA_CASE_SOURCE) common/print_3mf.py
 	$(RUN_BLENDER) --python $<
 

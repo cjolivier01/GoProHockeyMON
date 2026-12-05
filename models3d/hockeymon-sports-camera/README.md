@@ -27,6 +27,8 @@ make -C models3d hockeymon-sports-camera-renderings
 
 The build writes `generated/hockeymon_sports_camera.3mf` and 17 individual watertight STLs in the same directory. The 3MF has four 250 × 255 mm plates and separate material slots for PETG and 95A TPU.
 
+A slicer such as Bambu Studio saves over the project it opened. The next build keeps such a save beside the project as `hockeymon_sports_camera.slicer-<date>-<time>.3mf`, with its printer, filament and support settings, and writes the generated project again. Use **Save Project As** to choose the name yourself.
+
 In Blender, open `hockeymon_sports_camera_blender.py` in the Text Editor of a scratch scene and choose **Run Script**. It replaces the scene objects and writes the same print files.
 
 | Plate | Material | Parts | Minimum footprint gap |

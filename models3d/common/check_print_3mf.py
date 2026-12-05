@@ -9,7 +9,8 @@ import unittest
 import xml.etree.ElementTree as ET
 import zipfile
 
-from print_3mf import PrintPlate, export_print_project, tag, validate_print_project
+from print_3mf import (MANIFEST, PrintPlate, export_print_project, is_slicer_save,
+                       set_aside_slicer_save, tag, validate_print_project)
 
 
 def write_tetra(path, width=20, depth=10, z=0):
@@ -72,6 +73,7 @@ class PrintProjectTests(unittest.TestCase):
                                      '--export-3mf',str(output),str(project)],
                                     cwd=root,capture_output=True,text=True,timeout=90)
             self.assertEqual(result.returncode,0,result.stdout+result.stderr)
+            self.assertTrue(is_slicer_save(output))
             with zipfile.ZipFile(output) as archive:
                 settings = json.loads(archive.read('Metadata/project_settings.config'))
                 config = ET.fromstring(archive.read('Metadata/model_settings.config'))
@@ -97,6 +99,32 @@ class PrintProjectTests(unittest.TestCase):
             valid.write_bytes(valid.read_bytes()[:-1])
             with self.assertRaisesRegex(ValueError,'Invalid binary STL'):
                 export_print_project(project,[valid])
+
+    def test_slicer_save_is_reported_and_set_aside(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            parts = [write_tetra(root/'part.stl')]
+            project = export_print_project(root/'print.3mf', parts)
+            self.assertFalse(is_slicer_save(project))
+            self.assertFalse(is_slicer_save(root/'missing.3mf'))
+            self.assertIn(f'grep -qsF {MANIFEST} ', Path(__file__).parents[1].joinpath('Makefile').read_text())
+            self.assertIsNone(set_aside_slicer_save(project))
+            self.assertTrue(project.is_file())
+            # Slicers rebuild the package when they save and keep only their own members.
+            with zipfile.ZipFile(project) as archive:
+                members = {name: archive.read(name) for name in archive.namelist() if name != MANIFEST}
+            with zipfile.ZipFile(project, 'w') as archive:
+                for name, data in members.items():
+                    archive.writestr(name, data)
+            saved = project.read_bytes()
+            with self.assertRaisesRegex(ValueError, 'slicer has probably saved over it'):
+                validate_print_project(project, parts)
+            kept = set_aside_slicer_save(project)
+            self.assertRegex(kept.name, r'^print\.slicer-\d{8}-\d{6}\.3mf$')
+            self.assertEqual(kept.read_bytes(), saved)
+            self.assertFalse(project.exists())
+            project.write_bytes(b'interrupted save')
+            self.assertTrue(is_slicer_save(project))
 
 
 if __name__ == '__main__':
