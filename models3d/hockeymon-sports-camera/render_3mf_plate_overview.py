@@ -11,9 +11,9 @@ overview = importlib.util.module_from_spec(spec)
 sys.modules[spec.name] = overview
 spec.loader.exec_module(overview)
 
-overview.PLATE_DEPTH = 255.0
-overview.PLATE_STRIDE_Y = 306.0
-overview.BED_EXCLUDE_SIZE = None
+overview.PLATE_SIZE = overview.PLATE_DEPTH = 256.0
+overview.PLATE_STRIDE_X = overview.PLATE_STRIDE_Y = overview.PLATE_SIZE * 1.2
+overview.BED_EXCLUDE_SIZE = (18.0, 28.0)
 overview.PROJECT_TITLE = "HOCKEYMON SPORTS CAMERA"
 overview.PROJECT_NOTICE = "17 PARTS  /  THREE PETG PLATES  /  ONE TPU PLATE"
 overview.MATERIAL_LEGEND = (
