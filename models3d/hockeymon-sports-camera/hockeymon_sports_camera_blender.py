@@ -57,7 +57,16 @@ BAND_TOP = 44.0
 RIM = 49.5
 TOP = 54.0
 BAND_SETBACK = 1.0
-POST_END = 42.5
+# Distances are from the outside of the tray. Screw length is under the head.
+SCREW_SEAT_Z = 3.25
+CASE_SCREW_LENGTH = 40.0
+POST_END = SCREW_SEAT_Z + CASE_SCREW_LENGTH - 5.25
+POST_PILOT_DEPTH = 6.1
+# Three short channels locate the straight band walls in both horizontal axes.
+# Local +X points into the case and local Y runs along each channel.
+BAND_SEATS = ((-102, 24, 0), (102, 24, 180), (58, 87, -90))
+SEAT_CLEARANCE = 0.30
+SEAT_DEPTH = 1.5
 CASE_SCREWS = ((3.5, -91), (95.9, -26), (93, 76), (16, 78), (-96.1, 62), (-95.5, -26))
 # Each sleeve joins the inside of the band via a short radial web.
 SLEEVE_DIRECTIONS = ((0, -1), (1, 0), (1, 0), (0, 1), (-1, 0), (-1, 0))
@@ -87,6 +96,12 @@ GLASS_FRONT = GLASS_BACK - 2.0
 # P3768 A04 fabrication drill coordinates, measured from the PCB's left/I/O
 # edges in NVIDIA's top view. Use the four developer-kit stand holes.
 IO_FACE = 86.0
+# The right track fits between the PCB edge and the rear lid post.
+IO_WINDOW = (-93.0, 8.85)
+IO_TRACK_DEPTH = 4.4
+IO_TAB_THICKNESS = 2.8
+IO_SLIDE_CLEARANCE = 0.30  # Per face, including each groove root.
+IO_TRACK_WALL = 2.0
 BOARD_RIGHT = 8.0
 BOARD_REAR = IO_FACE - 1.65
 BOARD_XY = (BOARD_RIGHT - 100, BOARD_RIGHT, BOARD_REAR - 79, BOARD_REAR)
@@ -519,6 +534,27 @@ def build_boot(index, yaw=0, installed=False):
     return boot
 
 
+def add_band_seats(shell, seam, inverted=False):
+    # Extrude the U-section across a straight stretch of wall. The feet grow
+    # out of the rolled shell at printable slopes, in either print orientation.
+    outer = BAND_SETBACK - SEAT_CLEARANCE
+    inner = BAND_SETBACK + WALL + SEAT_CLEARANCE
+    profile = [
+        (1.2, -2.8), (4.25, -2.8),
+        (inner + 1.8, 0), (inner + 1.8, SEAT_DEPTH),
+        (inner + 0.35, SEAT_DEPTH), (inner, SEAT_DEPTH - 0.35), (inner, 0),
+        (outer, 0), (outer, SEAT_DEPTH - 0.35), (outer - 0.35, SEAT_DEPTH),
+        (outer - 1.8, SEAT_DEPTH), (outer - 1.8, 0),
+    ]
+    for x, y, angle in BAND_SEATS:
+        seat = cross_section("Band locating channel", profile, -14, 14)
+        pose = Matrix.Translation((x, y, seam)) @ Matrix.Rotation(math.radians(angle), 4, "Z")
+        if inverted:
+            pose = pose @ Matrix.Rotation(math.pi, 4, "X")
+        seat.matrix_world = pose
+        fuse(shell, seat)
+
+
 def build_base():
     body = body_plan()
     levels = [0, 0.8, 1.6, 2.4, 3.2, 4, 4.8, 5.6, 6.4, 7.2, 7.6, LOWER_SEAM]
@@ -562,7 +598,7 @@ def build_base():
     for xy in CASE_SCREWS:
         fuse(base, cylinder("Lower screw seat", xy, 4.3, FLOOR - 0.3, LOWER_SEAM))
         cut(base, cylinder("M3 through", xy, 1.72, -1, LOWER_SEAM + 1))
-        cut(base, cylinder("Recessed socket head", xy, 3.05, -1, 3.25))
+        cut(base, cylinder("Recessed socket head", xy, 3.05, -1, SCREW_SEAT_Z))
     for xy in BOARD_HOLES:
         # Component-side keepouts near the fan header restrict the tip.
         fuse(base, cylinder("P3768 standoff foot", xy, 4.1, FLOOR - 0.2, STAND_TOP - 8))
@@ -607,6 +643,7 @@ def build_base():
         cut(base, polygon_prism_z("Bottom intake slot", loop, -0.2, FLOOR + 0.2))
     for xy in FEET:
         cut(base, cylinder("Rubber foot locator", xy, 7.2, -0.3, 0.35))
+    add_band_seats(base, LOWER_SEAM)
     return base
 
 
@@ -654,8 +691,6 @@ def build_band():
     for index in (0, 1):
         fuse(band, socket_lip(index, LOWER_SEAM - 0.4, BAND_TOP + 0.4))
         cut_boot_socket(band, index)
-    for xy in CASE_SCREWS:
-        cut(band, cylinder("Lid post socket", xy, 3.82, POST_END - 0.10, BAND_TOP + 1))
     # Every sideways bore ends in a 45 degree roof, so the band prints upright
     # without supports even when the slicer has them enabled.
     for y in range(-7, 57, 7):
@@ -677,11 +712,23 @@ def build_band():
             "4 x 10 x 4 lip seal pocket", 5.0, PORT_FACE - 0.3, PORT_FACE + 4.05
         ),
     )
-    cut(band, box("Panel window", -93, 10.5, 81.7, 88, LOWER_SEAM - 0.5, BAND_TOP + 1))
-    cut(
-        band,
-        box("Slide grooves", -95, 12.5, 83.05, 85.45, LOWER_SEAM - 0.5, BAND_TOP + 1),
-    )
+    # Build each track across the curved rear corner before cutting its slot.
+    # Both retaining walls and the web behind the root have two full mm.
+    groove_inner = IO_FACE - IO_TAB_THICKNESS - IO_SLIDE_CLEARANCE
+    groove_outer = IO_FACE + IO_SLIDE_CLEARANCE
+    left, right = IO_WINDOW
+    for edge, outward in ((left, -1), (right, 1)):
+        root = edge + outward * IO_TRACK_DEPTH
+        end = root + outward * IO_TRACK_WALL
+        xs = sorted((edge, end))
+        fuse(band, box("Rear track stock", *xs, groove_inner - IO_TRACK_WALL,
+                       groove_outer + IO_TRACK_WALL, LOWER_SEAM, BAND_TOP))
+    cut(band, box("Panel window", left, right, groove_inner - IO_TRACK_WALL - 1,
+                  groove_outer + IO_TRACK_WALL + 1, LOWER_SEAM - 1, BAND_TOP + 1))
+    cut(band, box("Backplate tracks", left - IO_TRACK_DEPTH, right + IO_TRACK_DEPTH,
+                  groove_inner, groove_outer, LOWER_SEAM - 1, BAND_TOP + 1))
+    for xy in CASE_SCREWS:
+        cut(band, cylinder("Lid post socket", xy, 3.82, POST_END - 0.10, BAND_TOP + 1))
     cut(band, box("Power lead exit", 24, 30, 81.7, 88, BAND_TOP - 6, BAND_TOP + 1))
     cut(band, box("Trim lower seam", -140, 140, -130, 130, 0, LOWER_SEAM))
     cut(band, box("Trim upper seam", -140, 140, -130, 130, BAND_TOP, TOP + 1))
@@ -730,7 +777,7 @@ def build_lid():
     for xy in CASE_SCREWS:
         cut(
             lid,
-            cylinder("Downward M3 insert", xy, 2.05, POST_END - 0.1, POST_END + 6.1),
+            cylinder("Downward M3 insert", xy, 2.05, POST_END - 0.1, POST_END + POST_PILOT_DEPTH),
         )
     cut(
         lid,
@@ -740,6 +787,7 @@ def build_lid():
     )
     for xy in HATCH_SCREWS:
         cut(lid, cylinder("Hatch M3 insert", xy, M3_INSERT_PILOT / 2, TOP - 3.65, TOP + 0.2))
+    add_band_seats(lid, BAND_TOP, inverted=True)
     return lid
 
 
@@ -749,23 +797,17 @@ def port_profile(points):
 
 
 def build_io_plate():
-    left, right = -92.75, 10.25
+    left, right = IO_WINDOW
     back, face = IO_FACE - 1.35, IO_FACE
+    # Coplanar exterior faces put both rectangular tabs directly on the bed.
+    # Thicken only the strips outside the PCB and connector envelope.
+    tip_left = left - IO_TRACK_DEPTH + IO_SLIDE_CLEARANCE
+    tip_right = right + IO_TRACK_DEPTH - IO_SLIDE_CLEARANCE
+    tab_back = face - IO_TAB_THICKNESS
     outline = [
-        (left - 1.95, 83.32),
-        (left + 0.25, 83.32),
-        (left + 0.25, back),
-        (right - 0.25, back),
-        (right - 0.25, 83.32),
-        (right + 1.95, 83.32),
-        (right + 1.95, 83.7),
-        (right + 0.42, 85.15),
-        (right, 85.15),
-        (right, face),
-        (left, face),
-        (left, 85.15),
-        (left - 0.42, 85.15),
-        (left - 1.95, 83.7),
+        (tip_left, tab_back), (left + 0.45, tab_back), (left + 0.45, back),
+        (right - 0.45, back), (right - 0.45, tab_back), (tip_right, tab_back),
+        (tip_right, face), (tip_left, face),
     ]
     plate = polygon_prism_z(
         "P3768 I/O plate", outline, LOWER_SEAM + 0.15, BAND_TOP - 0.2

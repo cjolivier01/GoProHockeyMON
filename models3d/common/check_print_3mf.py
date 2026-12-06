@@ -36,6 +36,8 @@ class PrintProjectTests(unittest.TestCase):
                 config = json.loads(archive.read('Metadata/project_settings.config'))
                 self.assertEqual(config['printer_settings_id'], '')
                 self.assertNotIn('printer_model', config)
+                self.assertEqual(config['flush_multiplier'], ['1'])
+                self.assertEqual(len(config['flush_volumes_matrix']), len(config['filament_colour']) ** 2)
                 model = ET.fromstring(archive.read('3D/3dmodel.model'))
                 items = model.find(tag('build')).findall(tag('item'))
                 centers = [list(map(float, item.get('transform').split()))[9:11] for item in items]

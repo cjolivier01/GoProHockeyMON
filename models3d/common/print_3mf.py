@@ -231,7 +231,8 @@ def export_print_project(path, stl_paths, bed_size=(250.0, 255.0), *,
             'different_settings_to_system': [''] * 4, 'inherits_group': [''] * 4,
             'filament_settings_id': ['', ''], 'filament_ids': ['', ''],
             'filament_colour': ['#225978', '#C46A38'], 'filament_type': ['PETG', 'TPU'],
-            'filament_is_support': ['0', '0'], 'flush_multiplier': ['1', '1'],
+            'filament_is_support': ['0', '0'],
+            # Studio expects one purge matrix per physical nozzle.
             'flush_volumes_matrix': ['0'] * 4,
         })
         if bambu_printer_model:
