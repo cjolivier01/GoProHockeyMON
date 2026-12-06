@@ -31,6 +31,86 @@ def clear(obj, obstacles, context, lift=0):
             raise ValueError(f"{obj.name} hits {label} during {context}")
 
 
+def surface(mesh, point, direction):
+    hit = mesh.ray_cast(point, direction)[0]
+    if hit is None:
+        raise ValueError(f"Missing surface from {tuple(point)} toward {tuple(direction)}")
+    return hit
+
+
+def check_backplate_tracks(plate, shell):
+    band = shell["middle_band"]
+    # The tray and lid close both vertical ends of the installed slide.
+    for x in (-90, -40, 6):
+        for name, z, dz in (("base", m.LOWER_SEAM + 1, -1), ("lid", m.BAND_TOP - 1, 1)):
+            direction = Vector((0, 0, dz))
+            # Start in solid plate below/above all connector openings.
+            edge = surface(plate, (x, m.IO_FACE - 0.6, z), direction)
+            stop = surface(shell[name], edge, direction)
+            assert 0.10 < (stop - edge).dot(direction) < 0.30, "Uncaptured plate end"
+    mid_y = m.IO_FACE - m.IO_TAB_THICKNESS / 2
+    for edge, outward in zip(m.IO_WINDOW, (-1, 1)):
+        for z in (m.LOWER_SEAM + 0.5, 26, m.BAND_TOP - 0.5):
+            root = surface(band, (edge, mid_y, z), (outward, 0, 0))
+            back = surface(band, root + Vector((0.01 * outward, 0, 0)), (outward, 0, 0))
+            assert abs(back.x - root.x) >= 1.99, "Thin web behind track"
+            tip = surface(plate, root, (-outward, 0, 0))
+            assert (tip.x - edge) * outward >= 4.0, "Insufficient tab engagement"
+            assert 0.25 < abs(tip.x - root.x) < 0.35, "Incorrect groove end clearance"
+            for x in (edge + 0.15 * outward, tip.x - 0.15 * outward):
+                point = (x, mid_y, z)
+                tab_faces = []
+                for side in (-1, 1):
+                    direction = Vector((0, side, 0))
+                    tab = surface(plate, point, direction)
+                    jaw = surface(band, point, direction)
+                    assert 0.25 < (jaw.y - tab.y) * side < 0.35, "Incorrect sliding fit"
+                    outside = surface(band, jaw + 0.01 * direction, direction)
+                    assert abs(outside.y - jaw.y) >= 1.99, "Thin track wall"
+                    tab_faces.append(tab.y)
+                assert tab_faces[1] - tab_faces[0] >= 2.79, "Thin backplate tab"
+
+
+def check_band_seats(shell):
+    band = shell["middle_band"]
+    for name, z, up in (("base", m.LOWER_SEAM, 1), ("lid", m.BAND_TOP, -1)):
+        for x, y, angle in m.BAND_SEATS:
+            rotation = Matrix.Rotation(math.radians(angle), 3, "Z")
+            inward = rotation @ Vector((1, 0, 0))
+            vertical = Vector((0, 0, up))
+            for along in (-12, 0, 12):
+                offset = Vector((m.BAND_SETBACK + m.WALL / 2, along, 0))
+                center = Vector((x, y, z)) + rotation @ offset
+                probe = center + vertical * 0.6
+                floor = surface(shell[name], probe, -vertical)
+                assert abs(floor.z - z) < 0.02, "Incorrect channel floor"
+                for direction in (-inward, inward):
+                    rim = surface(shell[name], probe, direction)
+                    wall = surface(band, probe, direction)
+                    assert 0.25 < (rim - wall).dot(direction) < 0.35, "Incorrect band seat fit"
+                    above = rim + direction * 0.8 + vertical * 3
+                    top = surface(shell[name], above, -vertical)
+                    assert (top.z - z) * up >= 1.49, "Shallow band seat"
+
+
+def check_case_screws(shell):
+    for x, y in m.CASE_SCREWS:
+        # Probe the annular bearing faces and the blind end on the screw axis.
+        up = (0, 0, 1)
+        seat = surface(shell["base"], (x + 2.4, y, -1), up).z
+        post = surface(shell["lid"], (x + 2.4, y, m.LOWER_SEAM), up).z
+        end = surface(shell["lid"], (x, y, m.LOWER_SEAM), up).z
+        tip = seat + m.CASE_SCREW_LENGTH
+        assert seat >= 3, "Socket head projects below the tray"
+        assert tip - post >= 4.5 and end - tip >= 0.6, "Incorrect case screw length"
+        head = m.cylinder("M3 socket head", (x, y), 2.75, seat - 3, seat - 0.01)
+        shank = m.cylinder("M3 screw shank", (x, y), 1.5, seat, tip)
+        clear(head, shell, "recessed head fit")
+        clear(shank, shell, "bottom-to-top screw path")
+        for gauge in (head, shank):
+            bpy.data.objects.remove(gauge, do_unlink=True)
+
+
 def check_band_prints_unsupported(band):
     """Upright on the bed, no band surface may be shallow enough to draw supports."""
     lands = [m.camera_transform(index).inverted() for index in (0, 1)]
@@ -363,6 +443,8 @@ def check_electronics(parts, shell):
         clear(plate, fixed, "backplate insertion", lift)
         clear(board, fixed, "board insertion", lift)
         clear(sink, fixed, "inverted cooler insertion", lift)
+    clear(plate, {"lid": shell["lid"]}, "backplate top clearance")
+    check_backplate_tracks(tree(plate), shell)
     clear(board, {"plate": tree(plate)}, "PCB rear edge")
     for name, depth, points in m.PORT_PROFILES:
         nose = m.cross_section(
@@ -375,13 +457,6 @@ def check_electronics(parts, shell):
     for lift in (0.025, 5, 14, 26, 48):
         clear(pack, fixed, "battery removal", lift)
         clear(parts["battery_bar"], fixed, "hold-down removal", lift)
-    for xy in m.CASE_SCREWS:
-        # M3 fastener enters at the counterbore shoulder. The sleeve and
-        # boss must admit the shank to the selected insert's lower face.
-        rod = m.cylinder("M3 screw", xy, 1.5, 3.26, m.POST_END + 0.1)
-        clear(rod, shell, "bottom-to-top screw path")
-        tip = 3.25 + 45
-        assert m.POST_END + 4 < tip < m.POST_END + 7
 
 
 def check_worm_drive(parts, shell):
@@ -575,6 +650,8 @@ def main():
         "lid seating",
         0.025,
     )
+    check_band_seats(shell)
+    check_case_screws(shell)
     check_band_prints_unsupported(parts["middle_band"])
     check_mount_and_m3(parts)
     check_cameras(parts, shell)
@@ -600,7 +677,7 @@ def main():
                 )
     print(
         "Verified 17 parts on four material-specific plates, front worm drive and keyed spindle installation, bottom fan inlet and side exhaust, support-free band bores, mixed materials, TPU flange seating, focus and field clearance, populated board installation, camera and foot bolt access, both intact camera removal paths, left gear engagement and travel stops, "
-        "P3768 connectors and underboard airflow, sliding backplate and six through screws"
+        "P3768 connectors and underboard airflow, reinforced backplate tracks, tray and lid locating channels and six 40 mm through screws"
     )
 
 
