@@ -80,13 +80,16 @@ SEAT_CLEARANCE = 0.30
 SEAT_DEPTH = 1.5
 CASE_SCREWS = ((3.5, -91), (95.9, -26), (93, 76), (16, 78), (-96.1, 62), (-95.5, -26))
 # Dropping a post to POST_END is what lets the 40 mm screw thread a whole
-# 8 mm insert. Five posts have the room. The sixth would run down the side
-# of the controller board at 0.5 mm, inside the seating play, so it keeps
-# its original length and its screw takes 5.25 mm of the same insert.
-BOARD_EDGE_SCREW = (-96.1, 62)
+# 8 mm insert. Four posts have the room. Two do not: one would run down the
+# side of the controller board at 0.5 mm, inside the seating play, and the
+# other sits where the band's outer skin is already just 0.37 mm outside
+# its socket, so dropping it would stretch that sub-bead wall from 6 mm to
+# 9 mm of height on a weather-sealed surface. Both keep their original
+# length, and their screws take 5.25 mm of the same 8 mm insert.
+SHALLOW_POST_SCREWS = ((-96.1, 62), (95.9, -26))
 SHALLOW_POST_END = 38.0
 POST_ENDS = tuple(
-    SHALLOW_POST_END if xy == BOARD_EDGE_SCREW else POST_END for xy in CASE_SCREWS
+    SHALLOW_POST_END if xy in SHALLOW_POST_SCREWS else POST_END for xy in CASE_SCREWS
 )
 DEEPEST_POST = min(POST_ENDS)
 # Each sleeve joins the inside of the band via a short radial web.
@@ -613,7 +616,7 @@ def build_base():
     fuse(base, cylinder("Thrust land", CAMERA_PIVOTS[1], 8.2, 2.0, STAGE_Z))
     # The deleted pinion used to set the wheel's height. Carry the journal
     # boss up to the wheel instead: it seats the wheel 0.15 mm under its
-    # running height and lengthens the spindle bearing from 3.4 to 13.6 mm,
+    # running height and lengthens the spindle bearing from 3.4 to 13.5 mm,
     # which is most of what keeps the mesh from being pushed open.
     fuse(base, cylinder("Idler journal boss", IDLER_XY, 5.0, FLOOR - 0.3, WHEEL_Z - 0.15))
     receiver(

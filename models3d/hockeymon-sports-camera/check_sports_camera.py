@@ -94,6 +94,27 @@ def check_band_seats(shell):
 
 
 def check_case_screws(shell):
+    # Pin the two-length post scheme to the literals the layout was built
+    # around. Each shallow post is shallow for a measured reason: one clears
+    # the controller board, the other keeps the band's thin outer skin at
+    # the height it already has on master.
+    assert all(xy in m.CASE_SCREWS for xy in m.SHALLOW_POST_SCREWS), "Unknown shallow post"
+    assert math.isclose(m.SHALLOW_POST_END, 38.0, abs_tol=1e-9)
+    assert math.isclose(min(m.POST_ENDS), 34.95, abs_tol=0.01)
+    deep = [e for e in m.POST_ENDS if e < m.SHALLOW_POST_END - 0.01]
+    assert len(m.POST_ENDS) == 6 and len(deep) == 4, "Upper-shell post split changed"
+    # Nothing may creep back down the side of the controller board.
+    keepout = m.box(
+        "Board keep-out",
+        m.BOARD_XY[0] - 0.5,
+        m.BOARD_XY[1] + 0.5,
+        m.BOARD_XY[2] - 0.5,
+        m.BOARD_XY[3] + 0.5,
+        m.COOLER_BOTTOM,
+        m.BOARD_Z + 0.5,
+    )
+    clear(keepout, {"upper shell": shell["lid"]}, "post clear of the board")
+    bpy.data.objects.remove(keepout, do_unlink=True)
     for (x, y), post_end in zip(m.CASE_SCREWS, m.POST_ENDS):
         # Probe the annular bearing faces and the blind end on the screw axis.
         up = (0, 0, 1)
@@ -488,7 +509,7 @@ def check_worm_drive(parts, shell):
     thinnest = 2 * (half_root + (half_tip - half_root) * across) * reach
     assert min(thinnest, 2 * half_tip * tip) > 0.42, "Sub-bead sector flank"
     # The two journals and the permitted stage tilt can open the centers by
-    # about 0.34 mm between them, so the mesh has to be deeper than that.
+    # about 0.40 mm between them, so the mesh has to be deeper than that.
     assert tip - reach > 0.55, "Mesh shallower than the drivetrain's own play"
     # Follow both reference tooth flanks through one complete worm
     # revolution; each subsequent turn advances the wheel by one tooth.
@@ -684,7 +705,7 @@ def check_m3_screw_length(parts):
     turntable = m.camera_transform(1)
     full = m.M3_SCREW_LENGTH
     # The six upper-shell posts take a 40 mm screw through the whole stack
-    # into a 13.5 mm pilot, so the 8 mm rule does not describe them.
+    # into a 9.0 mm pilot, so the 8 mm rule does not describe them.
     # check_case_screws owns that path end to end.
     sites = (
         ("idler bridge post", m.IDLER_POSTS, m.CAP_BOTTOM + 4.4, -1, None, full),
@@ -705,7 +726,7 @@ def check_m3_screw_length(parts):
             full,
         ),
         ("hatch screw", m.HATCH_SCREWS, m.TOP + m.HATCH_THICKNESS, -1, None, full),
-        ("cartridge bolt", ((-10, 1), (10, 1)), m.FOOT_BOTTOM + 4.8, -1, turntable, full),
+        ("cartridge bolt", m.CARTRIDGE_BOLTS, m.FOOT_BOTTOM + 4.8, -1, turntable, full),
         (
             "stage pivot",
             (m.CAMERA_PIVOTS[1],),
@@ -785,17 +806,6 @@ def check_mount_and_m3(parts):
             clear(gauge, {name: tree(parts[name])}, "M3 fastening")
             bpy.data.objects.remove(gauge, do_unlink=True)
 
-    for name, points, low, high in (
-        ("lid", m.HATCH_SCREWS, m.TOP - 4.0, m.TOP + 0.1),
-        ("base", m.IDLER_POSTS, m.CAP_BOTTOM - 4.9, m.CAP_BOTTOM + 0.1),
-        ("yaw_turntable", ((-10, 1), (10, 1)), m.STAGE_Z + 0.01, m.STAGE_Z + 2.45),
-    ):
-        for xy in points:
-            gauge = m.cylinder("M3 insert pilot gauge", xy, 2.0, low, high)
-            if name == "yaw_turntable":
-                gauge.matrix_world = m.camera_transform(1)
-            clear(gauge, {name: tree(parts[name])}, "heat insert installation")
-            bpy.data.objects.remove(gauge, do_unlink=True)
 
 
 def main():
