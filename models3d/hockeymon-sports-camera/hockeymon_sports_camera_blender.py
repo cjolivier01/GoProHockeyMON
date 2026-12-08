@@ -583,8 +583,10 @@ def build_base():
     receiver(base, "Fixed carrier clamp", clamp.xy, 4.5, FOOT_BOTTOM, 4.1, 5.2)
     # The +X station appears on the left when the lenses face up in plan.
     # Sink the floor the two cartridge bolt tips sweep over, then stand the
-    # thrust land back up in it. A full M3 x 8 runs clear of the tray at
-    # every yaw angle instead of stopping 0.4 mm above it.
+    # thrust land back up in it. A full M3 x 8 clears the tray by 1.6 mm at
+    # every yaw angle rather than the bare 0.4 mm the plain floor leaves,
+    # which is less than the length tolerance on the screw itself. The
+    # annulus keeps 2.2 mm of the 3.4 mm sealed floor.
     cut(base, cylinder("Cartridge bolt relief", CAMERA_PIVOTS[1], 11.8, 2.2, FLOOR + 0.1))
     fuse(base, cylinder("Thrust land", CAMERA_PIVOTS[1], 8.2, 2.0, STAGE_Z))
     # Nothing rides on the idler boss now that the brass wheel drives the
@@ -814,7 +816,9 @@ def build_lid():
     # The 4.5 mm roof alone leaves an M3 x 8 standing on the blind end, so
     # hang a short sleeve below each pilot in the space between the cameras.
     # The lid prints roof down, which turns a flat blind end into a ceiling
-    # the slicer fills with support inside the pilot. Close it at 45 degrees.
+    # the slicer fills with support inside the pilot. Close it at 45 degrees
+    # and run the cone all the way to a point: a sliced coupon showed even a
+    # 0.9 mm flat at the apex still draws support down the whole bore.
     cone = M3_INSERT_PILOT / 2
     for xy in HATCH_SCREWS:
         fuse(lid, cylinder("Hatch insert sleeve", xy, 3.3, HATCH_INSERT_FLOOR - 0.3, RIM + 0.2))
@@ -823,8 +827,8 @@ def build_lid():
             loft(
                 "Hatch M3 insert",
                 [
-                    (ring(xy, 0.45), HATCH_INSERT_FLOOR),
-                    (ring(xy, cone), HATCH_INSERT_FLOOR + cone - 0.45),
+                    (ring(xy, 0.02), HATCH_INSERT_FLOOR),
+                    (ring(xy, cone), HATCH_INSERT_FLOOR + cone - 0.02),
                     (ring(xy, cone), TOP + 0.2),
                 ],
             ),
