@@ -69,6 +69,10 @@ M3_SHORT_INSERT_LENGTH = 5.0
 # The fixed camera carrier has 10 mm under its head, so it keeps the longer
 # screw it has on master: an M3 x 8 would bite only 2.7 mm there.
 FIXED_CARRIER_SCREW_LENGTH = 10.0
+# The idler bridge and the battery bar stand on 16 mm pilots, cut that deep
+# so a longer screw could be used. Use it: an M3 x 8 bites 3.1 and 3.5 mm
+# there, well under the 1.5 x diameter the rest of the case holds to.
+LONG_SCREW_LENGTH = 12.0
 WASHER_THICKNESS = 0.5
 SCREW_SEAT_Z = 3.25
 CASE_SCREW_LENGTH = 40.0

@@ -664,10 +664,9 @@ def check_shell_walls(parts):
     """
     lid, band = tree(parts["lid"]), tree(parts["middle_band"])
 
-    def wall(volume, xy, z, bore):
-        """Material outside a bore of radius `bore` at (xy, z)."""
+    def wall(volume, origin, bore):
+        """Material outside a bore of radius `bore` at a world point."""
         thinnest = None
-        origin = Vector((xy[0], xy[1], z))
         for step in range(72):
             # Offset the fan so it does not land on the bore polygon's own
             # vertices, where a ray can slip between two faces.
@@ -688,17 +687,14 @@ def check_shell_walls(parts):
                 thinnest = span if thinnest is None else min(thinnest, span)
         return thinnest
 
-    def profile(volume, xy, low, high, bore):
+    def profile(volume, xy, low, high, bore, pose=None):
         """Sample the whole run, blind end included."""
         steps = max(2, math.ceil((high - low) / 0.4))
-        return [
-            w
-            for w in (
-                wall(volume, xy, low + (high - low) * i / steps, bore)
-                for i in range(steps + 1)
-            )
-            if w is not None
-        ]
+        points = []
+        for i in range(steps + 1):
+            point = Vector((xy[0], xy[1], low + (high - low) * i / steps))
+            points.append(pose @ point if pose is not None else point)
+        return [w for w in (wall(volume, pt, bore) for pt in points) if w is not None]
 
     for xy, end in zip(m.CASE_SCREWS, m.POST_ENDS):
         bores = profile(
@@ -725,15 +721,29 @@ def check_shell_walls(parts):
                 f"Sub-bead band socket at {xy} grew to {m.BAND_TOP - end:.2f} mm"
             )
 
+    # Every heat-set insert needs a boss around it that the printer can
+    # actually lay down. The cartridge bosses are the thinnest at 1.40 mm;
+    # the usual guidance is two bead widths more, so this is the floor, not
+    # a target.
+    volumes = {name: tree(obj) for name, obj in parts.items()}
+    for label, points, mouth, direction, pose, length, holder in insert_sites():
+        for xy in points:
+            low, high = sorted((mouth + direction * 0.3, mouth + direction * (length - 0.3)))
+            walls = profile(
+                volumes[holder], xy, low, high, m.M3_INSERT_PILOT / 2, pose
+            )
+            assert walls, f"{label} at {xy} has no insert pocket to measure"
+            assert min(walls) > 1.1, (
+                f"{label} at {xy} leaves {min(walls):.2f} mm around its insert"
+            )
 
-def check_insert_pockets(parts):
-    """Each M3 pilot must swallow the insert the README promises it takes.
 
-    Gauged with a Ø4.0 cylinder from the mouth of the pocket, allowing
-    0.05 mm at each end. Three sites are too shallow for the 8 mm insert the
-    rest are built around, five pilots across three rows, and take the 5 mm
-    short insert; nothing is allowed
-    to ask for less than that. See the fastener table in the README.
+def insert_sites():
+    """Every M3 heat-insert pocket: where it opens, which way, how long.
+
+    Five pilots across three rows are too shallow for the 8 mm insert the
+    rest are built around and take the 5 mm short insert. Nothing is
+    allowed to ask for less. See the fastener table in the README.
     """
     clamp = (m.camera_transform(0) @ Vector((0, m.CLAMP_RADIUS, 0))).xy
     turntable = m.camera_transform(1)
@@ -768,8 +778,18 @@ def check_insert_pockets(parts):
         ("upper shell post", (xy,), end, 1, None, full, "lid")
         for xy, end in zip(m.CASE_SCREWS, m.POST_ENDS)
     ]
+    return sites
+
+
+def check_insert_pockets(parts):
+    """Each M3 pilot must swallow the insert the README promises it takes.
+
+    Gauged with a Ø4.0 cylinder from the mouth of the pocket, allowing
+    0.05 mm at each end.
+    """
     import hockeymom_cam_case_blender as original
 
+    sites = insert_sites()
     volumes = {name: tree(obj) for name, obj in parts.items()}
     for label, points, mouth, direction, pose, length, holder in sites:
         assert length >= m.M3_SHORT_INSERT_LENGTH, f"{label} asks for a shorter insert"
@@ -796,11 +816,13 @@ def check_insert_pockets(parts):
 
 
 def check_m3_screw_length(parts):
-    """Every M3 heat-insert pilot must swallow a complete M3 x 8 screw.
+    """Every M3 heat-insert pilot must swallow the screw it is given.
 
-    The gauge starts at the bare bearing face of the head and takes no credit
-    for the washer that would lift it, so each site keeps a real margin. The
-    stage pivot is the single documented exception: see M3_PIVOT_SCREW_LENGTH.
+    The gauge starts at the bare bearing face of the head and takes no
+    credit for the washer that would lift it, so each site keeps a real
+    margin. Two sites are measured from the washer instead, because there
+    the washer is what makes the length fit: the stage pivot, and the fixed
+    carrier, whose 10 mm screw lands exactly on the pilot floor without it.
     """
     # A washer whose hole clears an M3 head cannot retain one.
     assert m.PIVOT_WASHER_BORE < 5.5, "An M3 head pulls through the pivot washer"
@@ -811,7 +833,7 @@ def check_m3_screw_length(parts):
     # into a 9.0 mm pilot, so the 8 mm rule does not describe them.
     # check_case_screws owns that path end to end.
     sites = (
-        ("idler bridge post", m.IDLER_POSTS, m.CAP_BOTTOM + 4.4, -1, None, full),
+        ("idler bridge post", m.IDLER_POSTS, m.CAP_BOTTOM + 4.4, -1, None, m.LONG_SCREW_LENGTH),
         (
             # The one site whose washer has to count: 10 mm of screw into
             # 10.00 mm of depth lands exactly on the floor without it.
@@ -828,7 +850,7 @@ def check_m3_screw_length(parts):
             m.PACK_BAR_Z + 4,
             -1,
             None,
-            full,
+            m.LONG_SCREW_LENGTH,
         ),
         ("hatch screw", m.HATCH_SCREWS, m.TOP + m.HATCH_THICKNESS, -1, None, full),
         ("cartridge bolt", m.CARTRIDGE_BOLTS, m.FOOT_BOTTOM + 4.8, -1, turntable, full),
