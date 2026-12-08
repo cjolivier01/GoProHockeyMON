@@ -615,9 +615,9 @@ def build_base():
         base,
         polygon_prism_z("Interior", inset(body, WALL + 1.4), FLOOR, LOWER_SEAM + 1),
     )
-    receiver(base, "Fixed carrier pivot", CAMERA_PIVOTS[0], 5.5, FOOT_BOTTOM, 4.1, 5.2)
+    receiver(base, "Fixed carrier pivot", CAMERA_PIVOTS[0], 5.5, FOOT_BOTTOM, M3_INSERT_PILOT, 5.2)
     clamp = camera_transform(0) @ Vector((0, CLAMP_RADIUS, 0))
-    receiver(base, "Fixed carrier clamp", clamp.xy, 4.5, FOOT_BOTTOM, 4.1, 5.2)
+    receiver(base, "Fixed carrier clamp", clamp.xy, 4.5, FOOT_BOTTOM, M3_INSERT_PILOT, 5.2)
     # The +X station appears on the left when the lenses face up in plan.
     # Sink the floor the two cartridge bolt tips sweep over, then stand the
     # thrust land back up in it. A full M3 x 8 clears the tray by 1.6 mm at
@@ -1022,7 +1022,8 @@ IDLER_POSTS = [(IDLER_XY[0], WORM_Y + offset) for offset in (-15, 15)]
 # in the camera foot. The counterbore is a coarse pilot that stops the
 # carrier spinning while the screws are started, not a locator: it runs out
 # into the pivot relief inboard and the nut-access slot outboard, so it has
-# side wall over about 175 degrees, and its fit is looser than the bolts'
+# side wall over a little more than half its circumference, in two
+# arcs, and its fit is looser than the bolts'
 # own clearance. A vertically printed boss entering a horizontally printed
 # bore wants the slack. The boss is sized so the counterbore around it
 # still leaves half a millimetre of foot against the board slot behind it,

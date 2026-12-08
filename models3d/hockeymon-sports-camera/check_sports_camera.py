@@ -696,6 +696,9 @@ def check_shell_walls(parts):
             points.append(pose @ point if pose is not None else point)
         return [w for w in (wall(volume, pt, bore) for pt in points) if w is not None]
 
+    # An exemption keyed on a screw that no longer exists is dead weight.
+    for named in (*PREEXISTING_THIN_SOCKET, *SOCKETS_WITHOUT_BAND_SKIN):
+        assert named in m.CASE_SCREWS, f"{named} is not a case screw"
     for xy, end in zip(m.CASE_SCREWS, m.POST_ENDS):
         bores = profile(
             lid, xy, end + 0.3, end + m.POST_PILOT_DEPTH - 0.05, m.M3_INSERT_PILOT / 2
@@ -719,6 +722,36 @@ def check_shell_walls(parts):
             assert thin >= floor, f"Pre-existing thin socket at {xy} fell to {thin:.2f} mm"
             assert m.BAND_TOP - end <= height + 0.01, (
                 f"Sub-bead band socket at {xy} grew to {m.BAND_TOP - end:.2f} mm"
+            )
+
+    # The foot between the cartridge counterbore and the camera-board slot
+    # behind it. Growing the boss or its clearance eats this web, and at
+    # 0.15 mm the slicer drops it and the counterbore opens into the slot.
+    # The boss-wall pass below gauges outward from the pilot, so it cannot
+    # see this one: a growing boss never trips it.
+    carrier = tree(parts["adjustable_camera_carrier"])
+    pose = m.camera_transform(1)
+    counterbore = m.CARTRIDGE_BOSS_RADIUS + m.CARTRIDGE_BOSS_CLEARANCE
+    inward = (pose.to_3x3() @ Vector((0, -1, 0))).normalized()
+    for xy in m.CARTRIDGE_BOLTS:
+        for z in (8.7, 9.2, 9.7):
+            origin = pose @ Vector((xy[0], xy[1], z))
+            crossings, point = [], origin
+            for _ in range(4):
+                hit = carrier.ray_cast(point, inward)[0]
+                if hit is None:
+                    break
+                crossings.append((hit - origin).length)
+                point = hit + inward * 0.01
+            assert len(crossings) >= 2, (
+                f"Cartridge counterbore at {xy} has opened into the board slot"
+            )
+            assert abs(crossings[0] - counterbore) < 0.35, (
+                f"Cartridge counterbore at {xy} is not where the model says"
+            )
+            web = crossings[1] - crossings[0]
+            assert web > 0.42, (
+                f"Cartridge counterbore at {xy} leaves {web:.2f} mm against the slot"
             )
 
     # Every heat-set insert needs a boss around it that the printer can
