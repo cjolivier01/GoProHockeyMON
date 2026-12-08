@@ -221,8 +221,8 @@ def check_cameras(parts, shell):
         "Wide pivot washer",
         m.CAMERA_PIVOTS[1],
         6.0,
-        m.FOOT_BOTTOM + 0.015,
-        m.FOOT_BOTTOM + 0.8,
+        m.PIVOT_POST_TOP + 0.015,
+        m.PIVOT_POST_TOP + 0.8,
     )
     lower = {name: shell[name] for name in ("base", "middle_band")}
     for index, name in enumerate(("fixed_camera_carrier", "adjustable_camera_carrier")):
@@ -472,7 +472,7 @@ def check_worm_drive(parts, shell):
     step = math.tau / m.STAGE_TEETH
     slack = m.SECTOR_BACKLASH / pitch
     root = pitch - 1.25 * m.MODULE - m.SECTOR_MESH_BACKOFF
-    tip = pitch + m.MODULE - m.SECTOR_MESH_BACKOFF
+    tip = pitch + m.SECTOR_ADDENDUM - m.SECTOR_MESH_BACKOFF
     half_root = (step * m.SECTOR_ROOT_FRACTION - slack) / 2
     half_tip = (step * m.SECTOR_TIP_FRACTION - slack) / 2
     reach = 35.0 - 8.0
@@ -480,7 +480,9 @@ def check_worm_drive(parts, shell):
     across = (reach - root) / (tip - root)
     thinnest = 2 * (half_root + (half_tip - half_root) * across) * reach
     assert min(thinnest, 2 * half_tip * tip) > 0.42, "Sub-bead sector flank"
-    assert math.isclose(tip - reach, 0.40, abs_tol=1e-9), "Mesh depth moved off 0.40"
+    # The two journals and the permitted stage tilt can open the centers by
+    # about 0.34 mm between them, so the mesh has to be deeper than that.
+    assert tip - reach > 0.55, "Mesh shallower than the drivetrain's own play"
     # Follow both reference tooth flanks through one complete worm
     # revolution; each subsequent turn advances the wheel by one tooth.
     worm, wheel = hardware["worm"], hardware["wheel"]
@@ -644,7 +646,7 @@ def check_m3_screw_length(parts):
         (
             "stage pivot",
             (m.CAMERA_PIVOTS[1],),
-            m.FOOT_BOTTOM,
+            m.PIVOT_POST_TOP,
             -1,
             None,
             m.M3_PIVOT_SCREW_LENGTH,
@@ -666,8 +668,8 @@ def check_m3_screw_length(parts):
     # The retaining washer and head own the space above the yaw axis. Growing
     # either the post or the turntable hub into it would foul the board.
     for name, radius, low, high in (
-        ("Pivot washer", 6.1, m.FOOT_BOTTOM + 0.05, m.FOOT_BOTTOM + 0.9),
-        ("Pivot screw head", 2.9, m.FOOT_BOTTOM + 0.9, m.FOOT_BOTTOM + 4.0),
+        ("Pivot washer", 6.1, m.PIVOT_POST_TOP + 0.05, m.PIVOT_POST_TOP + 0.9),
+        ("Pivot screw head", 2.9, m.PIVOT_POST_TOP + 0.9, m.PIVOT_POST_TOP + 4.0),
     ):
         gauge = m.cylinder(name, m.CAMERA_PIVOTS[1], radius, low, high)
         clear(gauge, volumes, "stage pivot retention")
@@ -723,7 +725,7 @@ def check_mount_and_m3(parts):
     for name, points, low, high in (
         ("lid", m.HATCH_SCREWS, m.TOP - 4.0, m.TOP + 0.1),
         ("base", m.IDLER_POSTS, m.CAP_BOTTOM - 4.9, m.CAP_BOTTOM + 0.1),
-        ("yaw_turntable", ((-10, 1), (10, 1)), m.STAGE_Z + 0.01, m.STAGE_Z + 2.55),
+        ("yaw_turntable", ((-10, 1), (10, 1)), m.STAGE_Z + 0.01, m.STAGE_Z + 2.45),
     ):
         for xy in points:
             gauge = m.cylinder("M3 insert pilot gauge", xy, 2.0, low, high)

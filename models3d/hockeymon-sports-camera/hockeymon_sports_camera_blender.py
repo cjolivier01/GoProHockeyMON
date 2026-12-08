@@ -59,8 +59,15 @@ BAND_SETBACK = 1.0
 # Distances are from the outside of the tray. Screw length is under the head.
 SCREW_SEAT_Z = 3.25
 CASE_SCREW_LENGTH = 40.0
-POST_END = SCREW_SEAT_Z + CASE_SCREW_LENGTH - 5.25
-POST_PILOT_DEPTH = 6.1
+# Every M3 pilot is built around an 8 mm threaded heat-set insert, and the
+# case screw has to thread through all of it. The upper-shell posts
+# therefore end where 40 mm under the head leaves that much engagement.
+# Where a boss is longer than the insert needs, its pilot runs on past it so
+# a longer screw can be used later, rather than stopping in solid plastic.
+M3_INSERT_LENGTH = 8.0
+POST_END = SCREW_SEAT_Z + CASE_SCREW_LENGTH - (M3_INSERT_LENGTH + 0.3)
+# Limited by the rolled roof above the shallowest post, which keeps 2.5 mm.
+POST_PILOT_DEPTH = 13.5
 # Three short channels locate the straight band walls in both horizontal axes.
 # Local +X points into the case and local Y runs along each channel.
 BAND_SEATS = ((-102, 24, 0), (102, 24, 180), (58, 87, -90))
@@ -75,7 +82,7 @@ HATCH_OPENING_HALF = 10.0
 # under each pilot and still swallow a complete M3 x 8 screw.
 HATCH_SCREWS = ((-16, -60), (44, -60))
 HATCH_THICKNESS = 2.3
-HATCH_INSERT_FLOOR = 45.1
+HATCH_INSERT_FLOOR = 43.3
 
 # Arducam B0273. Local +Y points toward the rear of each module.
 CAMERA_PIVOTS = ((-41.5, -65), (41.5, -65))
@@ -589,9 +596,11 @@ def build_base():
     # annulus keeps 2.2 mm of the 3.4 mm sealed floor.
     cut(base, cylinder("Cartridge bolt relief", CAMERA_PIVOTS[1], 11.8, 2.2, FLOOR + 0.1))
     fuse(base, cylinder("Thrust land", CAMERA_PIVOTS[1], 8.2, 2.0, STAGE_Z))
-    # Nothing rides on the idler boss now that the brass wheel drives the
-    # sector directly, so keep it narrow enough for the sweeping sector rim.
-    fuse(base, cylinder("Idler journal boss", IDLER_XY, 5.0, FLOOR - 0.3, STAGE_Z))
+    # The deleted pinion used to set the wheel's height. Carry the journal
+    # boss up to the wheel instead: it seats the wheel 0.15 mm under its
+    # running height and lengthens the spindle bearing from 3.4 to 13.6 mm,
+    # which is most of what keeps the mesh from being pushed open.
+    fuse(base, cylinder("Idler journal boss", IDLER_XY, 5.0, FLOOR - 0.3, WHEEL_Z - 0.15))
     receiver(
         base,
         "Stage pivot",
@@ -601,9 +610,9 @@ def build_base():
         M3_INSERT_PILOT,
         PIVOT_PILOT_DEPTH,
     )
-    cut(base, cylinder("Idler lower journal", IDLER_XY, 2.12, 0.85, STAGE_Z + 0.3))
+    cut(base, cylinder("Idler lower journal", IDLER_XY, 2.12, 0.85, WHEEL_Z + 0.15))
     for xy in IDLER_POSTS:
-        receiver(base, "Idler cap post", xy, 3.65, CAP_BOTTOM, M3_INSERT_PILOT, 5)
+        receiver(base, "Idler cap post", xy, 3.65, CAP_BOTTOM, M3_INSERT_PILOT, 16.0)
     for y0, y1 in WORM_BLOCKS:
         fuse(
             base,
@@ -643,7 +652,7 @@ def build_base():
             box("Battery side guide", x, x + 1.7, y0 + 4, y1 - 3, FLOOR - 0.3, 11.5),
         )
     for x in PACK_SCREWS:
-        receiver(base, "Battery bar post", (x, PACK_BAR_Y), 3.5, PACK_BAR_Z, 4.1, 7.0)
+        receiver(base, "Battery bar post", (x, PACK_BAR_Y), 3.5, PACK_BAR_Z, M3_INSERT_PILOT, 16.0)
 
     # Two low crossbars hold loose power/CSI slack down with a small cable tie.
     for x, y in ((10, -8), (36, 75)):
@@ -981,8 +990,14 @@ SECTOR_RIM_INNER = MODULE * STAGE_TEETH / 2 - 6.0
 # this same brass wheel: fixed fractions of the circular pitch at root and
 # tip, less the backlash allowance. That holds the engaged flank between
 # 0.61 and 0.78 mm.
+# A standard 1-module addendum only reaches 0.40 mm into the brass wheel,
+# less than the 0.34 mm the two journals and the stage tilt can open up
+# between the centers. Narrow the tip so the tooth can stand 0.70 mm proud
+# and still fit the wheel's tooth space, which buys 0.60 mm of engagement
+# and keeps the tip a printable 0.51 mm.
+SECTOR_ADDENDUM = 0.70
 SECTOR_ROOT_FRACTION = 0.78
-SECTOR_TIP_FRACTION = 0.46
+SECTOR_TIP_FRACTION = 0.40
 SECTOR_BACKLASH = 0.12
 # The brass band is cut for a worm, so its teeth lean 2.25 degrees across the
 # face instead of standing parallel to the printed ones. Draw the sector
@@ -996,8 +1011,11 @@ SECTOR_MESH_BACKOFF = 0.60
 # head has to stay under the turntable's top face, and the camera board runs
 # 3.8 mm behind the yaw axis from 8.9 mm up, so the post cannot grow through
 # the turntable either. That leaves 7 mm down to the sealed tray underside.
-PIVOT_POST_TOP = 6.82
-PIVOT_PILOT_DEPTH = 5.4
+# Stand the post 0.1 mm proud of the turntable so the retaining washer
+# bottoms on it and sets the axial play, instead of pinching the stage
+# against the tray when the screw is tightened.
+PIVOT_POST_TOP = FOOT_BOTTOM + 0.10
+PIVOT_PILOT_DEPTH = 5.65
 M3_PIVOT_SCREW_LENGTH = 5.0
 PORT_FACE = -102.4
 KNOB_BACK = PORT_FACE - 0.85
@@ -1206,7 +1224,7 @@ def sector_contour():
     """Trapezoidal flanks centered on a space, to clear the wheel's tooth."""
     pitch = MODULE * STAGE_TEETH / 2
     root = pitch - 1.25 * MODULE - SECTOR_MESH_BACKOFF
-    tip = pitch + MODULE - SECTOR_MESH_BACKOFF
+    tip = pitch + SECTOR_ADDENDUM - SECTOR_MESH_BACKOFF
     step = math.tau / STAGE_TEETH
     slack = SECTOR_BACKLASH / pitch
     half_root = (step * SECTOR_ROOT_FRACTION - slack) / 2
@@ -1253,22 +1271,23 @@ def build_turntable():
     cut(stage, clamp_slot())
     cut(
         stage,
-        cylinder("Journal clearance", (0, 0), 4.08, STAGE_Z - 0.5, FOOT_BOTTOM + 0.5),
+        cylinder("Journal clearance", (0, 0), 4.00, STAGE_Z - 0.5, PIVOT_POST_TOP + 0.5),
     )
     for x in (-10, 10):
+        # One tool: the insert pocket, a 45 degree step up to the screw
+        # clearance so the slicer does not pack the pocket with support,
+        # then the clearance itself.
         cut(
             stage,
-            cylinder(
-                "Short M3 heat insert",
-                (x, 1),
-                M3_INSERT_PILOT / 2,
-                STAGE_Z - 0.1,
-                STAGE_Z + 2.6,
+            loft(
+                "Cartridge bolt and insert",
+                [
+                    (ring((x, 1), M3_INSERT_PILOT / 2), STAGE_Z - 0.4),
+                    (ring((x, 1), M3_INSERT_PILOT / 2), STAGE_Z + 2.5),
+                    (ring((x, 1), M3_CLEARANCE / 2), STAGE_Z + 2.85),
+                    (ring((x, 1), M3_CLEARANCE / 2), FOOT_BOTTOM + 0.4),
+                ],
             ),
-        )
-        cut(
-            stage,
-            cylinder("Cartridge bolt", (x, 1), M3_CLEARANCE / 2, STAGE_Z - 0.4, FOOT_BOTTOM + 0.4),
         )
     stage.matrix_world = camera_transform(1)
     return stage
