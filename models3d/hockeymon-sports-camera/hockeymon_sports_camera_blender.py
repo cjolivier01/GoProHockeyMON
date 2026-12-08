@@ -1236,11 +1236,14 @@ def build_turntable():
     )
     # Stand the teeth up to the brass tooth band on a rim outboard of the
     # camera foot. The web beneath it carries the mesh load into the hub.
-    start = math.atan2(contour[0][1], contour[0][0])
-    end = math.atan2(contour[-1][1], contour[-1][0])
+    # Rebuild the span the contour covers rather than recovering it with
+    # atan2, which would wrap once the sector reaches past half a turn.
+    step = math.tau / STAGE_TEETH
+    reach = (SECTOR_SPAN - 0.5) * step + (step * SECTOR_ROOT_FRACTION) / 2
+    center = math.pi - math.radians(CAMERA_YAWS[1])
     inner = [
         (SECTOR_RIM_INNER * math.cos(a), SECTOR_RIM_INNER * math.sin(a))
-        for a in (end + (start - end) * i / 48 for i in range(49))
+        for a in (center + reach - 2 * reach * i / 48 for i in range(49))
     ]
     fuse(
         stage,

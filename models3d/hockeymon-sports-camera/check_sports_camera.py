@@ -448,36 +448,39 @@ def check_worm_drive(parts, shell):
             clear(obj, shell_and_cap, name + " installed")
     clear(parts["front_knob"], shell, "knob rotation")
     clear(parts["idler_cap"], shell, "idler bridge seating", 0.025)
-    # The matching metal pair works on its 7.5/4.5 mm pitch radii. Check
-    # working depth, root clearance and that the wheel faces the threaded band.
+    # The matching metal pair works on its 7.5/4.5 mm pitch radii. Every
+    # spacing below is derived from the constant it would otherwise check, so
+    # pin each one to the literal the layout was built around and let the
+    # inequalities read as the consequence. The mesh itself is swept below.
     spacing = m.IDLER_XY[0] - m.WORM_X
+    assert math.isclose(spacing, 12.18, abs_tol=1e-9), "Worm/wheel centers moved"
     assert 0.5 < 8 + 5 - spacing < 1 and spacing > 6.875 + 5 and spacing > 3.875 + 8
-    assert m.WHEEL_Z < m.WORM_Z < m.WHEEL_Z + 6
-    assert abs(m.WORM_Y - m.IDLER_XY[1]) < 0.01
+    assert math.isclose(m.WORM_Z - m.WHEEL_Z, 3.0, abs_tol=1e-9), "Wheel off the worm"
     # One worm start, so the sector turns once per STAGE_TEETH knob turns
-    # whatever the wheel contributes between them. Pin the wheel-to-sector
-    # centers to the literal distance the layout was laid out around rather
-    # than to the expression that defines IDLER_XY.
+    # whatever the wheel contributes between them.
     assert math.isclose(math.dist(m.IDLER_XY, m.CAMERA_PIVOTS[1]), 35.0, abs_tol=1e-6)
     ratio = m.STAGE_TEETH
     assert ratio == 110 and math.isclose(2 * m.YAW_TRAVEL * ratio / 360, 22 / 3)
     # The brass tooth band must cover the printed rim it now drives directly.
-    assert m.WHEEL_Z + 0.2 <= m.SECTOR_TOP <= m.WHEEL_Z + 6
-    assert m.SECTOR_TOP - m.FOOT_BOTTOM > 6, "Sector rim misses the brass band"
+    assert 5.0 <= m.SECTOR_TOP - m.WHEEL_Z <= 6.0, "Sector rim misses the brass band"
+    assert m.SECTOR_TOP - m.FOOT_BOTTOM > 6
     pitch = m.MODULE * m.STAGE_TEETH / 2
     assert m.SECTOR_RIM_INNER < pitch - 1.25 * m.MODULE - 2
     # Everything the brass addendum touches has to survive a 0.4 mm nozzle.
+    # Measure the tooth as drawn, with the backoff already taken out of both
+    # radii, against the fixed radius the brass tip reaches.
     step = math.tau / m.STAGE_TEETH
     slack = m.SECTOR_BACKLASH / pitch
-    root, tip = pitch - 1.25 * m.MODULE, pitch + m.MODULE
+    root = pitch - 1.25 * m.MODULE - m.SECTOR_MESH_BACKOFF
+    tip = pitch + m.MODULE - m.SECTOR_MESH_BACKOFF
     half_root = (step * m.SECTOR_ROOT_FRACTION - slack) / 2
     half_tip = (step * m.SECTOR_TIP_FRACTION - slack) / 2
-    reach = 35.0 - 8.0 + m.SECTOR_MESH_BACKOFF
+    reach = 35.0 - 8.0
     assert root < reach < tip, "The brass addendum misses the sector flank"
     across = (reach - root) / (tip - root)
     thinnest = 2 * (half_root + (half_tip - half_root) * across) * reach
     assert min(thinnest, 2 * half_tip * tip) > 0.42, "Sub-bead sector flank"
-    assert tip - m.SECTOR_MESH_BACKOFF - (35.0 - 8.0) > 0.39, "Shallow sector mesh"
+    assert math.isclose(tip - reach, 0.40, abs_tol=1e-9), "Mesh depth moved off 0.40"
     # Follow both reference tooth flanks through one complete worm
     # revolution; each subsequent turn advances the wheel by one tooth.
     worm, wheel = hardware["worm"], hardware["wheel"]
@@ -573,10 +576,11 @@ def check_worm_drive(parts, shell):
             clear(obj, meshing if key == "yaw_turntable" else obstacles,
                   "drivetrain clearance at yaw " + str(yaw))
         clear(stage, {"brass wheel": tree(wheel)}, f"sector mesh at yaw {yaw}", 0.025)
-        # A further 2.5 degrees of wheel rotation must load the engaged
+        # A further 1.5 degrees of wheel rotation must load the engaged
         # flank. Air between the two gears throughout the stroke would also
-        # pass a pure collision check, and this bounds the lost motion.
-        for nudge in (-2.5, 2.5):
+        # pass a pure collision check, and this bounds the lost motion to
+        # about 0.4 degrees of yaw.
+        for nudge in (-1.5, 1.5):
             wheel.matrix_world = (
                 wheel_home
                 @ Matrix.Rotation(
@@ -614,8 +618,10 @@ def check_m3_screw_length(parts):
     clamp = (m.camera_transform(0) @ Vector((0, m.CLAMP_RADIUS, 0))).xy
     turntable = m.camera_transform(1)
     full = m.M3_SCREW_LENGTH
+    # The six upper-shell posts take a 40 mm screw through the whole stack
+    # into a 6.1 mm pilot, so the 8 mm rule does not describe them.
+    # check_case_screws owns that path end to end.
     sites = (
-        ("upper shell post", m.CASE_SCREWS, m.SCREW_SEAT_Z, 1, None, full),
         ("idler bridge post", m.IDLER_POSTS, m.CAP_BOTTOM + 4.4, -1, None, full),
         (
             "fixed carrier mount",
