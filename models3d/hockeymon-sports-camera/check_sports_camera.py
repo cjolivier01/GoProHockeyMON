@@ -207,8 +207,7 @@ def check_cameras(parts, shell):
     lens = m.lens_cylinder(
         "Lens keepout", m.LENS_KEEP_OUT_RADIUS, m.LENS_FACE_Y - 3, m.CAMERA_BOARD_Y
     )
-    stage, pinion = parts["yaw_turntable"], parts["yaw_pinion"]
-    pinion_home = pinion.matrix_world.copy()
+    stage = parts["yaw_turntable"]
     bank = m.box(
         "Battery margin",
         m.PACK[0] - 0.5,
@@ -244,37 +243,20 @@ def check_cameras(parts, shell):
             clear(ribbon, {"carrier": tree(carrier)}, "ribbon fit")
             if index:
                 stage.matrix_world = pose
-                rotation = Matrix.Rotation(
-                    math.radians(-angle * m.STAGE_TEETH / m.PINION_TEETH), 4, "Z"
-                )
-                pinion.matrix_world = pinion_home @ rotation
                 clear(stage, shell, "gear travel", 0.025)
                 clear(stage, bank_tree, "loaded stage clearance")
-                clear(pinion, shell, "pinion travel", 0.025)
-                clear(stage, {"pinion": tree(pinion)}, "gear mesh", 0.025)
+                clear(
+                    stage,
+                    {"PCB": tree(pcb), "lens": tree(lens), "ribbon": tree(ribbon)},
+                    "stage under the camera",
+                    0.025,
+                )
                 clear(
                     carrier,
-                    {
-                        "pinion": tree(pinion),
-                        "stage": tree(stage),
-                        "pivot washer": tree(washer),
-                    },
+                    {"stage": tree(stage), "pivot washer": tree(washer)},
                     "carrier on stage",
                     0.025,
                 )
-                # A further 3 degrees of pinion rotation must load the engaged
-                # flank. Air between two gears throughout the stroke would also
-                # pass a pure collision check.
-                for nudge in (-3, 3):
-                    pinion.matrix_world = (
-                        pinion_home
-                        @ rotation
-                        @ Matrix.Rotation(math.radians(nudge), 4, "Z")
-                    )
-                    if not tree(stage, (0, 0, 0.025)).overlap(tree(pinion)):
-                        raise ValueError(
-                            f"Gear drive loses engagement at {angle} degrees"
-                        )
             origin = pose @ Vector((0, m.LENS_FACE_Y + 3, m.CAMERA_Z))
             for h, v, ray in camera_field_rays(pose):
                 if any(
@@ -293,7 +275,6 @@ def check_cameras(parts, shell):
         if not tree(stage, (0, 0, 0.025)).overlap(shell["base"]):
             raise ValueError("Missing mechanical travel stop")
     stage.matrix_world = m.camera_transform(1)
-    pinion.matrix_world = pinion_home
 
 
 def check_lens_seals(parts, shell):
@@ -469,12 +450,22 @@ def check_worm_drive(parts, shell):
     clear(parts["idler_cap"], shell, "idler bridge seating", 0.025)
     # The matching metal pair works on its 7.5/4.5 mm pitch radii. Check
     # working depth, root clearance and that the wheel faces the threaded band.
-    spacing = m.PINION_XY[0] - m.WORM_X
+    spacing = m.IDLER_XY[0] - m.WORM_X
     assert 0.5 < 8 + 5 - spacing < 1 and spacing > 6.875 + 5 and spacing > 3.875 + 8
     assert m.WHEEL_Z < m.WORM_Z < m.WHEEL_Z + 6
-    assert abs(m.WORM_Y - m.PINION_XY[1]) < 0.01
-    ratio = m.WORM_WHEEL_TEETH * m.STAGE_TEETH / m.PINION_TEETH
-    assert ratio == 75 and math.isclose(2 * m.YAW_TRAVEL * ratio / 360, 5)
+    assert abs(m.WORM_Y - m.IDLER_XY[1]) < 0.01
+    # One worm start, so the sector turns once per STAGE_TEETH knob turns
+    # whatever the wheel contributes between them.
+    ratio = m.WORM_WHEEL_TEETH * m.STAGE_TEETH / m.WORM_WHEEL_TEETH
+    assert ratio == 110 and math.isclose(2 * m.YAW_TRAVEL * ratio / 360, 22 / 3)
+    # The brass tooth band must cover the printed rim it now drives directly.
+    assert m.WHEEL_Z + 0.2 <= m.SECTOR_TOP <= m.WHEEL_Z + 6
+    assert m.SECTOR_TOP - m.FOOT_BOTTOM > 6, "Sector rim misses the brass band"
+    pitch = m.MODULE * m.STAGE_TEETH / 2
+    assert math.isclose(
+        math.dist(m.IDLER_XY, m.CAMERA_PIVOTS[1]), pitch + m.MODULE * m.WORM_WHEEL_TEETH / 2
+    )
+    assert m.SECTOR_RIM_INNER < pitch - 1.25 * m.MODULE - 2
     # Follow both reference tooth flanks through one complete worm
     # revolution; each subsequent turn advances the wheel by one tooth.
     worm, wheel = hardware["worm"], hardware["wheel"]
@@ -501,27 +492,31 @@ def check_worm_drive(parts, shell):
                 )
     worm.matrix_world = worm_home
     wheel.matrix_world = wheel_home
-    # Slide the actual D-bore over the top of the spindle to its seat.
-    # A flat trapped between two round shaft ends would fail this check.
     spindle = tree(hardware["idler_spindle"])
-    pinion = parts["yaw_pinion"]
-    for step in range(math.ceil((m.SPINDLE_TOP - m.STAGE_Z) * 2) + 2):
-        clear(pinion, {"spindle": spindle}, "pinion installation", step / 2)
     screw = hardware["wheel_screw"]
     clear(screw, {"brass hub": tree(wheel)}, "wheel screw seating")
-    # If either the tightened hub screw or the pinion tries to rotate
-    # independently of the steel spindle, its drive face must hit the flat.
-    for obj in (screw, pinion):
-        home = obj.matrix_world.copy()
-        for angle in (-10, 10):
-            obj.matrix_world = home @ Matrix.Rotation(math.radians(angle), 4, "Z")
-            if not tree(obj).overlap(spindle):
-                raise ValueError(f"{obj.name} can slip past the spindle flat")
-        obj.matrix_world = home
+    # If the tightened hub screw tries to rotate independently of the steel
+    # spindle, its drive face must hit the filed flat.
+    home = screw.matrix_world.copy()
+    for angle in (-10, 10):
+        screw.matrix_world = home @ Matrix.Rotation(math.radians(angle), 4, "Z")
+        if not tree(screw).overlap(spindle):
+            raise ValueError(f"{screw.name} can slip past the spindle flat")
+    screw.matrix_world = home
     # The short leg of a hex key can reach the hub before fitting the camera.
     key = m.wheel_radial_cylinder("Set screw tool access", 0.85, 4.8, 22)
     key.matrix_world = wheel_home
     clear(key, {**shell_and_cap, "wheel": tree(wheel)}, "wheel screw access")
+    # Its long leg has to come down through the service opening with the
+    # hatch off, past the installed cartridge.
+    handle = m.cylinder(
+        "Hex key handle", (m.IDLER_XY[0] + 22, m.WORM_Y), 3.0, m.WHEEL_SCREW_Z, m.TOP + 10
+    )
+    opened = {name: volume for name, volume in shell_and_cap.items() if name != "access_hatch"}
+    for name in ("yaw_turntable", "adjustable_camera_carrier"):
+        opened[name] = tree(parts[name])
+    clear(handle, opened, "hex key through the service opening")
+    bpy.data.objects.remove(handle, do_unlink=True)
     # The cap captures the vertical spindle and the two thrust washers fit
     # between the worm hub faces and their support blocks with running play.
     assert math.isclose(m.WORM_BLOCKS[1][0] - m.WORM_BLOCKS[0][1] - 20 - 2 * 0.5, 0.2)
@@ -547,8 +542,15 @@ def check_worm_drive(parts, shell):
     )
     obstacles = {n: tree(v) for n, v in hardware.items()}
     obstacles["idler cap"] = tree(parts["idler_cap"])
+    # The wheel is the mating gear now, so hold it to the conjugate angle and
+    # check the mesh itself rather than plain clearance.
+    meshing = {n: t for n, t in obstacles.items() if n != "wheel"}
+    stage = parts["yaw_turntable"]
     for yaw in range(-12, 13):
         pose = m.camera_transform(1, yaw)
+        wheel.matrix_world = wheel_home @ Matrix.Rotation(
+            math.radians(-yaw * m.STAGE_TEETH / m.WORM_WHEEL_TEETH), 4, "Z"
+        )
         for key in (
             "yaw_turntable",
             "adjustable_camera_carrier",
@@ -556,7 +558,24 @@ def check_worm_drive(parts, shell):
         ):
             obj = parts[key]
             obj.matrix_world = pose
-            clear(obj, obstacles, "drivetrain clearance at yaw " + str(yaw))
+            clear(obj, meshing if key == "yaw_turntable" else obstacles,
+                  "drivetrain clearance at yaw " + str(yaw))
+        clear(stage, {"brass wheel": tree(wheel)}, f"sector mesh at yaw {yaw}", 0.025)
+        # A further 2.5 degrees of wheel rotation must load the engaged
+        # flank. Air between the two gears throughout the stroke would also
+        # pass a pure collision check, and this bounds the lost motion.
+        for nudge in (-2.5, 2.5):
+            wheel.matrix_world = (
+                wheel_home
+                @ Matrix.Rotation(
+                    math.radians(-yaw * m.STAGE_TEETH / m.WORM_WHEEL_TEETH + nudge),
+                    4,
+                    "Z",
+                )
+            )
+            if not tree(stage, (0, 0, 0.025)).overlap(tree(wheel)):
+                raise ValueError(f"Wheel and sector lose engagement at yaw {yaw}")
+        wheel.matrix_world = wheel_home
         if abs(yaw) in (0, 12):
             for lift in range(1, 56, 2):
                 clear(
@@ -571,6 +590,70 @@ def check_worm_drive(parts, shell):
         "adjustable_lens_housing",
     ):
         parts[key].matrix_world = m.camera_transform(1)
+
+
+def check_m3_screw_length(parts):
+    """Every M3 heat-insert pilot must swallow a complete M3 x 8 screw.
+
+    The gauge starts at the bare bearing face of the head and takes no credit
+    for the washer that would lift it, so each site keeps a real margin. The
+    stage pivot is the single documented exception: see M3_PIVOT_SCREW_LENGTH.
+    """
+    clamp = (m.camera_transform(0) @ Vector((0, m.CLAMP_RADIUS, 0))).xy
+    turntable = m.camera_transform(1)
+    full = m.M3_SCREW_LENGTH
+    sites = (
+        ("upper shell post", m.CASE_SCREWS, m.SCREW_SEAT_Z, 1, None, full),
+        ("idler bridge post", m.IDLER_POSTS, m.CAP_BOTTOM + 4.4, -1, None, full),
+        (
+            "fixed carrier mount",
+            (m.CAMERA_PIVOTS[0], tuple(clamp)),
+            m.FOOT_BOTTOM + 4.8,
+            -1,
+            None,
+            full,
+        ),
+        (
+            "battery bar post",
+            tuple((x, m.PACK_BAR_Y) for x in m.PACK_SCREWS),
+            m.PACK_BAR_Z + 4,
+            -1,
+            None,
+            full,
+        ),
+        ("hatch screw", m.HATCH_SCREWS, m.TOP + m.HATCH_THICKNESS, -1, None, full),
+        ("cartridge bolt", ((-10, 1), (10, 1)), m.FOOT_BOTTOM + 4.8, -1, turntable, full),
+        (
+            "stage pivot",
+            (m.CAMERA_PIVOTS[1],),
+            m.FOOT_BOTTOM,
+            -1,
+            None,
+            m.M3_PIVOT_SCREW_LENGTH,
+        ),
+    )
+    volumes = {name: tree(obj) for name, obj in parts.items()}
+    for label, points, head, direction, pose, length in sites:
+        for xy in points:
+            gauge = m.cylinder(
+                f"M3 x {length:g} shank",
+                xy,
+                1.6,
+                *sorted((head, head + direction * length)),
+            )
+            if pose is not None:
+                gauge.matrix_world = pose
+            clear(gauge, volumes, f"{label} M3 x {length:g} seating")
+            bpy.data.objects.remove(gauge, do_unlink=True)
+    # The retaining washer and head own the space above the yaw axis. Growing
+    # either the post or the turntable hub into it would foul the board.
+    for name, radius, low, high in (
+        ("Pivot washer", 6.1, m.FOOT_BOTTOM + 0.05, m.FOOT_BOTTOM + 0.9),
+        ("Pivot screw head", 2.9, m.FOOT_BOTTOM + 0.9, m.FOOT_BOTTOM + 4.0),
+    ):
+        gauge = m.cylinder(name, m.CAMERA_PIVOTS[1], radius, low, high)
+        clear(gauge, volumes, "stage pivot retention")
+        bpy.data.objects.remove(gauge, do_unlink=True)
 
 
 def check_mount_and_m3(parts):
@@ -607,7 +690,7 @@ def check_mount_and_m3(parts):
     bpy.data.objects.remove(cable, do_unlink=True)
 
     for name, points, low, high in (
-        ("access_hatch", m.HATCH_SCREWS, m.TOP - 0.1, m.TOP + 2.4),
+        ("access_hatch", m.HATCH_SCREWS, m.TOP - 0.1, m.TOP + m.HATCH_THICKNESS + 0.1),
         ("idler_cap", m.IDLER_POSTS, m.CAP_BOTTOM - 0.1, m.CAP_BOTTOM + 4.5),
         ("adjustable_camera_carrier", ((-10, 1), (10, 1)), m.FOOT_BOTTOM - 0.1, m.FOOT_BOTTOM + 4.9),
         ("yaw_turntable", ((-10, 1), (10, 1)), m.STAGE_Z - 0.1, m.FOOT_BOTTOM + 0.1),
@@ -620,7 +703,7 @@ def check_mount_and_m3(parts):
             bpy.data.objects.remove(gauge, do_unlink=True)
 
     for name, points, low, high in (
-        ("lid", m.HATCH_SCREWS, m.TOP - 3.55, m.TOP + 0.1),
+        ("lid", m.HATCH_SCREWS, m.HATCH_INSERT_FLOOR + m.M3_INSERT_PILOT + 0.1, m.TOP + 0.1),
         ("base", m.IDLER_POSTS, m.CAP_BOTTOM - 4.9, m.CAP_BOTTOM + 0.1),
         ("yaw_turntable", ((-10, 1), (10, 1)), m.STAGE_Z + 0.01, m.STAGE_Z + 2.55),
     ):
@@ -654,6 +737,7 @@ def main():
     check_case_screws(shell)
     check_band_prints_unsupported(parts["middle_band"])
     check_mount_and_m3(parts)
+    check_m3_screw_length(parts)
     check_cameras(parts, shell)
     check_lens_seals(parts, shell)
     check_electronics(parts, shell)
@@ -676,8 +760,8 @@ def main():
                     "TPU" if name.endswith("tpu_boot") else "PETG"
                 )
     print(
-        "Verified 17 parts on four material-specific plates, front worm drive and keyed spindle installation, bottom fan inlet and side exhaust, support-free band bores, mixed materials, TPU flange seating, focus and field clearance, populated board installation, camera and foot bolt access, both intact camera removal paths, left gear engagement and travel stops, "
-        "P3768 connectors and underboard airflow, reinforced backplate tracks, tray and lid locating channels and six 40 mm through screws"
+        "Verified 16 parts on four material-specific plates, front worm drive and keyed spindle installation, bottom fan inlet and side exhaust, support-free band bores, mixed materials, TPU flange seating, focus and field clearance, populated board installation, camera and foot bolt access, both intact camera removal paths, direct brass-wheel sector engagement and travel stops, "
+        "M3 x 8 depth at every heat-insert pilot, P3768 connectors and underboard airflow, reinforced backplate tracks, tray and lid locating channels and six 40 mm through screws"
     )
 
 

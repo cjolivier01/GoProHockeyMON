@@ -225,9 +225,8 @@ def render(path, eye, focus, scale, annotate=None, *, clip_end=1000, background=
 
 
 def render_spindle_section(parts, drive):
-    x, y = model.PINION_XY
+    x, y = model.IDLER_XY
     visible = {
-        parts["yaw_pinion"],
         parts["yaw_turntable"],
         drive["wheel"],
         drive["wheel_screw"],
@@ -235,13 +234,10 @@ def render_spindle_section(parts, drive):
     }
     for obj in bpy.context.scene.objects:
         obj.hide_render = obj not in visible
-    for obj in (drive["wheel"], parts["yaw_pinion"]):
-        model.cut(
-            obj,
-            model.box(
-                "Cutaway toward viewer", x - 16, x + 16, y - 16, y - 0.02, -1, 40
-            ),
-        )
+    model.cut(
+        drive["wheel"],
+        model.box("Cutaway toward viewer", x - 16, x + 16, y - 16, y - 0.02, -1, 40),
+    )
 
     def labels(camera):
         # Place the labels and leaders in the image plane. Targets come
@@ -257,11 +253,10 @@ def render_spindle_section(parts, drive):
             color(obj, ink)
 
         label("LEFT CAMERA DRIVE", -51, 30, 3.1)
-        label("Section through the brass wheel and printed pinion", -51, 26.5, 1.8)
+        label("Section through the brass wheel on its spindle", -51, 26.5, 1.8)
         for body, u, v, elbow, target in (
             ("4 mm steel spindle", -51, 17, -24, (x, y - 1, model.SPINDLE_TOP - 1)),
             ("30T brass wheel", -51, 3, -26, (x - 6, y, model.WORM_Z)),
-            ("16T D-bore pinion", -51, -13, -27, (x - 6, y, model.STAGE_Z + 1.6)),
             (
                 "Set screw on shaft flat",
                 51,
@@ -269,7 +264,7 @@ def render_spindle_section(parts, drive):
                 11,
                 (x + 3.1, y - 0.9, model.WHEEL_SCREW_Z),
             ),
-            ("Left cartridge sector", 51, -21, 24, (x + 13, y - 4, model.FOOT_BOTTOM)),
+            ("Left cartridge sector", 51, -21, 24, (x + 13, y - 4, model.WHEEL_Z + 2)),
         ):
             left = u < 0
             label(body, u, v, 2.2, "LEFT" if left else "RIGHT")
@@ -336,7 +331,6 @@ def main():
         "middle_band": BAND,
         "io_plate": BAND,
         "access_hatch": TEAL,
-        "yaw_pinion": TEAL,
         "front_knob": TEAL,
         "idler_cap": DARK,
         "fixed_camera_carrier": DARK,
@@ -376,7 +370,6 @@ def main():
             "adjustable_lens_housing",
             "adjustable_tpu_boot",
             "yaw_turntable",
-            "yaw_pinion",
             "front_knob",
             "idler_cap",
         )
