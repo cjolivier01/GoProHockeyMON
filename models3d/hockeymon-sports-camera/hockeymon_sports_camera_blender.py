@@ -69,9 +69,11 @@ M3_SHORT_INSERT_LENGTH = 5.0
 SCREW_SEAT_Z = 3.25
 CASE_SCREW_LENGTH = 40.0
 POST_END = SCREW_SEAT_Z + CASE_SCREW_LENGTH - (M3_INSERT_LENGTH + 0.3)
-# The rolled roof closes in on the posts: past about 47 mm the wall beside a
-# pilot falls under half a millimeter, so no case screw longer than roughly
-# 42 mm fits and the pilot has to stop short of the shoulder.
+# Set by the deep posts, whose pilots have to stay below the rolled
+# shoulder: the wall beside a bore holds 1.55 mm up to BAND_TOP, thins
+# through the shoulder and is under half a millimeter past 48.2 mm. That
+# also caps the case screw. With the 0.6 mm the pilot keeps past the tip,
+# 40 mm is the longest that fits; 42 would bottom and jack the lid.
 POST_PILOT_DEPTH = 9.0
 # Three short channels locate the straight band walls in both horizontal axes.
 # Local +X points into the case and local Y runs along each channel.
@@ -1040,7 +1042,11 @@ SECTOR_MESH_BACKOFF = 0.60
 # against the tray when the screw is tightened.
 PIVOT_POST_TOP = FOOT_BOTTOM + 0.10
 PIVOT_PILOT_DEPTH = 5.65
-M3_PIVOT_SCREW_LENGTH = 5.0
+# A heavy-pattern M3 washer, which is what it takes not to dish away the
+# 0.10 mm of play the proud post sets. It costs engagement, so the pivot
+# screw is 6 mm rather than 5.
+PIVOT_WASHER_THICKNESS = 1.6
+M3_PIVOT_SCREW_LENGTH = 6.0
 PORT_FACE = -102.4
 KNOB_BACK = PORT_FACE - 0.85
 KNOB_FRONT = KNOB_BACK - 7.0

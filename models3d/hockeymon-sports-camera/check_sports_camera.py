@@ -13,6 +13,8 @@ from mathutils.bvhtree import BVHTree
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import hockeymon_sports_camera_blender as m
+
+BAND_LIMIT = 44.0
 from print_3mf import validate_print_project
 
 
@@ -638,6 +640,50 @@ def check_worm_drive(parts, shell):
         parts[key].matrix_world = m.camera_transform(1)
 
 
+def check_shell_walls(parts):
+    """No pilot or socket may leave the shell thinner than it can print.
+
+    Two revisions of this branch broke exactly this and were caught by hand:
+    a 13.5 mm lid pilot that ran into the rolled shoulder, and a lid-post
+    socket that stretched the band's sub-bead outer skin.
+    """
+    lid, band = tree(parts["lid"]), tree(parts["middle_band"])
+
+    def wall(volume, xy, z):
+        """Material between the bore at (xy, z) and whatever is outside it."""
+        thinnest = None
+        origin = Vector((xy[0], xy[1], z))
+        for step in range(36):
+            angle = math.tau * step / 36
+            heading = Vector((math.cos(angle), math.sin(angle), 0))
+            crossings, point = [], origin
+            for _ in range(4):
+                hit = volume.ray_cast(point, heading)[0]
+                if hit is None:
+                    break
+                crossings.append((hit - origin).length)
+                point = hit + heading * 0.01
+            if len(crossings) >= 2 and crossings[0] < 4.0:
+                span = crossings[1] - crossings[0]
+                thinnest = span if thinnest is None else min(thinnest, span)
+        return thinnest
+
+    for xy, end in zip(m.CASE_SCREWS, m.POST_ENDS):
+        heights = [end + 0.3 + 0.4 * i for i in range(int(m.POST_PILOT_DEPTH / 0.4))]
+        bores = [w for w in (wall(lid, xy, z) for z in heights) if w is not None]
+        assert bores, f"Upper-shell post {xy} has no pilot to measure"
+        thin = min(bores)
+        assert thin > 1.1, f"Upper-shell post {xy} leaves {thin:.2f} mm beside its pilot"
+        # The band's skin is already under one bead outside one socket. That
+        # is why its post stays short: the thin band may not get any taller.
+        sockets = [end + 0.5 + 0.4 * i for i in range(int((BAND_LIMIT - end) / 0.4))]
+        measured = [w for w in (wall(band, xy, z) for z in sockets) if w is not None]
+        if measured and min(measured) < 0.42:
+            assert xy in m.SHALLOW_POST_SCREWS, (
+                f"Deepened socket at {xy} leaves {min(measured):.2f} mm of band"
+            )
+
+
 def check_insert_pockets(parts):
     """Each M3 pilot must swallow the insert the README promises it takes.
 
@@ -650,7 +696,7 @@ def check_insert_pockets(parts):
     turntable = m.camera_transform(1)
     full = m.M3_INSERT_LENGTH
     sites = [
-        ("idler bridge post", m.IDLER_POSTS, m.CAP_BOTTOM, -1, None, full),
+        ("idler bridge post", m.IDLER_POSTS, m.CAP_BOTTOM, -1, None, full, "base"),
         (
             "battery bar post",
             tuple((x, m.PACK_BAR_Y) for x in m.PACK_SCREWS),
@@ -658,8 +704,9 @@ def check_insert_pockets(parts):
             -1,
             None,
             full,
+            "base",
         ),
-        ("hatch pocket", m.HATCH_SCREWS, m.TOP, -1, None, full),
+        ("hatch pocket", m.HATCH_SCREWS, m.TOP, -1, None, full, "lid"),
         (
             "fixed carrier mount",
             (m.CAMERA_PIVOTS[0], tuple(clamp)),
@@ -667,21 +714,32 @@ def check_insert_pockets(parts):
             -1,
             None,
             m.M3_SHORT_INSERT_LENGTH,
+            "base",
         ),
-        ("stage pivot", (m.CAMERA_PIVOTS[1],), m.PIVOT_POST_TOP, -1, None, m.M3_SHORT_INSERT_LENGTH),
-        ("cartridge bolt", m.CARTRIDGE_BOLTS, m.STAGE_Z, 1, turntable, m.M3_SHORT_INSERT_LENGTH),
+        ("stage pivot", (m.CAMERA_PIVOTS[1],), m.PIVOT_POST_TOP, -1, None, m.M3_SHORT_INSERT_LENGTH, "base"),
+        ("cartridge bolt", m.CARTRIDGE_BOLTS, m.STAGE_Z, 1, turntable, m.M3_SHORT_INSERT_LENGTH, "yaw_turntable"),
     ]
     # Five upper-shell posts drop to POST_END and one stays clear of the
     # controller board, but every one of them holds a full-length insert.
     sites += [
-        ("upper shell post", (xy,), end, 1, None, full)
+        ("upper shell post", (xy,), end, 1, None, full, "lid")
         for xy, end in zip(m.CASE_SCREWS, m.POST_ENDS)
     ]
+    import hockeymom_cam_case_blender as original
+
     volumes = {name: tree(obj) for name, obj in parts.items()}
-    for label, points, mouth, direction, pose, length in sites:
+    for label, points, mouth, direction, pose, length, holder in sites:
         assert length >= m.M3_SHORT_INSERT_LENGTH, f"{label} asks for a shorter insert"
         for xy in points:
             seated = mouth + direction * 0.05
+            # clear() is an overlap test, so a gauge buried in solid reads
+            # clear. Prove the far end is actually in the bore.
+            tip = Vector((xy[0], xy[1], seated + direction * (length - 0.1)))
+            if pose is not None:
+                tip = pose @ tip
+            assert not original.point_inside_closed_bvh(volumes[holder], tip), (
+                f"{label} has no pocket to take a {length:g} mm insert"
+            )
             gauge = m.cylinder(
                 f"{length:g} mm insert",
                 xy,
@@ -730,7 +788,7 @@ def check_m3_screw_length(parts):
         (
             "stage pivot",
             (m.CAMERA_PIVOTS[1],),
-            m.PIVOT_POST_TOP,
+            m.PIVOT_POST_TOP + m.PIVOT_WASHER_THICKNESS,
             -1,
             None,
             m.M3_PIVOT_SCREW_LENGTH,
@@ -752,8 +810,18 @@ def check_m3_screw_length(parts):
     # The retaining washer and head own the space above the yaw axis. Growing
     # either the post or the turntable hub into it would foul the board.
     for name, radius, low, high in (
-        ("Pivot washer", 6.1, m.PIVOT_POST_TOP + 0.05, m.PIVOT_POST_TOP + 0.9),
-        ("Pivot screw head", 2.9, m.PIVOT_POST_TOP + 0.9, m.PIVOT_POST_TOP + 4.0),
+        (
+            "Pivot washer",
+            6.1,
+            m.PIVOT_POST_TOP + 0.05,
+            m.PIVOT_POST_TOP + m.PIVOT_WASHER_THICKNESS + 0.1,
+        ),
+        (
+            "Pivot screw head",
+            2.9,
+            m.PIVOT_POST_TOP + m.PIVOT_WASHER_THICKNESS + 0.1,
+            m.PIVOT_POST_TOP + m.PIVOT_WASHER_THICKNESS + 3.2,
+        ),
     ):
         gauge = m.cylinder(name, m.CAMERA_PIVOTS[1], radius, low, high)
         clear(gauge, volumes, "stage pivot retention")
@@ -832,6 +900,7 @@ def main():
     check_mount_and_m3(parts)
     check_m3_screw_length(parts)
     check_insert_pockets(parts)
+    check_shell_walls(parts)
     check_cameras(parts, shell)
     check_lens_seals(parts, shell)
     check_electronics(parts, shell)
