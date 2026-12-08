@@ -13,8 +13,6 @@ from mathutils.bvhtree import BVHTree
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import hockeymon_sports_camera_blender as m
-
-BAND_LIMIT = 44.0
 from print_3mf import validate_print_project
 
 
@@ -125,9 +123,9 @@ def check_case_screws(shell):
         end = surface(shell["lid"], (x, y, m.LOWER_SEAM), up).z
         tip = seat + m.CASE_SCREW_LENGTH
         assert seat >= 3, "Socket head projects below the tray"
-        # Five posts drop far enough for the screw to thread a whole 8 mm
-        # insert. The sixth clears the controller board instead and takes
-        # what is left, which is still past the 1.5 x diameter guideline.
+        # Four posts drop far enough for the screw to thread a whole 8 mm
+        # insert. Two cannot, and take what is left, which is still past
+        # the 1.5 x diameter guideline.
         wanted = 5.0 if post_end == m.SHALLOW_POST_END else m.M3_INSERT_LENGTH
         assert math.isclose(post, post_end, abs_tol=0.02), "Post moved"
         assert tip - post >= wanted, "Case screw engagement too short"
@@ -205,7 +203,7 @@ def check_camera_mount_access(index, parts, pcb):
     # The populated cartridge bolts to the printed tray or turntable from above.
     pcb.matrix_world = pose
     installed = {**stack, "PCB": tree(pcb)}
-    mounts = ((-10, 1), (10, 1)) if index else ((0, 0), (0, m.CLAMP_RADIUS))
+    mounts = m.CARTRIDGE_BOLTS if index else ((0, 0), (0, m.CLAMP_RADIUS))
     for xy in mounts:
         check_gauge(
             m.cylinder("M3 shank", xy, 1.5, m.FOOT_BOTTOM - 0.1, 15),
@@ -252,7 +250,7 @@ def check_cameras(parts, shell):
         m.CAMERA_PIVOTS[1],
         6.0,
         m.PIVOT_POST_TOP + 0.015,
-        m.PIVOT_POST_TOP + 0.8,
+        m.PIVOT_POST_TOP + m.PIVOT_WASHER_THICKNESS,
     )
     lower = {name: shell[name] for name in ("base", "middle_band")}
     for index, name in enumerate(("fixed_camera_carrier", "adjustable_camera_carrier")):
@@ -281,6 +279,9 @@ def check_cameras(parts, shell):
                     "stage under the camera",
                     0.025,
                 )
+                # The retaining washer lives in the 1.8 mm between the post
+                # and the board's lower edge. Prove it, at every yaw.
+                clear(washer, {"PCB": tree(pcb)}, "pivot washer under the board")
                 clear(
                     carrier,
                     {"stage": tree(stage), "pivot washer": tree(washer)},
@@ -640,21 +641,31 @@ def check_worm_drive(parts, shell):
         parts[key].matrix_world = m.camera_transform(1)
 
 
+# The band's outer skin is already under one extrusion bead outside the
+# socket at this screw on master, where the socket is 6.0 mm tall. It is
+# exempt at that height and no taller, which is why its post stays short.
+PREEXISTING_THIN_SOCKET = {(95.9, -26): 6.0}
+
+
 def check_shell_walls(parts):
     """No pilot or socket may leave the shell thinner than it can print.
 
     Two revisions of this branch broke exactly this and were caught by hand:
     a 13.5 mm lid pilot that ran into the rolled shoulder, and a lid-post
-    socket that stretched the band's sub-bead outer skin.
+    socket that stretched the band's sub-bead outer skin. This covers the
+    six case-screw sites, where both happened. Other pilots are gauged for
+    depth by check_insert_pockets but not for the wall around them.
     """
     lid, band = tree(parts["lid"]), tree(parts["middle_band"])
 
-    def wall(volume, xy, z):
-        """Material between the bore at (xy, z) and whatever is outside it."""
+    def wall(volume, xy, z, bore):
+        """Material outside a bore of radius `bore` at (xy, z)."""
         thinnest = None
         origin = Vector((xy[0], xy[1], z))
-        for step in range(36):
-            angle = math.tau * step / 36
+        for step in range(72):
+            # Offset the fan so it does not land on the bore polygon's own
+            # vertices, where a ray can slip between two faces.
+            angle = math.tau * step / 72 + 0.013
             heading = Vector((math.cos(angle), math.sin(angle), 0))
             crossings, point = [], origin
             for _ in range(4):
@@ -663,24 +674,43 @@ def check_shell_walls(parts):
                     break
                 crossings.append((hit - origin).length)
                 point = hit + heading * 0.01
-            if len(crossings) >= 2 and crossings[0] < 4.0:
+            # Only count a ray that actually left through the bore wall. A
+            # tolerance on the bore radius keeps this honest if the bore is
+            # resized, rather than quietly measuring nothing.
+            if len(crossings) >= 2 and abs(crossings[0] - bore) < 0.35:
                 span = crossings[1] - crossings[0]
                 thinnest = span if thinnest is None else min(thinnest, span)
         return thinnest
 
+    def profile(volume, xy, low, high, bore):
+        """Sample the whole run, blind end included."""
+        steps = max(2, math.ceil((high - low) / 0.4))
+        return [
+            w
+            for w in (
+                wall(volume, xy, low + (high - low) * i / steps, bore)
+                for i in range(steps + 1)
+            )
+            if w is not None
+        ]
+
     for xy, end in zip(m.CASE_SCREWS, m.POST_ENDS):
-        heights = [end + 0.3 + 0.4 * i for i in range(int(m.POST_PILOT_DEPTH / 0.4))]
-        bores = [w for w in (wall(lid, xy, z) for z in heights) if w is not None]
+        bores = profile(
+            lid, xy, end + 0.3, end + m.POST_PILOT_DEPTH - 0.05, m.M3_INSERT_PILOT / 2
+        )
         assert bores, f"Upper-shell post {xy} has no pilot to measure"
         thin = min(bores)
         assert thin > 1.1, f"Upper-shell post {xy} leaves {thin:.2f} mm beside its pilot"
-        # The band's skin is already under one bead outside one socket. That
-        # is why its post stays short: the thin band may not get any taller.
-        sockets = [end + 0.5 + 0.4 * i for i in range(int((BAND_LIMIT - end) / 0.4))]
-        measured = [w for w in (wall(band, xy, z) for z in sockets) if w is not None]
-        if measured and min(measured) < 0.42:
-            assert xy in m.SHALLOW_POST_SCREWS, (
-                f"Deepened socket at {xy} leaves {min(measured):.2f} mm of band"
+        skins = profile(
+            band, xy, end + 0.5, m.BAND_TOP - 0.5, m.LID_POST_SOCKET_RADIUS
+        )
+        if skins and min(skins) <= 0.42:
+            allowed = PREEXISTING_THIN_SOCKET.get(tuple(xy))
+            assert allowed is not None, (
+                f"Socket at {xy} leaves {min(skins):.2f} mm of band skin"
+            )
+            assert m.BAND_TOP - end <= allowed + 0.01, (
+                f"Sub-bead band socket at {xy} grew to {m.BAND_TOP - end:.2f} mm"
             )
 
 
@@ -719,8 +749,8 @@ def check_insert_pockets(parts):
         ("stage pivot", (m.CAMERA_PIVOTS[1],), m.PIVOT_POST_TOP, -1, None, m.M3_SHORT_INSERT_LENGTH, "base"),
         ("cartridge bolt", m.CARTRIDGE_BOLTS, m.STAGE_Z, 1, turntable, m.M3_SHORT_INSERT_LENGTH, "yaw_turntable"),
     ]
-    # Five upper-shell posts drop to POST_END and one stays clear of the
-    # controller board, but every one of them holds a full-length insert.
+    # Four upper-shell posts drop to POST_END and two stay short, but
+    # every one of them holds a full-length insert.
     sites += [
         ("upper shell post", (xy,), end, 1, None, full, "lid")
         for xy, end in zip(m.CASE_SCREWS, m.POST_ENDS)
@@ -864,7 +894,7 @@ def check_mount_and_m3(parts):
     for name, points, low, high in (
         ("access_hatch", m.HATCH_SCREWS, m.TOP - 0.1, m.TOP + m.HATCH_THICKNESS + 0.1),
         ("idler_cap", m.IDLER_POSTS, m.CAP_BOTTOM - 0.1, m.CAP_BOTTOM + 4.5),
-        ("adjustable_camera_carrier", ((-10, 1), (10, 1)), m.FOOT_BOTTOM - 0.1, m.FOOT_BOTTOM + 4.9),
+        ("adjustable_camera_carrier", m.CARTRIDGE_BOLTS, m.FOOT_BOTTOM - 0.1, m.FOOT_BOTTOM + 4.9),
         ("yaw_turntable", ((-10, 1), (10, 1)), m.STAGE_Z - 0.1, m.FOOT_BOTTOM + 0.1),
     ):
         for xy in points:
@@ -873,7 +903,6 @@ def check_mount_and_m3(parts):
                 gauge.matrix_world = m.camera_transform(1)
             clear(gauge, {name: tree(parts[name])}, "M3 fastening")
             bpy.data.objects.remove(gauge, do_unlink=True)
-
 
 
 def main():

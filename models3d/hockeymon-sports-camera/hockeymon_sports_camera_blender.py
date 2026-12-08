@@ -88,6 +88,8 @@ CASE_SCREWS = ((3.5, -91), (95.9, -26), (93, 76), (16, 78), (-96.1, 62), (-95.5,
 # its socket, so dropping it would stretch that sub-bead wall from 6 mm to
 # 9 mm of height on a weather-sealed surface. Both keep their original
 # length, and their screws take 5.25 mm of the same 8 mm insert.
+LID_POST_RADIUS = 3.6
+LID_POST_SOCKET_RADIUS = 3.82
 SHALLOW_POST_SCREWS = ((-96.1, 62), (95.9, -26))
 SHALLOW_POST_END = 38.0
 POST_ENDS = tuple(
@@ -782,7 +784,7 @@ def build_band():
     cut(band, box("Backplate tracks", left - IO_TRACK_DEPTH, right + IO_TRACK_DEPTH,
                   groove_inner, groove_outer, LOWER_SEAM - 1, BAND_TOP + 1))
     for xy, end in zip(CASE_SCREWS, POST_ENDS):
-        cut(band, cylinder("Lid post socket", xy, 3.82, end - 0.10, BAND_TOP + 1))
+        cut(band, cylinder("Lid post socket", xy, LID_POST_SOCKET_RADIUS, end - 0.10, BAND_TOP + 1))
     cut(band, box("Power lead exit", 24, 30, 81.7, 88, BAND_TOP - 6, BAND_TOP + 1))
     cut(band, box("Trim lower seam", -140, 140, -130, 130, 0, LOWER_SEAM))
     cut(band, box("Trim upper seam", -140, 140, -130, 130, BAND_TOP, TOP + 1))
@@ -803,7 +805,7 @@ def build_lid():
         polygon_prism_z("Hollow shoulder", inset(body, 7.5), DEEPEST_POST - 0.5, RIM),
     )
     for xy, end in zip(CASE_SCREWS, POST_ENDS):
-        cut(cavity, cylinder("Keep lid post", xy, 3.6, end, RIM + 0.5))
+        cut(cavity, cylinder("Keep lid post", xy, LID_POST_RADIUS, end, RIM + 0.5))
     # Continue the flange grooves through the cap. The lower shell remains
     # open at the top so the booted module can lift vertically out of the case.
     for index in (0, 1):
@@ -1003,10 +1005,15 @@ IDLER_POSTS = [(IDLER_XY[0], WORM_Y + offset) for offset in (-15, 15)]
 # beyond each travel stop.
 # The turntable plate is only 3.05 mm thick, nowhere near a 5 mm insert, so
 # the two cartridge inserts stand in bosses that reach up into counterbores
-# in the camera foot. The boss also locates the carrier on the stage, which
-# the bolts alone did only to the slop of their clearance holes.
+# in the camera foot. The counterbore is a coarse pilot that stops the
+# carrier spinning while the screws are started, not a locator: it runs out
+# into the pivot relief inboard and the nut-access slot outboard, so it has
+# side wall over about 190 degrees, and its fit is looser than the bolts'
+# own clearance. A vertically printed boss entering a horizontally printed
+# bore wants the slack.
 CARTRIDGE_BOLTS = ((-10, 1), (10, 1))
 CARTRIDGE_BOSS_RADIUS = 3.8
+CARTRIDGE_BOSS_CLEARANCE = 0.40
 CARTRIDGE_BOSS_TOP = 9.8
 SECTOR_SPAN = 7
 SECTOR_TOP = WHEEL_Z + 5.8
@@ -1042,9 +1049,9 @@ SECTOR_MESH_BACKOFF = 0.60
 # against the tray when the screw is tightened.
 PIVOT_POST_TOP = FOOT_BOTTOM + 0.10
 PIVOT_PILOT_DEPTH = 5.65
-# A heavy-pattern M3 washer, which is what it takes not to dish away the
-# 0.10 mm of play the proud post sets. It costs engagement, so the pivot
-# screw is 6 mm rather than 5.
+# The envelope reserved for the retaining washer. The camera board's lower
+# edge is 1.8 mm above the post, so this is the ceiling, and the screw is
+# sized against it. Anything thinner only gains engagement.
 PIVOT_WASHER_THICKNESS = 1.6
 M3_PIVOT_SCREW_LENGTH = 6.0
 PORT_FACE = -102.4
@@ -1412,7 +1419,7 @@ def build_carrier(index):
                 teardrop(
                     "Cartridge boss socket",
                     xy,
-                    CARTRIDGE_BOSS_RADIUS + 0.25,
+                    CARTRIDGE_BOSS_RADIUS + CARTRIDGE_BOSS_CLEARANCE,
                     FOOT_BOTTOM - 0.5,
                     CARTRIDGE_BOSS_TOP + 0.2,
                     math.pi / 2,
