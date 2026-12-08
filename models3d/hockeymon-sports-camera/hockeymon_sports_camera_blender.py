@@ -64,6 +64,8 @@ BAND_SETBACK = 1.0
 # on past it so a longer screw can be used later, rather than stopping in
 # solid plastic.
 M3_INSERT_LENGTH = 8.0
+# The shortest insert on the bench. Nothing may ask for less than this.
+M3_SHORT_INSERT_LENGTH = 5.0
 SCREW_SEAT_Z = 3.25
 CASE_SCREW_LENGTH = 40.0
 POST_END = SCREW_SEAT_Z + CASE_SCREW_LENGTH - (M3_INSERT_LENGTH + 0.3)
@@ -994,6 +996,13 @@ IDLER_POSTS = [(IDLER_XY[0], WORM_Y + offset) for offset in (-15, 15)]
 # The sector teeth ride a rim that reaches the brass tooth band 14.5 mm up.
 # Seven tooth pitches either side of center leave about three spare teeth
 # beyond each travel stop.
+# The turntable plate is only 3.05 mm thick, nowhere near a 5 mm insert, so
+# the two cartridge inserts stand in bosses that reach up into counterbores
+# in the camera foot. The boss also locates the carrier on the stage, which
+# the bolts alone did only to the slop of their clearance holes.
+CARTRIDGE_BOLTS = ((-10, 1), (10, 1))
+CARTRIDGE_BOSS_RADIUS = 3.8
+CARTRIDGE_BOSS_TOP = 9.8
 SECTOR_SPAN = 7
 SECTOR_TOP = WHEEL_Z + 5.8
 SECTOR_RIM_INNER = MODULE * STAGE_TEETH / 2 - 6.0
@@ -1285,7 +1294,14 @@ def build_turntable():
         stage,
         cylinder("Journal clearance", (0, 0), 4.04, STAGE_Z - 0.5, PIVOT_POST_TOP + 0.5),
     )
-    for x in (-10, 10):
+    for xy in CARTRIDGE_BOLTS:
+        fuse(
+            stage,
+            cylinder(
+                "Cartridge boss", xy, CARTRIDGE_BOSS_RADIUS, FOOT_BOTTOM - 0.2, CARTRIDGE_BOSS_TOP
+            ),
+        )
+    for xy in CARTRIDGE_BOLTS:
         # One tool: the insert pocket, a 45 degree step up to the screw
         # clearance so the slicer does not pack the pocket with support,
         # then the clearance itself.
@@ -1294,10 +1310,10 @@ def build_turntable():
             loft(
                 "Cartridge bolt and insert",
                 [
-                    (ring((x, 1), M3_INSERT_PILOT / 2), STAGE_Z - 0.4),
-                    (ring((x, 1), M3_INSERT_PILOT / 2), STAGE_Z + 2.5),
-                    (ring((x, 1), M3_CLEARANCE / 2), STAGE_Z + 2.85),
-                    (ring((x, 1), M3_CLEARANCE / 2), FOOT_BOTTOM + 0.4),
+                    (ring(xy, M3_INSERT_PILOT / 2), STAGE_Z - 0.4),
+                    (ring(xy, M3_INSERT_PILOT / 2), CARTRIDGE_BOSS_TOP - 0.75),
+                    (ring(xy, M3_CLEARANCE / 2), CARTRIDGE_BOSS_TOP - 0.40),
+                    (ring(xy, M3_CLEARANCE / 2), CARTRIDGE_BOSS_TOP + 0.4),
                 ],
             ),
         )
@@ -1379,12 +1395,25 @@ def build_carrier(index):
                 FOOT_BOTTOM + 6,
             ),
         )
-        for x in (-10, 10):
+        for xy in CARTRIDGE_BOLTS:
+            # The foot counterbores over the turntable's insert bosses. Its
+            # roof prints as a sideways bore, so give it a 45 degree crown.
+            cut(
+                carrier,
+                teardrop(
+                    "Cartridge boss socket",
+                    xy,
+                    CARTRIDGE_BOSS_RADIUS + 0.25,
+                    FOOT_BOTTOM - 0.5,
+                    CARTRIDGE_BOSS_TOP + 0.2,
+                    math.pi / 2,
+                ),
+            )
             cut(
                 carrier,
                 cylinder(
                     "M3 cartridge bolt",
-                    (x, 1),
+                    xy,
                     M3_CLEARANCE / 2,
                     FOOT_BOTTOM - 1,
                     FOOT_BOTTOM + 6,

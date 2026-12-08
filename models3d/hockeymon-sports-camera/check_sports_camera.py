@@ -622,8 +622,8 @@ def check_insert_pockets(parts):
 
     Gauged with a Ø4.0 cylinder from the mouth of the pocket, allowing
     0.05 mm at each end. Three sites are too shallow for the 8 mm insert the
-    rest are built around and carry the length they can instead; see the
-    fastener table in the README.
+    rest are built around and take the 5 mm short insert; nothing is allowed
+    to ask for less than that. See the fastener table in the README.
     """
     clamp = (m.camera_transform(0) @ Vector((0, m.CLAMP_RADIUS, 0))).xy
     turntable = m.camera_transform(1)
@@ -645,10 +645,10 @@ def check_insert_pockets(parts):
             m.FOOT_BOTTOM,
             -1,
             None,
-            5.0,
+            m.M3_SHORT_INSERT_LENGTH,
         ),
-        ("stage pivot", (m.CAMERA_PIVOTS[1],), m.PIVOT_POST_TOP, -1, None, 5.0),
-        ("cartridge bolt", ((-10, 1), (10, 1)), m.STAGE_Z, 1, turntable, 2.5),
+        ("stage pivot", (m.CAMERA_PIVOTS[1],), m.PIVOT_POST_TOP, -1, None, m.M3_SHORT_INSERT_LENGTH),
+        ("cartridge bolt", m.CARTRIDGE_BOLTS, m.STAGE_Z, 1, turntable, m.M3_SHORT_INSERT_LENGTH),
     ]
     # Five upper-shell posts drop to POST_END and one stays clear of the
     # controller board, but every one of them holds a full-length insert.
@@ -658,6 +658,7 @@ def check_insert_pockets(parts):
     ]
     volumes = {name: tree(obj) for name, obj in parts.items()}
     for label, points, mouth, direction, pose, length in sites:
+        assert length >= m.M3_SHORT_INSERT_LENGTH, f"{label} asks for a shorter insert"
         for xy in points:
             seated = mouth + direction * 0.05
             gauge = m.cylinder(
