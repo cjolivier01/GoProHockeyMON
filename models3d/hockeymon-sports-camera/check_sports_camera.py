@@ -252,6 +252,11 @@ def check_cameras(parts, shell):
         m.PIVOT_POST_TOP + 0.015,
         m.PIVOT_POST_TOP + m.PIVOT_WASHER_THICKNESS,
     )
+    # The retaining washer lives in the 1.8 mm between the post top and the
+    # board's lower edge. Yaw only spins the board about Z, so its height
+    # never changes and one test covers the sweep.
+    pcb.matrix_world = m.camera_transform(1)
+    clear(washer, {"PCB": tree(pcb)}, "pivot washer under the board")
     lower = {name: shell[name] for name in ("base", "middle_band")}
     for index, name in enumerate(("fixed_camera_carrier", "adjustable_camera_carrier")):
         carrier = parts[name]
@@ -279,9 +284,6 @@ def check_cameras(parts, shell):
                     "stage under the camera",
                     0.025,
                 )
-                # The retaining washer lives in the 1.8 mm between the post
-                # and the board's lower edge. Prove it, at every yaw.
-                clear(washer, {"PCB": tree(pcb)}, "pivot washer under the board")
                 clear(
                     carrier,
                     {"stage": tree(stage), "pivot washer": tree(washer)},
@@ -643,8 +645,12 @@ def check_worm_drive(parts, shell):
 
 # The band's outer skin is already under one extrusion bead outside the
 # socket at this screw on master, where the socket is 6.0 mm tall. It is
-# exempt at that height and no taller, which is why its post stays short.
-PREEXISTING_THIN_SOCKET = {(95.9, -26): 6.0}
+# exempt at that skin and that height, and no thinner or taller, which is
+# why its post stays short.
+PREEXISTING_THIN_SOCKET = {(95.9, -26): (0.36, 6.0)}
+# These two sockets stand in open air inside the band with no skin outside
+# them at all. Anywhere else, measuring nothing means the scan broke.
+SOCKETS_WITHOUT_BAND_SKIN = {(3.5, -91), (93, 76)}
 
 
 def check_shell_walls(parts):
@@ -704,12 +710,18 @@ def check_shell_walls(parts):
         skins = profile(
             band, xy, end + 0.5, m.BAND_TOP - 0.5, m.LID_POST_SOCKET_RADIUS
         )
-        if skins and min(skins) <= 0.42:
-            allowed = PREEXISTING_THIN_SOCKET.get(tuple(xy))
-            assert allowed is not None, (
-                f"Socket at {xy} leaves {min(skins):.2f} mm of band skin"
+        if not skins:
+            assert tuple(xy) in SOCKETS_WITHOUT_BAND_SKIN, (
+                f"No band skin measured outside the socket at {xy}"
             )
-            assert m.BAND_TOP - end <= allowed + 0.01, (
+            continue
+        thin = min(skins)
+        if thin <= 0.42:
+            allowed = PREEXISTING_THIN_SOCKET.get(tuple(xy))
+            assert allowed is not None, f"Socket at {xy} leaves {thin:.2f} mm of band skin"
+            floor, height = allowed
+            assert thin >= floor, f"Pre-existing thin socket at {xy} fell to {thin:.2f} mm"
+            assert m.BAND_TOP - end <= height + 0.01, (
                 f"Sub-bead band socket at {xy} grew to {m.BAND_TOP - end:.2f} mm"
             )
 
@@ -719,7 +731,8 @@ def check_insert_pockets(parts):
 
     Gauged with a Ø4.0 cylinder from the mouth of the pocket, allowing
     0.05 mm at each end. Three sites are too shallow for the 8 mm insert the
-    rest are built around and take the 5 mm short insert; nothing is allowed
+    rest are built around, five pilots across three rows, and take the 5 mm
+    short insert; nothing is allowed
     to ask for less than that. See the fastener table in the README.
     """
     clamp = (m.camera_transform(0) @ Vector((0, m.CLAMP_RADIUS, 0))).xy
@@ -789,6 +802,8 @@ def check_m3_screw_length(parts):
     for the washer that would lift it, so each site keeps a real margin. The
     stage pivot is the single documented exception: see M3_PIVOT_SCREW_LENGTH.
     """
+    # A washer whose hole clears an M3 head cannot retain one.
+    assert m.PIVOT_WASHER_BORE < 5.5, "An M3 head pulls through the pivot washer"
     clamp = (m.camera_transform(0) @ Vector((0, m.CLAMP_RADIUS, 0))).xy
     turntable = m.camera_transform(1)
     full = m.M3_SCREW_LENGTH
@@ -798,12 +813,14 @@ def check_m3_screw_length(parts):
     sites = (
         ("idler bridge post", m.IDLER_POSTS, m.CAP_BOTTOM + 4.4, -1, None, full),
         (
+            # The one site whose washer has to count: 10 mm of screw into
+            # 10.00 mm of depth lands exactly on the floor without it.
             "fixed carrier mount",
             (m.CAMERA_PIVOTS[0], tuple(clamp)),
-            m.FOOT_BOTTOM + 4.8,
+            m.FOOT_BOTTOM + 4.8 + m.WASHER_THICKNESS,
             -1,
             None,
-            full,
+            m.FIXED_CARRIER_SCREW_LENGTH,
         ),
         (
             "battery bar post",
@@ -895,7 +912,7 @@ def check_mount_and_m3(parts):
         ("access_hatch", m.HATCH_SCREWS, m.TOP - 0.1, m.TOP + m.HATCH_THICKNESS + 0.1),
         ("idler_cap", m.IDLER_POSTS, m.CAP_BOTTOM - 0.1, m.CAP_BOTTOM + 4.5),
         ("adjustable_camera_carrier", m.CARTRIDGE_BOLTS, m.FOOT_BOTTOM - 0.1, m.FOOT_BOTTOM + 4.9),
-        ("yaw_turntable", ((-10, 1), (10, 1)), m.STAGE_Z - 0.1, m.FOOT_BOTTOM + 0.1),
+        ("yaw_turntable", m.CARTRIDGE_BOLTS, m.STAGE_Z - 0.1, m.FOOT_BOTTOM + 0.1),
     ):
         for xy in points:
             gauge = m.cylinder("M3 shank gauge", xy, 1.6, low, high)

@@ -66,13 +66,17 @@ BAND_SETBACK = 1.0
 M3_INSERT_LENGTH = 8.0
 # The shortest insert on the bench. Nothing may ask for less than this.
 M3_SHORT_INSERT_LENGTH = 5.0
+# The fixed camera carrier has 10 mm under its head, so it keeps the longer
+# screw it has on master: an M3 x 8 would bite only 2.7 mm there.
+FIXED_CARRIER_SCREW_LENGTH = 10.0
+WASHER_THICKNESS = 0.5
 SCREW_SEAT_Z = 3.25
 CASE_SCREW_LENGTH = 40.0
 POST_END = SCREW_SEAT_Z + CASE_SCREW_LENGTH - (M3_INSERT_LENGTH + 0.3)
 # Set by the deep posts, whose pilots have to stay below the rolled
 # shoulder: the wall beside a bore holds 1.55 mm up to BAND_TOP, thins
 # through the shoulder and is under half a millimeter past 48.2 mm. That
-# also caps the case screw. With the 0.6 mm the pilot keeps past the tip,
+# also caps the case screw. With the 0.70 mm the pilot keeps past the tip,
 # 40 mm is the longest that fits; 42 would bottom and jack the lid.
 POST_PILOT_DEPTH = 9.0
 # Three short channels locate the straight band walls in both horizontal axes.
@@ -833,7 +837,13 @@ def build_lid():
     for xy, end in zip(CASE_SCREWS, POST_ENDS):
         cut(
             lid,
-            cylinder("Downward M3 insert", xy, 2.05, end - 0.1, end + POST_PILOT_DEPTH),
+            cylinder(
+                "Downward M3 insert",
+                xy,
+                M3_INSERT_PILOT / 2,
+                end - 0.1,
+                end + POST_PILOT_DEPTH,
+            ),
         )
     cut(
         lid,
@@ -1008,11 +1018,13 @@ IDLER_POSTS = [(IDLER_XY[0], WORM_Y + offset) for offset in (-15, 15)]
 # in the camera foot. The counterbore is a coarse pilot that stops the
 # carrier spinning while the screws are started, not a locator: it runs out
 # into the pivot relief inboard and the nut-access slot outboard, so it has
-# side wall over about 190 degrees, and its fit is looser than the bolts'
+# side wall over about 175 degrees, and its fit is looser than the bolts'
 # own clearance. A vertically printed boss entering a horizontally printed
-# bore wants the slack.
+# bore wants the slack. The boss is sized so the counterbore around it
+# still leaves half a millimetre of foot against the board slot behind it,
+# rather than a sliver the slicer drops.
 CARTRIDGE_BOLTS = ((-10, 1), (10, 1))
-CARTRIDGE_BOSS_RADIUS = 3.8
+CARTRIDGE_BOSS_RADIUS = 3.45
 CARTRIDGE_BOSS_CLEARANCE = 0.40
 CARTRIDGE_BOSS_TOP = 9.8
 SECTOR_SPAN = 7
@@ -1053,6 +1065,9 @@ PIVOT_PILOT_DEPTH = 5.65
 # edge is 1.8 mm above the post, so this is the ceiling, and the screw is
 # sized against it. Anything thinner only gains engagement.
 PIVOT_WASHER_THICKNESS = 1.6
+# A washer whose hole clears an M3 head lets the screw pull straight
+# through. The common 12 mm washers are M6 parts with a 6.4 mm bore.
+PIVOT_WASHER_BORE = 4.3
 M3_PIVOT_SCREW_LENGTH = 6.0
 PORT_FACE = -102.4
 KNOB_BACK = PORT_FACE - 0.85
