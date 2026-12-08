@@ -4,7 +4,7 @@ The enclosure’s 204 × 188 mm main shell has a continuous elliptical nose, rou
 
 Looking down with the lenses pointing toward the top of the page, **the left camera rides on a geared cartridge**. Turn the knurled knob between the lenses with the enclosure closed. The drive has three gears, the same set and arrangement as `hockeymon-camera-case`: the original HockeyMON case’s matched single-start module-0.5 worm, its purchased 30-tooth brass wheel, and the printed sector on the cartridge. The wheel turns on a Ø4 mm steel spindle and its hub set screw bears on a flat filed along that spindle. Its own 6 mm tooth band drives the sector directly — there is no printed gear between them. The sector stands on a rim that reaches up to the brass band and has a 110-tooth pitch circle, so one worm start gives a 110:1 drive and 3.27° of yaw per knob revolution. About 7.3 turns cover the nominal 58°–82° separation range. At the 70° center setting, a 75° horizontal field gives about 5° of overlap at long range. If the 56° sensor axis runs horizontally in the installed orientation, the center setting leaves about a 14° gap (about 2° even at the closest stop). Check both live views against a distant reference in the intended capture mode. A pin and arc slot provide mechanical stops. Each camera and lens lifts out on its own carrier with all four PCB screws in place.
 
-The purchased wheel is cut for a worm, so its teeth lean about 1.1° across the face rather than standing parallel to the printed ones. The sector flanks are drawn back 0.45 mm radially to absorb that, which leaves 0.55 mm of radial tooth engagement out of the 1.0 mm working depth and about 0.3° of yaw backlash at the stops. The single-start worm is self-locking, so that play appears only when the knob reverses, not in the aim it holds. Treat the direct mesh as a prototype and turn the drive by hand from stop to stop before closing the case.
+The purchased wheel is cut for a worm, so its teeth lean 2.25° across the 6 mm face (±1.12° from mid-face) rather than standing parallel to the printed ones. The sector flanks are drawn back 0.60 mm radially to absorb that, the same allowance `hockeymon-camera-case` uses for its own direct mesh, which leaves 0.40 mm of radial tooth engagement and 0.27° of total yaw backlash (±0.13°). The printed teeth are trapezoidal rather than involute, again as in the camera case: a module-0.5 involute tip tapers to 0.28 mm, well under one 0.42 mm extrusion bead, so the sector uses 0.78 and 0.46 of the circular pitch at root and tip. Everything the brass addendum touches is then between 0.61 and 0.78 mm thick. The single-start worm is self-locking, so that play appears only when the knob reverses, not in the aim it holds. Treat the direct mesh as a prototype and turn the drive by hand from stop to stop before closing the case.
 
 ## Hardware fit
 
@@ -44,7 +44,7 @@ In Blender, open `hockeymon_sports_camera_blender.py` in the Text Editor of a sc
 
 The Ø4 × 58 mm worm input shaft is also printed upright for reference only; use the specified steel shaft in the working drive. The band prints upright without supports: its side vents, shaft passage and seal pocket end in 45° roofs, and the seal boss stands on a 45° keel. With supports enabled, a slicer may still add a few layers of interface under the lower corners of the two lens-socket lands.
 
-The tray and band print upright, the lid and I/O plate exterior-down, the carriers lens-side down, and the lens housings and boots flange-down. Both boots use the same geometry. In PrusaSlicer use Classic perimeters for the tray and a 6 mm brim on the narrow middle band. Plate 2 leaves 12 mm between parts even with a 6 mm brim on each. The exterior rolls grow from their flat print faces at 45° or steeper.
+The tray and band print upright, the lid and I/O plate exterior-down, the carriers lens-side down, the turntable sector-rim up on its flat underside, and the lens housings and boots flange-down. Both boots use the same geometry. In PrusaSlicer use Classic perimeters for the tray and a 6 mm brim on the narrow middle band. Plate 2 leaves 12 mm between parts even with a 6 mm brim on each. The exterior rolls grow from their flat print faces at 45° or steeper.
 
 The rendering target generates closed, open, underside intake, rear-panel, exploded worm-drive, labeled wheel-and-sector section and exploded bellows views, plus an overview of the packaged plates. Inspect the vent roofs in `generated/band_vents.png` and the lower bolt openings in `generated/carrier_access.png` (fixed carrier on the left).
 
@@ -82,12 +82,12 @@ Every M3 heat-insert pilot takes a complete **M3 × 8 mm** screw without the tip
 
 | Site | Free depth under the head | Screw used |
 | --- | --- | --- |
-| Six upper-shell posts | 16.0 mm and more | M3 × 40 through the tray |
+| Six upper-shell posts | 40.85 mm | M3 × 40 through the tray |
 | Two idler bridge posts | 9.40 mm | M3 × 8 |
 | Two fixed camera bosses | 10.00 mm | M3 × 8 |
 | Two battery-bar posts | 11.00 mm | M3 × 8 |
-| Two hatch pockets | 9.60 mm | M3 × 8 flat head |
+| Two hatch pockets | 10.05 mm | M3 × 8 flat head |
 | Two cartridge bolts | 9.60 mm | M3 × 8 |
-| Stage pivot | **5.78 mm** | **M3 × 5** |
+| Stage pivot | **5.58 mm** | **M3 × 5** |
 
-The stage pivot is the single exception and cannot be made longer in this layout. Its screw head has to stay under the turntable's top face, and the camera board runs 3.8 mm behind the yaw axis from 8.9 mm up, so neither the post nor a turntable hub can grow through to raise the head. That leaves 7 mm down to the sealed tray underside, and a deeper pilot would either pierce it or need an external boss that would lift the tray off the print bed. `check_sports_camera.py` enforces the 8 mm rule at every other site and the 5 mm length here.
+The stage pivot is the single exception: an M3 × 8 does not fit there in this layout, though an M3 × 6 would. Its screw head has to stay under the turntable's top face, and the camera board runs 3.8 mm behind the yaw axis from 8.9 mm up, so neither the post nor a turntable hub can grow through to raise the head. That leaves 7 mm down to the sealed tray underside, of which the pilot already uses 5.4 mm and the remaining 1.42 mm is the weather-sealed floor. A deeper pilot would either pierce it or need an external boss that would lift the tray off the print bed. `check_sports_camera.py` enforces the 8 mm rule at every other site and the 5 mm length here.

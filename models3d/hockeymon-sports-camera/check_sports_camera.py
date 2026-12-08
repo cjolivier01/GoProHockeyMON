@@ -455,17 +455,29 @@ def check_worm_drive(parts, shell):
     assert m.WHEEL_Z < m.WORM_Z < m.WHEEL_Z + 6
     assert abs(m.WORM_Y - m.IDLER_XY[1]) < 0.01
     # One worm start, so the sector turns once per STAGE_TEETH knob turns
-    # whatever the wheel contributes between them.
-    ratio = m.WORM_WHEEL_TEETH * m.STAGE_TEETH / m.WORM_WHEEL_TEETH
+    # whatever the wheel contributes between them. Pin the wheel-to-sector
+    # centers to the literal distance the layout was laid out around rather
+    # than to the expression that defines IDLER_XY.
+    assert math.isclose(math.dist(m.IDLER_XY, m.CAMERA_PIVOTS[1]), 35.0, abs_tol=1e-6)
+    ratio = m.STAGE_TEETH
     assert ratio == 110 and math.isclose(2 * m.YAW_TRAVEL * ratio / 360, 22 / 3)
     # The brass tooth band must cover the printed rim it now drives directly.
     assert m.WHEEL_Z + 0.2 <= m.SECTOR_TOP <= m.WHEEL_Z + 6
     assert m.SECTOR_TOP - m.FOOT_BOTTOM > 6, "Sector rim misses the brass band"
     pitch = m.MODULE * m.STAGE_TEETH / 2
-    assert math.isclose(
-        math.dist(m.IDLER_XY, m.CAMERA_PIVOTS[1]), pitch + m.MODULE * m.WORM_WHEEL_TEETH / 2
-    )
     assert m.SECTOR_RIM_INNER < pitch - 1.25 * m.MODULE - 2
+    # Everything the brass addendum touches has to survive a 0.4 mm nozzle.
+    step = math.tau / m.STAGE_TEETH
+    slack = m.SECTOR_BACKLASH / pitch
+    root, tip = pitch - 1.25 * m.MODULE, pitch + m.MODULE
+    half_root = (step * m.SECTOR_ROOT_FRACTION - slack) / 2
+    half_tip = (step * m.SECTOR_TIP_FRACTION - slack) / 2
+    reach = 35.0 - 8.0 + m.SECTOR_MESH_BACKOFF
+    assert root < reach < tip, "The brass addendum misses the sector flank"
+    across = (reach - root) / (tip - root)
+    thinnest = 2 * (half_root + (half_tip - half_root) * across) * reach
+    assert min(thinnest, 2 * half_tip * tip) > 0.42, "Sub-bead sector flank"
+    assert tip - m.SECTOR_MESH_BACKOFF - (35.0 - 8.0) > 0.39, "Shallow sector mesh"
     # Follow both reference tooth flanks through one complete worm
     # revolution; each subsequent turn advances the wheel by one tooth.
     worm, wheel = hardware["worm"], hardware["wheel"]
@@ -703,7 +715,7 @@ def check_mount_and_m3(parts):
             bpy.data.objects.remove(gauge, do_unlink=True)
 
     for name, points, low, high in (
-        ("lid", m.HATCH_SCREWS, m.HATCH_INSERT_FLOOR + m.M3_INSERT_PILOT + 0.1, m.TOP + 0.1),
+        ("lid", m.HATCH_SCREWS, m.TOP - 4.0, m.TOP + 0.1),
         ("base", m.IDLER_POSTS, m.CAP_BOTTOM - 4.9, m.CAP_BOTTOM + 0.1),
         ("yaw_turntable", ((-10, 1), (10, 1)), m.STAGE_Z + 0.01, m.STAGE_Z + 2.55),
     ):

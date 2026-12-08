@@ -971,19 +971,29 @@ IDLER_POSTS = [(IDLER_XY[0], WORM_Y + offset) for offset in (-15, 15)]
 SECTOR_SPAN = 7
 SECTOR_TOP = WHEEL_Z + 5.8
 SECTOR_RIM_INNER = MODULE * STAGE_TEETH / 2 - 6.0
-# The brass band is cut for a worm, so its teeth lean about 1.1 degrees across
-# the face instead of standing parallel to the printed ones. Draw the sector
+# A module-0.5 involute tooth tapers to 0.28 mm at its tip, thinner than one
+# 0.42 mm extrusion bead, and the backoff below puts exactly that tip in
+# mesh. Use the fattened trapezoidal tooth hockeymon-camera-case drives with
+# this same brass wheel: fixed fractions of the circular pitch at root and
+# tip, less the backlash allowance. That holds the engaged flank between
+# 0.61 and 0.78 mm.
+SECTOR_ROOT_FRACTION = 0.78
+SECTOR_TIP_FRACTION = 0.46
+SECTOR_BACKLASH = 0.12
+# The brass band is cut for a worm, so its teeth lean 2.25 degrees across the
+# face instead of standing parallel to the printed ones. Draw the sector
 # flanks back radially, the way hockeymon-camera-case opens the center
-# distance for its own direct drive, and keep the ratio on tooth counts.
-# In CAD the pair stops binding at 0.10 mm; this leaves room for a printed
-# tooth that comes out thick, at the cost of 0.3 degrees of yaw backlash.
-SECTOR_MESH_BACKOFF = 0.45
+# distance for its own direct drive, and keep the ratio on tooth counts. In
+# CAD the pair stops binding just under 0.50 mm; the camera case's own 0.60
+# leaves room for a printed tooth that comes out thick. It costs 0.27 degrees
+# of total yaw backlash and holds the camera case's 0.40 mm of engagement.
+SECTOR_MESH_BACKOFF = 0.60
 # The stage pivot is the one M3 insert that cannot take an 8 mm screw. Its
 # head has to stay under the turntable's top face, and the camera board runs
 # 3.8 mm behind the yaw axis from 8.9 mm up, so the post cannot grow through
 # the turntable either. That leaves 7 mm down to the sealed tray underside.
 PIVOT_POST_TOP = 6.82
-PIVOT_PILOT_DEPTH = 5.6
+PIVOT_PILOT_DEPTH = 5.4
 M3_PIVOT_SCREW_LENGTH = 5.0
 PORT_FACE = -102.4
 KNOB_BACK = PORT_FACE - 0.85
@@ -1189,21 +1199,28 @@ def worm_wheel_reference():
 
 
 def sector_contour():
-    """Tooth flanks centered on a space, to mesh the tooth the worm sets."""
+    """Trapezoidal flanks centered on a space, to clear the wheel's tooth."""
+    pitch = MODULE * STAGE_TEETH / 2
+    root = pitch - 1.25 * MODULE - SECTOR_MESH_BACKOFF
+    tip = pitch + MODULE - SECTOR_MESH_BACKOFF
+    step = math.tau / STAGE_TEETH
+    slack = SECTOR_BACKLASH / pitch
+    half_root = (step * SECTOR_ROOT_FRACTION - slack) / 2
+    half_tip = (step * SECTOR_TIP_FRACTION - slack) / 2
     center = math.pi - math.radians(CAMERA_YAWS[1])
-    contour = teeth(
-        STAGE_TEETH,
-        [
-            center + (i + 0.5) * math.tau / STAGE_TEETH
-            for i in range(-SECTOR_SPAN, SECTOR_SPAN)
-        ],
-    )
-    drawn = []
-    for x, y in contour:
-        radius = math.hypot(x, y)
-        shrink = (radius - SECTOR_MESH_BACKOFF) / radius
-        drawn.append((x * shrink, y * shrink))
-    return drawn
+    contour = []
+    for index in range(-SECTOR_SPAN, SECTOR_SPAN):
+        middle = center + (index + 0.5) * step
+        for radius, half in (
+            (root, -half_root),
+            (tip, -half_tip),
+            (tip, half_tip),
+            (root, half_root),
+        ):
+            contour.append(
+                (radius * math.cos(middle + half), radius * math.sin(middle + half))
+            )
+    return contour
 
 
 def build_turntable():
