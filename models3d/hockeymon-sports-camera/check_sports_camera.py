@@ -94,7 +94,7 @@ def check_band_seats(shell):
 
 
 def check_case_screws(shell):
-    for x, y in m.CASE_SCREWS:
+    for (x, y), post_end in zip(m.CASE_SCREWS, m.POST_ENDS):
         # Probe the annular bearing faces and the blind end on the screw axis.
         up = (0, 0, 1)
         seat = surface(shell["base"], (x + 2.4, y, -1), up).z
@@ -102,7 +102,14 @@ def check_case_screws(shell):
         end = surface(shell["lid"], (x, y, m.LOWER_SEAM), up).z
         tip = seat + m.CASE_SCREW_LENGTH
         assert seat >= 3, "Socket head projects below the tray"
-        assert tip - post >= 4.5 and end - tip >= 0.6, "Incorrect case screw length"
+        # Five posts drop far enough for the screw to thread a whole 8 mm
+        # insert. The sixth clears the controller board instead and takes
+        # what is left, which is still past the 1.5 x diameter guideline.
+        wanted = 5.0 if post_end == m.SHALLOW_POST_END else m.M3_INSERT_LENGTH
+        assert math.isclose(post, post_end, abs_tol=0.02), "Post moved"
+        assert tip - post >= wanted, "Case screw engagement too short"
+        assert end - tip >= 0.6, "Case screw bottoms in its pilot"
+        assert end - post >= m.M3_INSERT_LENGTH + 0.6, "Pilot misses an 8 mm insert"
         head = m.cylinder("M3 socket head", (x, y), 2.75, seat - 3, seat - 0.01)
         shank = m.cylinder("M3 screw shank", (x, y), 1.5, seat, tip)
         clear(head, shell, "recessed head fit")
@@ -610,6 +617,61 @@ def check_worm_drive(parts, shell):
         parts[key].matrix_world = m.camera_transform(1)
 
 
+def check_insert_pockets(parts):
+    """Each M3 pilot must swallow the insert the README promises it takes.
+
+    Gauged with a Ø4.0 cylinder from the mouth of the pocket, allowing
+    0.05 mm at each end. Three sites are too shallow for the 8 mm insert the
+    rest are built around and carry the length they can instead; see the
+    fastener table in the README.
+    """
+    clamp = (m.camera_transform(0) @ Vector((0, m.CLAMP_RADIUS, 0))).xy
+    turntable = m.camera_transform(1)
+    full = m.M3_INSERT_LENGTH
+    sites = [
+        ("idler bridge post", m.IDLER_POSTS, m.CAP_BOTTOM, -1, None, full),
+        (
+            "battery bar post",
+            tuple((x, m.PACK_BAR_Y) for x in m.PACK_SCREWS),
+            m.PACK_BAR_Z,
+            -1,
+            None,
+            full,
+        ),
+        ("hatch pocket", m.HATCH_SCREWS, m.TOP, -1, None, full),
+        (
+            "fixed carrier mount",
+            (m.CAMERA_PIVOTS[0], tuple(clamp)),
+            m.FOOT_BOTTOM,
+            -1,
+            None,
+            5.0,
+        ),
+        ("stage pivot", (m.CAMERA_PIVOTS[1],), m.PIVOT_POST_TOP, -1, None, 5.0),
+        ("cartridge bolt", ((-10, 1), (10, 1)), m.STAGE_Z, 1, turntable, 2.5),
+    ]
+    # Five upper-shell posts drop to POST_END and one stays clear of the
+    # controller board, but every one of them holds a full-length insert.
+    sites += [
+        ("upper shell post", (xy,), end, 1, None, full)
+        for xy, end in zip(m.CASE_SCREWS, m.POST_ENDS)
+    ]
+    volumes = {name: tree(obj) for name, obj in parts.items()}
+    for label, points, mouth, direction, pose, length in sites:
+        for xy in points:
+            seated = mouth + direction * 0.05
+            gauge = m.cylinder(
+                f"{length:g} mm insert",
+                xy,
+                (m.M3_INSERT_PILOT - 0.1) / 2,
+                *sorted((seated, seated + direction * (length - 0.1))),
+            )
+            if pose is not None:
+                gauge.matrix_world = pose
+            clear(gauge, volumes, f"{label} takes a {length:g} mm insert")
+            bpy.data.objects.remove(gauge, do_unlink=True)
+
+
 def check_m3_screw_length(parts):
     """Every M3 heat-insert pilot must swallow a complete M3 x 8 screw.
 
@@ -621,7 +683,7 @@ def check_m3_screw_length(parts):
     turntable = m.camera_transform(1)
     full = m.M3_SCREW_LENGTH
     # The six upper-shell posts take a 40 mm screw through the whole stack
-    # into a 6.1 mm pilot, so the 8 mm rule does not describe them.
+    # into a 13.5 mm pilot, so the 8 mm rule does not describe them.
     # check_case_screws owns that path end to end.
     sites = (
         ("idler bridge post", m.IDLER_POSTS, m.CAP_BOTTOM + 4.4, -1, None, full),
@@ -758,6 +820,7 @@ def main():
     check_band_prints_unsupported(parts["middle_band"])
     check_mount_and_m3(parts)
     check_m3_screw_length(parts)
+    check_insert_pockets(parts)
     check_cameras(parts, shell)
     check_lens_seals(parts, shell)
     check_electronics(parts, shell)

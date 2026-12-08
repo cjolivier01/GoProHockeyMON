@@ -57,23 +57,36 @@ RIM = 49.5
 TOP = 54.0
 BAND_SETBACK = 1.0
 # Distances are from the outside of the tray. Screw length is under the head.
-SCREW_SEAT_Z = 3.25
-CASE_SCREW_LENGTH = 40.0
 # Every M3 pilot is built around an 8 mm threaded heat-set insert, and the
 # case screw has to thread through all of it. The upper-shell posts
-# therefore end where 40 mm under the head leaves that much engagement.
-# Where a boss is longer than the insert needs, its pilot runs on past it so
-# a longer screw can be used later, rather than stopping in solid plastic.
+# therefore end where the case screw under its head leaves that much
+# engagement. Where a boss is longer than the insert needs, its pilot runs
+# on past it so a longer screw can be used later, rather than stopping in
+# solid plastic.
 M3_INSERT_LENGTH = 8.0
+SCREW_SEAT_Z = 3.25
+CASE_SCREW_LENGTH = 40.0
 POST_END = SCREW_SEAT_Z + CASE_SCREW_LENGTH - (M3_INSERT_LENGTH + 0.3)
-# Limited by the rolled roof above the shallowest post, which keeps 2.5 mm.
-POST_PILOT_DEPTH = 13.5
+# The rolled roof closes in on the posts: past about 47 mm the wall beside a
+# pilot falls under half a millimeter, so no case screw longer than roughly
+# 42 mm fits and the pilot has to stop short of the shoulder.
+POST_PILOT_DEPTH = 9.0
 # Three short channels locate the straight band walls in both horizontal axes.
 # Local +X points into the case and local Y runs along each channel.
 BAND_SEATS = ((-102, 24, 0), (102, 24, 180), (58, 87, -90))
 SEAT_CLEARANCE = 0.30
 SEAT_DEPTH = 1.5
 CASE_SCREWS = ((3.5, -91), (95.9, -26), (93, 76), (16, 78), (-96.1, 62), (-95.5, -26))
+# Dropping a post to POST_END is what lets the 40 mm screw thread a whole
+# 8 mm insert. Five posts have the room. The sixth would run down the side
+# of the controller board at 0.5 mm, inside the seating play, so it keeps
+# its original length and its screw takes 5.25 mm of the same insert.
+BOARD_EDGE_SCREW = (-96.1, 62)
+SHALLOW_POST_END = 38.0
+POST_ENDS = tuple(
+    SHALLOW_POST_END if xy == BOARD_EDGE_SCREW else POST_END for xy in CASE_SCREWS
+)
+DEEPEST_POST = min(POST_ENDS)
 # Each sleeve joins the inside of the band via a short radial web.
 SLEEVE_DIRECTIONS = ((0, -1), (1, 0), (1, 0), (0, 1), (-1, 0), (-1, 0))
 HATCH_CENTER = (14, -60)
@@ -692,26 +705,26 @@ def build_band():
     for index in (0, 1):
         cut(cavity, socket_tool(index, 4.2, -50, -16.7))
     cut(band, cavity)
-    for (x, y), (dx, dy) in zip(CASE_SCREWS, SLEEVE_DIRECTIONS):
-        fuse(band, cylinder("Through sleeve", (x, y), 3.5, LOWER_SEAM, POST_END - 0.15))
+    for (x, y), (dx, dy), end in zip(CASE_SCREWS, SLEEVE_DIRECTIONS, POST_ENDS):
+        fuse(band, cylinder("Through sleeve", (x, y), 3.5, LOWER_SEAM, end - 0.15))
         # Join even the offset front/rear sleeves to the curved wall. Trim the
         # outside later to preserve the continuous surface.
-        end = (x + dx * 10, y + dy * 10)
+        rib_end = (x + dx * 10, y + dy * 10)
         fuse(
             band,
             box(
                 "Sleeve rib",
-                min(x, end[0]) - 1.8,
-                max(x, end[0]) + 1.8,
-                min(y, end[1]) - 1.8,
-                max(y, end[1]) + 1.8,
+                min(x, rib_end[0]) - 1.8,
+                max(x, rib_end[0]) + 1.8,
+                min(y, rib_end[1]) - 1.8,
+                max(y, rib_end[1]) + 1.8,
                 LOWER_SEAM,
-                POST_END - 0.15,
+                end - 0.15,
             ),
         )
         cut(
             band,
-            cylinder("Through sleeve bore", (x, y), 1.85, LOWER_SEAM - 1, POST_END + 1),
+            cylinder("Through sleeve bore", (x, y), 1.85, LOWER_SEAM - 1, end + 1),
         )
     apply_boolean(
         band,
@@ -761,8 +774,8 @@ def build_band():
                   groove_outer + IO_TRACK_WALL + 1, LOWER_SEAM - 1, BAND_TOP + 1))
     cut(band, box("Backplate tracks", left - IO_TRACK_DEPTH, right + IO_TRACK_DEPTH,
                   groove_inner, groove_outer, LOWER_SEAM - 1, BAND_TOP + 1))
-    for xy in CASE_SCREWS:
-        cut(band, cylinder("Lid post socket", xy, 3.82, POST_END - 0.10, BAND_TOP + 1))
+    for xy, end in zip(CASE_SCREWS, POST_ENDS):
+        cut(band, cylinder("Lid post socket", xy, 3.82, end - 0.10, BAND_TOP + 1))
     cut(band, box("Power lead exit", 24, 30, 81.7, 88, BAND_TOP - 6, BAND_TOP + 1))
     cut(band, box("Trim lower seam", -140, 140, -130, 130, 0, LOWER_SEAM))
     cut(band, box("Trim upper seam", -140, 140, -130, 130, BAND_TOP, TOP + 1))
@@ -774,16 +787,16 @@ def build_lid():
     # Print the roof exterior down. A raised shoulder meets the recessed band.
     zs = [BAND_TOP + i * 0.5 for i in range(21)]
     rings = [(inset(body, rolled_edge(TOP - z, 14)), z) for z in zs]
-    lid = loft("Upper shell", [(rings[0][0], POST_END)] + rings)
+    lid = loft("Upper shell", [(rings[0][0], DEEPEST_POST)] + rings)
     # Carve the interior and leave the downward posts in the original solid.
     # This keeps every post within the rolled outside surface.
-    cavity = polygon_prism_z("Skirt clearance", inset(body, -1), POST_END - 1, BAND_TOP)
+    cavity = polygon_prism_z("Skirt clearance", inset(body, -1), DEEPEST_POST - 1, BAND_TOP)
     fuse(
         cavity,
-        polygon_prism_z("Hollow shoulder", inset(body, 7.5), POST_END - 0.5, RIM),
+        polygon_prism_z("Hollow shoulder", inset(body, 7.5), DEEPEST_POST - 0.5, RIM),
     )
-    for xy in CASE_SCREWS:
-        cut(cavity, cylinder("Keep lid post", xy, 3.6, POST_END - 1.5, RIM + 0.5))
+    for xy, end in zip(CASE_SCREWS, POST_ENDS):
+        cut(cavity, cylinder("Keep lid post", xy, 3.6, end, RIM + 0.5))
     # Continue the flange grooves through the cap. The lower shell remains
     # open at the top so the booted module can lift vertically out of the case.
     for index in (0, 1):
@@ -808,10 +821,10 @@ def build_lid():
             polygon_prism_z("Carrier clearance", outline, BAND_TOP - 0.5, RIM - 0.1),
         )
 
-    for xy in CASE_SCREWS:
+    for xy, end in zip(CASE_SCREWS, POST_ENDS):
         cut(
             lid,
-            cylinder("Downward M3 insert", xy, 2.05, POST_END - 0.1, POST_END + POST_PILOT_DEPTH),
+            cylinder("Downward M3 insert", xy, 2.05, end - 0.1, end + POST_PILOT_DEPTH),
         )
     cut(
         lid,
@@ -988,13 +1001,12 @@ SECTOR_RIM_INNER = MODULE * STAGE_TEETH / 2 - 6.0
 # 0.42 mm extrusion bead, and the backoff below puts exactly that tip in
 # mesh. Use the fattened trapezoidal tooth hockeymon-camera-case drives with
 # this same brass wheel: fixed fractions of the circular pitch at root and
-# tip, less the backlash allowance. That holds the engaged flank between
-# 0.61 and 0.78 mm.
+# tip, less the backlash allowance.
 # A standard 1-module addendum only reaches 0.40 mm into the brass wheel,
-# less than the 0.34 mm the two journals and the stage tilt can open up
+# less than the 0.40 mm the two journals and the stage tilt can open up
 # between the centers. Narrow the tip so the tooth can stand 0.70 mm proud
 # and still fit the wheel's tooth space, which buys 0.60 mm of engagement
-# and keeps the tip a printable 0.51 mm.
+# and keeps the tip a printable 0.51 mm, 0.76 mm where the brass reaches.
 SECTOR_ADDENDUM = 0.70
 SECTOR_ROOT_FRACTION = 0.78
 SECTOR_TIP_FRACTION = 0.40
@@ -1004,13 +1016,13 @@ SECTOR_BACKLASH = 0.12
 # flanks back radially, the way hockeymon-camera-case opens the center
 # distance for its own direct drive, and keep the ratio on tooth counts. In
 # CAD the pair stops binding just under 0.50 mm; the camera case's own 0.60
-# leaves room for a printed tooth that comes out thick. It costs 0.27 degrees
-# of total yaw backlash and holds the camera case's 0.40 mm of engagement.
+# leaves room for a printed tooth that comes out thick. With the taller
+# tooth above it costs 0.18 degrees of total yaw backlash.
 SECTOR_MESH_BACKOFF = 0.60
-# The stage pivot is the one M3 insert that cannot take an 8 mm screw. Its
-# head has to stay under the turntable's top face, and the camera board runs
-# 3.8 mm behind the yaw axis from 8.9 mm up, so the post cannot grow through
-# the turntable either. That leaves 7 mm down to the sealed tray underside.
+# The stage pivot is one of the three M3 pilots too short for an 8 mm
+# insert. The camera board runs 3.8 mm behind the yaw axis from 8.9 mm up,
+# so the post can only stand far enough proud of the turntable for the
+# washer to seat on it. That leaves 7 mm down to the sealed tray underside.
 # Stand the post 0.1 mm proud of the turntable so the retaining washer
 # bottoms on it and sets the axial play, instead of pinching the stage
 # against the tray when the screw is tightened.
@@ -1138,8 +1150,8 @@ def drive_hardware():
     wheel = worm_wheel_reference()
     shaft = worm_axis_cylinder("Input shaft", 2, SHAFT_FRONT, SHAFT_BACK)
     spindle = cylinder("Idler spindle", IDLER_XY, 2, SPINDLE_BOTTOM, SPINDLE_TOP)
-    # The wheel screw seats on a filed flat. Leave the lower journal round
-    # so the spindle still locates in it.
+    # The wheel screw seats on a filed flat. The journal is long enough now
+    # that only its bottom 2.85 mm sees round rod, which still locates it.
     x, y = IDLER_XY
     cut(
         spindle,
@@ -1271,7 +1283,7 @@ def build_turntable():
     cut(stage, clamp_slot())
     cut(
         stage,
-        cylinder("Journal clearance", (0, 0), 4.00, STAGE_Z - 0.5, PIVOT_POST_TOP + 0.5),
+        cylinder("Journal clearance", (0, 0), 4.04, STAGE_Z - 0.5, PIVOT_POST_TOP + 0.5),
     )
     for x in (-10, 10):
         # One tool: the insert pocket, a 45 degree step up to the screw
