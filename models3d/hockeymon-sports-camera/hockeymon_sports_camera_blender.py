@@ -1196,7 +1196,7 @@ def drive_hardware():
     shaft = worm_axis_cylinder("Input shaft", 2, SHAFT_FRONT, SHAFT_BACK)
     spindle = cylinder("Idler spindle", IDLER_XY, 2, SPINDLE_BOTTOM, SPINDLE_TOP)
     # The wheel screw seats on a filed flat. The journal is long enough now
-    # that only its bottom 2.85 mm sees round rod, which still locates it.
+    # that only the rod's bottom 2.55 mm stays round, which still locates it.
     x, y = IDLER_XY
     cut(
         spindle,
