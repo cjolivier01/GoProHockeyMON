@@ -658,9 +658,10 @@ def check_shell_walls(parts):
 
     Two revisions of this branch broke exactly this and were caught by hand:
     a 13.5 mm lid pilot that ran into the rolled shoulder, and a lid-post
-    socket that stretched the band's sub-bead outer skin, plus the foot
-    behind the cartridge counterbore and the wall around every heat-set
-    insert.
+    socket that stretched the band's sub-bead outer skin. It also owns the
+    foot behind the cartridge counterbore and the wall around every M3
+    heat-set insert, neither of which has broken, but both of which a
+    revision could thin without anything else noticing.
     """
     rays = 72
     lid, band = tree(parts["lid"]), tree(parts["middle_band"])
@@ -696,37 +697,48 @@ def check_shell_walls(parts):
         return thinnest, counted
 
     def profile(volume, xy, low, high, bore, pose=None):
-        """Sample the whole run, blind end included."""
+        """Sample the whole run, blind end included.
+
+        Every sample is returned, including the ones where no ray found
+        the bore. A caller that drops those cannot tell a bore that was
+        removed over part of its run from one that was never there.
+        """
         steps = max(2, math.ceil((high - low) / 0.4))
         points = []
         for i in range(steps + 1):
             point = Vector((xy[0], xy[1], low + (high - low) * i / steps))
             points.append(pose @ point if pose is not None else point)
-        return [
-            (thin, seen)
-            for thin, seen in (wall(volume, pt, bore) for pt in points)
-            if thin is not None
-        ]
+        return [wall(volume, pt, bore) for pt in points]
 
     # An exemption keyed on a screw that no longer exists is dead weight.
     for named in (*PREEXISTING_THIN_SOCKET, *SOCKETS_WITHOUT_BAND_SKIN):
         assert named in m.CASE_SCREWS, f"{named} is not a case screw"
     for xy, end in zip(m.CASE_SCREWS, m.POST_ENDS):
-        bores = profile(
-            lid, xy, end + 0.3, end + m.POST_PILOT_DEPTH - 0.05, m.M3_INSERT_PILOT / 2
-        )
+        bores = [
+            thin
+            for thin, _ in profile(
+                lid, xy, end + 0.3, end + m.POST_PILOT_DEPTH - 0.05, m.M3_INSERT_PILOT / 2
+            )
+            if thin is not None
+        ]
         assert bores, f"Upper-shell post {xy} has no pilot to measure"
-        thin = min(thin for thin, _ in bores)
+        thin = min(bores)
         assert thin > 1.1, f"Upper-shell post {xy} leaves {thin:.2f} mm beside its pilot"
-        skins = profile(
-            band, xy, end + 0.5, m.BAND_TOP - 0.5, m.LID_POST_SOCKET_RADIUS
-        )
+        # A socket standing in open air inside the band measures nothing,
+        # which is legitimate here, so this branch does its own filtering.
+        skins = [
+            thin
+            for thin, _ in profile(
+                band, xy, end + 0.5, m.BAND_TOP - 0.5, m.LID_POST_SOCKET_RADIUS
+            )
+            if thin is not None
+        ]
         if not skins:
             assert tuple(xy) in SOCKETS_WITHOUT_BAND_SKIN, (
                 f"No band skin measured outside the socket at {xy}"
             )
             continue
-        thin = min(thin for thin, _ in skins)
+        thin = min(skins)
         if thin <= 0.42:
             allowed = PREEXISTING_THIN_SOCKET.get(tuple(xy))
             assert allowed is not None, f"Socket at {xy} leaves {thin:.2f} mm of band skin"
@@ -766,8 +778,8 @@ def check_shell_walls(parts):
                 f"Cartridge counterbore at {xy} leaves {web:.2f} mm against the slot"
             )
 
-    # Every heat-set insert needs a boss around it that the printer can
-    # actually lay down. The hatch sleeves and the cartridge bosses are the
+    # Every M3 heat-set insert needs a boss around it that the printer
+    # can lay down. The hatch sleeves and the cartridge bosses are the
     # thinnest at 1.40 mm; the usual guidance is two bead widths more, so
     # this is the floor, not a target. A boss can also be breached rather
     # than thinned, which leaves the insert nothing to grip over that arc
@@ -780,9 +792,10 @@ def check_shell_walls(parts):
             walls = profile(
                 volumes[holder], xy, low, high, m.M3_INSERT_PILOT / 2, pose
             )
-            assert walls, f"{label} at {xy} has no insert pocket to measure"
+            # Every ray at every level: a census taken only over the levels
+            # that still have a boss cannot see one that was removed.
             assert min(seen for _, seen in walls) == rays, (
-                f"{label} at {xy} has a breached insert boss"
+                f"{label} at {xy} has a breached or missing insert boss"
             )
             thinnest = min(thin for thin, _ in walls)
             assert thinnest > 1.1, (
