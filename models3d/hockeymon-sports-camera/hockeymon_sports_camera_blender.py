@@ -43,7 +43,6 @@ from hockeymom_cam_case_blender import (
     camera_worm_center_z,
     create_camera_worm,
     create_mesh_object,
-    d_bore_prism_z,
     knurled_cylinder_prism_axis,
     polygon_prism_z,
 )
@@ -58,20 +57,62 @@ RIM = 49.5
 TOP = 54.0
 BAND_SETBACK = 1.0
 # Distances are from the outside of the tray. Screw length is under the head.
+# Every M3 pilot is built around an 8 mm threaded heat-set insert, and the
+# case screw has to thread through all of it. The upper-shell posts
+# therefore end where the case screw under its head leaves that much
+# engagement. Where a boss is longer than the insert needs, its pilot runs
+# on past it so a longer screw can be used later, rather than stopping in
+# solid plastic.
+M3_INSERT_LENGTH = 8.0
+# The shortest insert on the bench. Nothing may ask for less than this.
+M3_SHORT_INSERT_LENGTH = 5.0
+# The fixed camera carrier has 10 mm under its head, so it keeps the longer
+# screw it has on master: an M3 x 8 would bite only 2.7 mm there.
+FIXED_CARRIER_SCREW_LENGTH = 10.0
+# The idler bridge and the battery bar stand on 16 mm pilots, cut that deep
+# so a longer screw could be used. Use it: an M3 x 8 bites 3.1 and 3.5 mm
+# there, well under the 1.5 x diameter the rest of the case holds to.
+LONG_SCREW_LENGTH = 12.0
+WASHER_THICKNESS = 0.5
 SCREW_SEAT_Z = 3.25
 CASE_SCREW_LENGTH = 40.0
-POST_END = SCREW_SEAT_Z + CASE_SCREW_LENGTH - 5.25
-POST_PILOT_DEPTH = 6.1
+POST_END = SCREW_SEAT_Z + CASE_SCREW_LENGTH - (M3_INSERT_LENGTH + 0.3)
+# Set by the deep posts, whose pilots have to stay below the rolled
+# shoulder: the wall beside a bore holds 1.55 mm up to BAND_TOP, thins
+# through the shoulder and is under half a millimeter past 48.2 mm. That
+# also caps the case screw. With the 0.70 mm the pilot keeps past the tip,
+# 40 mm is the longest that fits; 42 would bottom and jack the lid.
+POST_PILOT_DEPTH = 9.0
 # Three short channels locate the straight band walls in both horizontal axes.
 # Local +X points into the case and local Y runs along each channel.
 BAND_SEATS = ((-102, 24, 0), (102, 24, 180), (58, 87, -90))
 SEAT_CLEARANCE = 0.30
 SEAT_DEPTH = 1.5
 CASE_SCREWS = ((3.5, -91), (95.9, -26), (93, 76), (16, 78), (-96.1, 62), (-95.5, -26))
+# Dropping a post to POST_END is what lets the 40 mm screw thread a whole
+# 8 mm insert. Four posts have the room. Two do not: one would run down the
+# side of the controller board at 0.5 mm, inside the seating play, and the
+# other sits where the band's outer skin is already just 0.37 mm outside
+# its socket, so dropping it would stretch that sub-bead wall from 6 mm to
+# 9 mm of height on a weather-sealed surface. Both keep their original
+# length, and their screws take 5.25 mm of the same 8 mm insert.
+LID_POST_RADIUS = 3.6
+LID_POST_SOCKET_RADIUS = 3.82
+SHALLOW_POST_SCREWS = ((-96.1, 62), (95.9, -26))
+SHALLOW_POST_END = 38.0
+POST_ENDS = tuple(
+    SHALLOW_POST_END if xy in SHALLOW_POST_SCREWS else POST_END for xy in CASE_SCREWS
+)
+DEEPEST_POST = min(POST_ENDS)
 # Each sleeve joins the inside of the band via a short radial web.
 SLEEVE_DIRECTIONS = ((0, -1), (1, 0), (1, 0), (0, 1), (-1, 0), (-1, 0))
-HATCH_CENTER = (24, -60)
-HATCH_SCREWS = ((-8, -60), (56, -60))
+HATCH_CENTER = (14, -60)
+HATCH_OPENING_HALF = 10.0
+# Both screws clear the swept camera stack, so the lid can carry a sleeve
+# under each pilot and still swallow a complete M3 x 8 screw.
+HATCH_SCREWS = ((-16, -60), (44, -60))
+HATCH_THICKNESS = 2.3
+HATCH_INSERT_FLOOR = 43.3
 
 # Arducam B0273. Local +Y points toward the rear of each module.
 CAMERA_PIVOTS = ((-41.5, -65), (41.5, -65))
@@ -125,6 +166,9 @@ TRIPOD_X = -3.0
 TRIPOD_Y = -30.0
 M3_CLEARANCE = 3.4
 M3_INSERT_PILOT = 4.1
+# The default screw at an M3 heat-insert pilot. Sites with the depth for a
+# longer one say so; see FIXED_CARRIER_SCREW_LENGTH and LONG_SCREW_LENGTH.
+M3_SCREW_LENGTH = 8.0
 # Four teardrop rows match the open area and height of five round rows.
 VENT_RADIUS = 2.6
 VENT_LEVELS = (12.2, 19.7, 27.2, 34.7)
@@ -136,7 +180,6 @@ PARTS = (
     "access_hatch",
     "io_plate",
     "yaw_turntable",
-    "yaw_pinion",
     "idler_cap",
     "front_knob",
     "fixed_camera_carrier",
@@ -167,7 +210,7 @@ PRINT_PLATES = (
         "PETG middle band and hardware",
         (
             ("middle_band",),
-            ("battery_bar", "yaw_pinion", "front_knob", "worm_shaft_reference"),
+            ("battery_bar", "front_knob", "worm_shaft_reference"),
         ),
         24,
     ),
@@ -192,15 +235,18 @@ def box(name, x0, x1, y0, y1, z0, z1):
     return polygon_prism_z(name, ((x0, y0), (x1, y0), (x1, y1), (x0, y1)), z0, z1)
 
 
-def cylinder(name, xy, radius, z0, z1, sides=48, phase=0):
-    loop = [
+def ring(xy, radius, sides=48, phase=0):
+    return [
         (
             xy[0] + radius * math.cos(phase + math.tau * i / sides),
             xy[1] + radius * math.sin(phase + math.tau * i / sides),
         )
         for i in range(sides)
     ]
-    return polygon_prism_z(name, loop, z0, z1)
+
+
+def cylinder(name, xy, radius, z0, z1, sides=48, phase=0):
+    return polygon_prism_z(name, ring(xy, radius, sides, phase), z0, z1)
 
 
 def teardrop(name, xy, radius, z0, z1, apex, sides=48):
@@ -569,16 +615,34 @@ def build_base():
         base,
         polygon_prism_z("Interior", inset(body, WALL + 1.4), FLOOR, LOWER_SEAM + 1),
     )
-    receiver(base, "Fixed carrier pivot", CAMERA_PIVOTS[0], 5.5, FOOT_BOTTOM, 4.1, 5.2)
+    receiver(base, "Fixed carrier pivot", CAMERA_PIVOTS[0], 5.5, FOOT_BOTTOM, M3_INSERT_PILOT, 5.2)
     clamp = camera_transform(0) @ Vector((0, CLAMP_RADIUS, 0))
-    receiver(base, "Fixed carrier clamp", clamp.xy, 4.5, FOOT_BOTTOM, 4.1, 5.2)
+    receiver(base, "Fixed carrier clamp", clamp.xy, 4.5, FOOT_BOTTOM, M3_INSERT_PILOT, 5.2)
     # The +X station appears on the left when the lenses face up in plan.
-    for pos in (CAMERA_PIVOTS[1], PINION_XY):
-        fuse(base, cylinder("Thrust land", pos, 8.5, FLOOR - 0.3, STAGE_Z))
-    receiver(base, "Stage pivot", CAMERA_PIVOTS[1], 3.85, 6.82, 4.1, 5.4)
-    cut(base, cylinder("Idler lower journal", PINION_XY, 2.12, 0.85, STAGE_Z + 0.3))
+    # Sink the floor the two cartridge bolt tips sweep over, then stand the
+    # thrust land back up in it. A full M3 x 8 clears the tray by 1.6 mm at
+    # every yaw angle rather than the bare 0.4 mm the plain floor leaves,
+    # which is less than the length tolerance on the screw itself. The
+    # annulus keeps 2.2 mm of the 3.4 mm sealed floor.
+    cut(base, cylinder("Cartridge bolt relief", CAMERA_PIVOTS[1], 11.8, 2.2, FLOOR + 0.1))
+    fuse(base, cylinder("Thrust land", CAMERA_PIVOTS[1], 8.2, 2.0, STAGE_Z))
+    # The deleted pinion used to set the wheel's height. Carry the journal
+    # boss up to the wheel instead: it seats the wheel 0.15 mm under its
+    # running height and lengthens the spindle bearing from 3.4 to 13.5 mm,
+    # which is most of what keeps the mesh from being pushed open.
+    fuse(base, cylinder("Idler journal boss", IDLER_XY, 5.0, FLOOR - 0.3, WHEEL_Z - 0.15))
+    receiver(
+        base,
+        "Stage pivot",
+        CAMERA_PIVOTS[1],
+        3.85,
+        PIVOT_POST_TOP,
+        M3_INSERT_PILOT,
+        PIVOT_PILOT_DEPTH,
+    )
+    cut(base, cylinder("Idler lower journal", IDLER_XY, 2.12, 0.85, WHEEL_Z + 0.15))
     for xy in IDLER_POSTS:
-        receiver(base, "Idler cap post", xy, 3.65, CAP_BOTTOM, M3_INSERT_PILOT, 5)
+        receiver(base, "Idler cap post", xy, 3.65, CAP_BOTTOM, M3_INSERT_PILOT, 16.0)
     for y0, y1 in WORM_BLOCKS:
         fuse(
             base,
@@ -618,7 +682,7 @@ def build_base():
             box("Battery side guide", x, x + 1.7, y0 + 4, y1 - 3, FLOOR - 0.3, 11.5),
         )
     for x in PACK_SCREWS:
-        receiver(base, "Battery bar post", (x, PACK_BAR_Y), 3.5, PACK_BAR_Z, 4.1, 7.0)
+        receiver(base, "Battery bar post", (x, PACK_BAR_Y), 3.5, PACK_BAR_Z, M3_INSERT_PILOT, 16.0)
 
     # Two low crossbars hold loose power/CSI slack down with a small cable tie.
     for x, y in ((10, -8), (36, 75)):
@@ -658,26 +722,26 @@ def build_band():
     for index in (0, 1):
         cut(cavity, socket_tool(index, 4.2, -50, -16.7))
     cut(band, cavity)
-    for (x, y), (dx, dy) in zip(CASE_SCREWS, SLEEVE_DIRECTIONS):
-        fuse(band, cylinder("Through sleeve", (x, y), 3.5, LOWER_SEAM, POST_END - 0.15))
+    for (x, y), (dx, dy), end in zip(CASE_SCREWS, SLEEVE_DIRECTIONS, POST_ENDS):
+        fuse(band, cylinder("Through sleeve", (x, y), 3.5, LOWER_SEAM, end - 0.15))
         # Join even the offset front/rear sleeves to the curved wall. Trim the
         # outside later to preserve the continuous surface.
-        end = (x + dx * 10, y + dy * 10)
+        rib_end = (x + dx * 10, y + dy * 10)
         fuse(
             band,
             box(
                 "Sleeve rib",
-                min(x, end[0]) - 1.8,
-                max(x, end[0]) + 1.8,
-                min(y, end[1]) - 1.8,
-                max(y, end[1]) + 1.8,
+                min(x, rib_end[0]) - 1.8,
+                max(x, rib_end[0]) + 1.8,
+                min(y, rib_end[1]) - 1.8,
+                max(y, rib_end[1]) + 1.8,
                 LOWER_SEAM,
-                POST_END - 0.15,
+                end - 0.15,
             ),
         )
         cut(
             band,
-            cylinder("Through sleeve bore", (x, y), 1.85, LOWER_SEAM - 1, POST_END + 1),
+            cylinder("Through sleeve bore", (x, y), 1.85, LOWER_SEAM - 1, end + 1),
         )
     apply_boolean(
         band,
@@ -727,8 +791,8 @@ def build_band():
                   groove_outer + IO_TRACK_WALL + 1, LOWER_SEAM - 1, BAND_TOP + 1))
     cut(band, box("Backplate tracks", left - IO_TRACK_DEPTH, right + IO_TRACK_DEPTH,
                   groove_inner, groove_outer, LOWER_SEAM - 1, BAND_TOP + 1))
-    for xy in CASE_SCREWS:
-        cut(band, cylinder("Lid post socket", xy, 3.82, POST_END - 0.10, BAND_TOP + 1))
+    for xy, end in zip(CASE_SCREWS, POST_ENDS):
+        cut(band, cylinder("Lid post socket", xy, LID_POST_SOCKET_RADIUS, end - 0.10, BAND_TOP + 1))
     cut(band, box("Power lead exit", 24, 30, 81.7, 88, BAND_TOP - 6, BAND_TOP + 1))
     cut(band, box("Trim lower seam", -140, 140, -130, 130, 0, LOWER_SEAM))
     cut(band, box("Trim upper seam", -140, 140, -130, 130, BAND_TOP, TOP + 1))
@@ -740,16 +804,16 @@ def build_lid():
     # Print the roof exterior down. A raised shoulder meets the recessed band.
     zs = [BAND_TOP + i * 0.5 for i in range(21)]
     rings = [(inset(body, rolled_edge(TOP - z, 14)), z) for z in zs]
-    lid = loft("Upper shell", [(rings[0][0], POST_END)] + rings)
+    lid = loft("Upper shell", [(rings[0][0], DEEPEST_POST)] + rings)
     # Carve the interior and leave the downward posts in the original solid.
     # This keeps every post within the rolled outside surface.
-    cavity = polygon_prism_z("Skirt clearance", inset(body, -1), POST_END - 1, BAND_TOP)
+    cavity = polygon_prism_z("Skirt clearance", inset(body, -1), DEEPEST_POST - 1, BAND_TOP)
     fuse(
         cavity,
-        polygon_prism_z("Hollow shoulder", inset(body, 7.5), POST_END - 0.5, RIM),
+        polygon_prism_z("Hollow shoulder", inset(body, 7.5), DEEPEST_POST - 0.5, RIM),
     )
-    for xy in CASE_SCREWS:
-        cut(cavity, cylinder("Keep lid post", xy, 3.6, POST_END - 1.5, RIM + 0.5))
+    for xy, end in zip(CASE_SCREWS, POST_ENDS):
+        cut(cavity, cylinder("Keep lid post", xy, LID_POST_RADIUS, end, RIM + 0.5))
     # Continue the flange grooves through the cap. The lower shell remains
     # open at the top so the booted module can lift vertically out of the case.
     for index in (0, 1):
@@ -774,19 +838,46 @@ def build_lid():
             polygon_prism_z("Carrier clearance", outline, BAND_TOP - 0.5, RIM - 0.1),
         )
 
-    for xy in CASE_SCREWS:
+    for xy, end in zip(CASE_SCREWS, POST_ENDS):
         cut(
             lid,
-            cylinder("Downward M3 insert", xy, 2.05, POST_END - 0.1, POST_END + POST_PILOT_DEPTH),
+            cylinder(
+                "Downward M3 insert",
+                xy,
+                M3_INSERT_PILOT / 2,
+                end - 0.1,
+                end + POST_PILOT_DEPTH,
+            ),
         )
     cut(
         lid,
         polygon_prism_z(
-            "Yaw service opening", capsule(*HATCH_CENTER, 14, 13), RIM - 1, TOP + 1
+            "Yaw service opening",
+            capsule(*HATCH_CENTER, HATCH_OPENING_HALF, 13),
+            RIM - 1,
+            TOP + 1,
         ),
     )
+    # The 4.5 mm roof alone leaves an M3 x 8 standing on the blind end, so
+    # hang a short sleeve below each pilot in the space between the cameras.
+    # The lid prints roof down, which turns a flat blind end into a ceiling
+    # the slicer fills with support inside the pilot. Close it at 45 degrees
+    # and run the cone all the way to a point: a sliced coupon showed even a
+    # 0.9 mm flat at the apex still draws support down the whole bore.
+    cone = M3_INSERT_PILOT / 2
     for xy in HATCH_SCREWS:
-        cut(lid, cylinder("Hatch M3 insert", xy, M3_INSERT_PILOT / 2, TOP - 3.65, TOP + 0.2))
+        fuse(lid, cylinder("Hatch insert sleeve", xy, 3.45, HATCH_INSERT_FLOOR - 0.3, RIM + 0.2))
+        cut(
+            lid,
+            loft(
+                "Hatch M3 insert",
+                [
+                    (ring(xy, 0.02), HATCH_INSERT_FLOOR),
+                    (ring(xy, cone), HATCH_INSERT_FLOOR + cone - 0.02),
+                    (ring(xy, cone), TOP + 0.2),
+                ],
+            ),
+        )
     add_band_seats(lid, BAND_TOP, inverted=True)
     return lid
 
@@ -833,8 +924,8 @@ def build_hatch():
             for r, z in (
                 (18.2, TOP),
                 (18.2, TOP + 0.55),
-                (17.8, TOP + 1.55),
-                (16.8, TOP + 2.3),
+                (17.8, TOP + HATCH_THICKNESS - 0.75),
+                (16.8, TOP + HATCH_THICKNESS),
             )
         ],
     )
@@ -845,16 +936,22 @@ def build_hatch():
             radius1=M3_CLEARANCE / 2,
             radius2=3.15,
             depth=1.45,
-            location=(*xy, TOP + 1.625),
+            location=(*xy, TOP + HATCH_THICKNESS - 0.675),
         )
         cut(cover, bpy.context.object)
     seal = polygon_prism_z(
-        "Hatch O-ring gland", capsule(*HATCH_CENTER, 14, 15.65), TOP - 0.3, TOP + 1.15
+        "Hatch O-ring gland",
+        capsule(*HATCH_CENTER, HATCH_OPENING_HALF, 15.65),
+        TOP - 0.3,
+        TOP + 1.15,
     )
     cut(
         seal,
         polygon_prism_z(
-            "Gland clearance", capsule(*HATCH_CENTER, 14, 13.7), TOP - 0.5, TOP + 1.5
+            "Gland clearance",
+            capsule(*HATCH_CENTER, HATCH_OPENING_HALF, 13.7),
+            TOP - 0.5,
+            TOP + 1.5,
         ),
     )
     cut(cover, seal)
@@ -893,25 +990,22 @@ def clamp_slot():
     )
 
 
-# A 20-degree involute pair drives the sector on the removable left stage.
-MODULE = 1.25
-STAGE_TEETH = 40
-PINION_TEETH = 16
+# Matched one-start module-0.5 worm and 30T wheel from hockeymon-camera-case,
+# in that case's purchased-wheel-direct arrangement: the brass wheel's own
+# tooth band drives the printed sector on the removable left stage. There is
+# no printed gear between them. One module serves the whole train.
+MODULE = 0.5
+WORM_WHEEL_TEETH = 30
+STAGE_TEETH = 110
 STAGE_Z = 3.95
-PINION_XY = (
-    CAMERA_PIVOTS[1][0] - MODULE * (STAGE_TEETH + PINION_TEETH) / 2,
+IDLER_XY = (
+    CAMERA_PIVOTS[1][0] - MODULE * (STAGE_TEETH + WORM_WHEEL_TEETH) / 2,
     CAMERA_PIVOTS[1][1],
 )
-
-
-# Matched one-start module-0.5 worm and 30T wheel from hockeymon-camera-case.
-# The wheel drives the 16T printed spur on the same keyed 4 mm spindle.
-WORM_WHEEL_TEETH = 30
-WORM_MODULE = 0.5
-WORM_X = PINION_XY[0] - (7.5 + 4.5 + 0.18)
+WORM_X = IDLER_XY[0] - (7.5 + 4.5 + 0.18)
 WORM_Z = 17.5
 WHEEL_Z = WORM_Z - 3.0
-WORM_Y = PINION_XY[1]
+WORM_Y = IDLER_XY[1]
 WORM_BLOCKS = ((WORM_Y - 17.6, WORM_Y - 13.1), (WORM_Y + 8.1, WORM_Y + 12.6))
 CAP_BOTTOM = WHEEL_Z + 12.30
 SPINDLE_BOTTOM = 1.15
@@ -919,7 +1013,67 @@ SPINDLE_TOP = SPINDLE_BOTTOM + 29
 SPINDLE_FLAT_X = 1.50  # 0.50 mm filed off a 4 mm rod
 SPINDLE_FLAT_START = STAGE_Z - 0.25
 WHEEL_SCREW_Z = WHEEL_Z + 9  # middle of the purchased wheel's upper hub
-IDLER_POSTS = [(PINION_XY[0], WORM_Y + offset) for offset in (-15, 15)]
+IDLER_POSTS = [(IDLER_XY[0], WORM_Y + offset) for offset in (-15, 15)]
+# The sector teeth ride a rim that reaches the brass tooth band 14.5 mm up.
+# Seven tooth pitches either side of center leave about three spare teeth
+# beyond each travel stop.
+# The turntable plate is only 3.05 mm thick, nowhere near a 5 mm insert, so
+# the two cartridge inserts stand in bosses that reach up into counterbores
+# in the camera foot. The counterbore is a coarse pilot that stops the
+# carrier spinning while the screws are started, not a locator: it runs out
+# into the pivot relief inboard and the nut-access slot outboard, so it has
+# side wall over a little more than half its circumference, in two
+# arcs, and its fit is looser than the bolts'
+# own clearance. A vertically printed boss entering a horizontally printed
+# bore wants the slack. The boss is sized so the counterbore around it
+# still leaves half a millimetre of foot against the board slot behind it,
+# rather than a sliver the slicer drops.
+CARTRIDGE_BOLTS = ((-10, 1), (10, 1))
+CARTRIDGE_BOSS_RADIUS = 3.45
+CARTRIDGE_BOSS_CLEARANCE = 0.40
+CARTRIDGE_BOSS_TOP = 9.8
+SECTOR_SPAN = 7
+SECTOR_TOP = WHEEL_Z + 5.8
+SECTOR_RIM_INNER = MODULE * STAGE_TEETH / 2 - 6.0
+# A module-0.5 involute tooth tapers to 0.28 mm at its tip, thinner than one
+# 0.42 mm extrusion bead, and the backoff below puts exactly that tip in
+# mesh. Use the fattened trapezoidal tooth hockeymon-camera-case drives with
+# this same brass wheel: fixed fractions of the circular pitch at root and
+# tip, less the backlash allowance.
+# A standard 1-module addendum only reaches 0.40 mm into the brass wheel,
+# less than the 0.40 mm the two journals and the stage tilt can open up
+# between the centers. Narrow the tip so the tooth can stand 0.70 mm proud
+# and still fit the wheel's tooth space, which buys 0.60 mm of engagement
+# and keeps the tip a printable 0.51 mm, 0.76 mm where the brass reaches.
+SECTOR_ADDENDUM = 0.70
+SECTOR_ROOT_FRACTION = 0.78
+SECTOR_TIP_FRACTION = 0.40
+SECTOR_BACKLASH = 0.12
+# The brass band is cut for a worm, so its teeth lean 2.25 degrees across the
+# face instead of standing parallel to the printed ones. Draw the sector
+# flanks back radially, the way hockeymon-camera-case opens the center
+# distance for its own direct drive, and keep the ratio on tooth counts. In
+# CAD the pair stops binding just under 0.50 mm; the camera case's own 0.60
+# leaves room for a printed tooth that comes out thick. With the taller
+# tooth above it costs 0.18 degrees of total yaw backlash.
+SECTOR_MESH_BACKOFF = 0.60
+# The stage pivot is one of the three M3 pilots too short for an 8 mm
+# insert. The camera board runs 3.8 mm behind the yaw axis from 8.9 mm up,
+# so the post can only stand far enough proud of the turntable for the
+# washer to seat on it. That leaves 7 mm down to the sealed tray underside.
+# Stand the post 0.1 mm proud of the turntable so the retaining washer
+# bottoms on it and sets the axial play, instead of pinching the stage
+# against the tray when the screw is tightened.
+PIVOT_POST_TOP = FOOT_BOTTOM + 0.10
+PIVOT_PILOT_DEPTH = 5.65
+# The envelope reserved for the retaining washer. The camera board's lower
+# edge is 1.8 mm above the post, so this is the ceiling, and the screw is
+# sized against it. Anything thinner only gains engagement.
+PIVOT_WASHER_THICKNESS = 1.6
+# A washer whose hole clears an M3 head lets the screw pull straight
+# through. The common 12 mm washers are M6 parts with a 6.4 mm bore.
+PIVOT_WASHER_BORE = 4.3
+M3_PIVOT_SCREW_LENGTH = 6.0
 PORT_FACE = -102.4
 KNOB_BACK = PORT_FACE - 0.85
 KNOB_FRONT = KNOB_BACK - 7.0
@@ -979,7 +1133,7 @@ def build_front_knob():
 
 
 def build_idler_cap():
-    x, y = PINION_XY
+    x, y = IDLER_XY
     cap = polygon_prism_z(
         "Upper idler bearing bridge",
         [
@@ -1004,7 +1158,7 @@ def build_idler_cap():
         cap,
         cylinder(
             "Blind upper idler journal",
-            PINION_XY,
+            IDLER_XY,
             2.14,
             CAP_BOTTOM - 0.2,
             CAP_BOTTOM + 3.4,
@@ -1017,7 +1171,7 @@ def drive_hardware():
     """Purchased parts for the assembly checks and illustrations only."""
     mechanism = {
         "worm_center": Vector((WORM_X, WORM_Y - 2.5, 0)),
-        "idler_center": Vector((*PINION_XY, 0)),
+        "idler_center": Vector((*IDLER_XY, 0)),
         "shaft_angle_deg": -90,
         "shaft_direction": Vector((0, -1, 0)),
         "gear_direction": Vector((-1, 0, 0)),
@@ -1040,14 +1194,14 @@ def drive_hardware():
     )
     wheel = worm_wheel_reference()
     shaft = worm_axis_cylinder("Input shaft", 2, SHAFT_FRONT, SHAFT_BACK)
-    spindle = cylinder("Idler spindle", PINION_XY, 2, SPINDLE_BOTTOM, SPINDLE_TOP)
-    # The pinion slides over the filed end. The wheel screw seats on the
-    # same flat. Leave the lower journal round to locate the spindle.
-    x, y = PINION_XY
+    spindle = cylinder("Idler spindle", IDLER_XY, 2, SPINDLE_BOTTOM, SPINDLE_TOP)
+    # The wheel screw seats on a filed flat. The journal is long enough now
+    # that only the rod's bottom 2.55 mm stays round, which still locates it.
+    x, y = IDLER_XY
     cut(
         spindle,
         box(
-            "Pinion drive flat",
+            "Wheel set screw flat",
             x + SPINDLE_FLAT_X,
             x + 3,
             y - 3,
@@ -1059,7 +1213,7 @@ def drive_hardware():
     # Schematic hub screw without threads. Its inner face bears on the flat.
     screw = wheel_radial_cylinder("Wheel set screw", 1.25, SPINDLE_FLAT_X, 4.75)
     cut(screw, wheel_radial_cylinder("Hex socket", 0.72, 3.65, 4.95, sides=6))
-    screw.matrix_world = Matrix.Translation((*PINION_XY, 0))
+    screw.matrix_world = Matrix.Translation((*IDLER_XY, 0))
     parts = {
         "worm": worm,
         "wheel": wheel,
@@ -1113,65 +1267,94 @@ def worm_wheel_reference():
     for i in range(13):
         h = -3 + 0.5 * i
         twist = -math.atan2(h, 4.5) / WORM_WHEEL_TEETH
-        contour = teeth(WORM_WHEEL_TEETH, [a + twist for a in centers], WORM_MODULE)
+        contour = teeth(WORM_WHEEL_TEETH, [a + twist for a in centers])
         rings.append((contour, WORM_Z + h))
     wheel = loft("Purchased 30-tooth worm wheel", rings)
     fuse(wheel, cylinder("Wheel hub", (0, 0), 5, WORM_Z + 2.9, WHEEL_Z + 12))
     cut(wheel, cylinder("4 mm wheel bore", (0, 0), 2, WHEEL_Z - 0.1, WHEEL_Z + 12.1))
     cut(wheel, wheel_radial_cylinder("Set screw bore", 1.27, 0, 5.2))
-    wheel.matrix_world = Matrix.Translation((*PINION_XY, 0))
+    wheel.matrix_world = Matrix.Translation((*IDLER_XY, 0))
     return wheel
+
+
+def sector_contour():
+    """Trapezoidal flanks centered on a space, to clear the wheel's tooth."""
+    pitch = MODULE * STAGE_TEETH / 2
+    root = pitch - 1.25 * MODULE - SECTOR_MESH_BACKOFF
+    tip = pitch + SECTOR_ADDENDUM - SECTOR_MESH_BACKOFF
+    step = math.tau / STAGE_TEETH
+    slack = SECTOR_BACKLASH / pitch
+    half_root = (step * SECTOR_ROOT_FRACTION - slack) / 2
+    half_tip = (step * SECTOR_TIP_FRACTION - slack) / 2
+    center = math.pi - math.radians(CAMERA_YAWS[1])
+    contour = []
+    for index in range(-SECTOR_SPAN, SECTOR_SPAN):
+        middle = center + (index + 0.5) * step
+        for radius, half in (
+            (root, -half_root),
+            (tip, -half_tip),
+            (tip, half_tip),
+            (root, half_root),
+        ):
+            contour.append(
+                (radius * math.cos(middle + half), radius * math.sin(middle + half))
+            )
+    return contour
 
 
 def build_turntable():
     stage = cylinder("Rotary stage", (0, 0), 14, STAGE_Z, FOOT_BOTTOM, sides=72)
-    center = math.pi - math.radians(CAMERA_YAWS[1])
-    sector = [(0, 0)] + teeth(
-        STAGE_TEETH, [center + i * math.tau / STAGE_TEETH for i in range(-3, 4)]
+    contour = sector_contour()
+    fuse(
+        stage,
+        polygon_prism_z("Sector web", [(0, 0)] + contour, STAGE_Z, FOOT_BOTTOM),
     )
-    fuse(stage, polygon_prism_z("Sector teeth", sector, STAGE_Z, FOOT_BOTTOM))
+    # Stand the teeth up to the brass tooth band on a rim outboard of the
+    # camera foot. The web beneath it carries the mesh load into the hub.
+    # Rebuild the span the contour covers rather than recovering it with
+    # atan2, which would wrap once the sector reaches past half a turn.
+    step = math.tau / STAGE_TEETH
+    reach = (SECTOR_SPAN - 0.5) * step + (step * SECTOR_ROOT_FRACTION) / 2
+    center = math.pi - math.radians(CAMERA_YAWS[1])
+    inner = [
+        (SECTOR_RIM_INNER * math.cos(a), SECTOR_RIM_INNER * math.sin(a))
+        for a in (center + reach - 2 * reach * i / 48 for i in range(49))
+    ]
+    fuse(
+        stage,
+        polygon_prism_z("Sector rim", contour + inner, FOOT_BOTTOM, SECTOR_TOP),
+    )
     fuse(stage, box("Stop ear", -7.7, 7.7, 8, 18.0, STAGE_Z, FOOT_BOTTOM))
     cut(stage, clamp_slot())
     cut(
         stage,
-        cylinder("Journal clearance", (0, 0), 4.08, STAGE_Z - 0.5, FOOT_BOTTOM + 0.5),
+        cylinder("Journal clearance", (0, 0), 4.04, STAGE_Z - 0.5, PIVOT_POST_TOP + 0.5),
     )
-    for x in (-10, 10):
-        cut(
+    for xy in CARTRIDGE_BOLTS:
+        fuse(
             stage,
             cylinder(
-                "Short M3 heat insert",
-                (x, 1),
-                M3_INSERT_PILOT / 2,
-                STAGE_Z - 0.1,
-                STAGE_Z + 2.6,
+                "Cartridge boss", xy, CARTRIDGE_BOSS_RADIUS, FOOT_BOTTOM - 0.2, CARTRIDGE_BOSS_TOP
             ),
         )
+    for xy in CARTRIDGE_BOLTS:
+        # One tool: the insert pocket, a 45 degree step up to the screw
+        # clearance so the slicer does not pack the pocket with support,
+        # then the clearance itself.
         cut(
             stage,
-            cylinder("Cartridge bolt", (x, 1), M3_CLEARANCE / 2, STAGE_Z - 0.4, FOOT_BOTTOM + 0.4),
+            loft(
+                "Cartridge bolt and insert",
+                [
+                    (ring(xy, M3_INSERT_PILOT / 2), STAGE_Z - 0.4),
+                    (ring(xy, M3_INSERT_PILOT / 2), CARTRIDGE_BOSS_TOP - 0.75),
+                    (ring(xy, M3_CLEARANCE / 2), CARTRIDGE_BOSS_TOP - 0.40),
+                    (ring(xy, M3_CLEARANCE / 2), CARTRIDGE_BOSS_TOP + 0.4),
+                ],
+            ),
         )
     stage.matrix_world = camera_transform(1)
     return stage
-
-
-def build_pinion():
-    angles = [(i + 0.5) * math.tau / PINION_TEETH for i in range(PINION_TEETH)]
-    pinion = polygon_prism_z(
-        "Yaw pinion", teeth(PINION_TEETH, angles), STAGE_Z, FOOT_BOTTOM
-    )
-    fuse(
-        pinion,
-        cylinder("Keyed pinion hub", (0, 0), 4.6, FOOT_BOTTOM - 0.25, WHEEL_Z - 0.12),
-    )
-    cut(
-        pinion,
-        d_bore_prism_z(
-            "4 mm D shaft", Vector((0, 0, 0)), 4.14, 0.48, STAGE_Z - 0.25, WHEEL_Z + 0.2
-        ),
-    )
-    pinion.matrix_world = Matrix.Translation((*PINION_XY, 0))
-    return pinion
 
 
 def build_carrier(index):
@@ -1248,12 +1431,25 @@ def build_carrier(index):
                 FOOT_BOTTOM + 6,
             ),
         )
-        for x in (-10, 10):
+        for xy in CARTRIDGE_BOLTS:
+            # The foot counterbores over the turntable's insert bosses. Its
+            # roof prints as a sideways bore, so give it a 45 degree crown.
+            cut(
+                carrier,
+                teardrop(
+                    "Cartridge boss socket",
+                    xy,
+                    CARTRIDGE_BOSS_RADIUS + CARTRIDGE_BOSS_CLEARANCE,
+                    FOOT_BOTTOM - 0.5,
+                    CARTRIDGE_BOSS_TOP + 0.2,
+                    math.pi / 2,
+                ),
+            )
             cut(
                 carrier,
                 cylinder(
                     "M3 cartridge bolt",
-                    (x, 1),
+                    xy,
                     M3_CLEARANCE / 2,
                     FOOT_BOTTOM - 1,
                     FOOT_BOTTOM + 6,
@@ -1307,7 +1503,6 @@ def build_assembly():
         build_hatch(),
         build_io_plate(),
         build_turntable(),
-        build_pinion(),
         build_idler_cap(),
         build_front_knob(),
         build_carrier(0),
