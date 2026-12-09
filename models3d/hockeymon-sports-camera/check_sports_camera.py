@@ -658,19 +658,26 @@ def check_shell_walls(parts):
 
     Two revisions of this branch broke exactly this and were caught by hand:
     a 13.5 mm lid pilot that ran into the rolled shoulder, and a lid-post
-    socket that stretched the band's sub-bead outer skin. This covers the
-    six case-screw sites, where both happened. Other pilots are gauged for
-    depth by check_insert_pockets but not for the wall around them.
+    socket that stretched the band's sub-bead outer skin, plus the foot
+    behind the cartridge counterbore and the wall around every heat-set
+    insert.
     """
+    rays = 72
     lid, band = tree(parts["lid"]), tree(parts["middle_band"])
 
     def wall(volume, origin, bore):
-        """Material outside a bore of radius `bore` at a world point."""
-        thinnest = None
-        for step in range(72):
+        """Material outside a bore, and how many rays actually saw it.
+
+        A ray that finds no second surface, or whose first surface is not
+        the bore, is dropped. That is right for a free-standing socket with
+        no skin outside it, and wrong for a bore that has been breached, so
+        callers that care are given the census to check.
+        """
+        thinnest, counted = None, 0
+        for step in range(rays):
             # Offset the fan so it does not land on the bore polygon's own
             # vertices, where a ray can slip between two faces.
-            angle = math.tau * step / 72 + 0.013
+            angle = math.tau * step / rays + 0.013
             heading = Vector((math.cos(angle), math.sin(angle), 0))
             crossings, point = [], origin
             for _ in range(4):
@@ -683,9 +690,10 @@ def check_shell_walls(parts):
             # tolerance on the bore radius keeps this honest if the bore is
             # resized, rather than quietly measuring nothing.
             if len(crossings) >= 2 and abs(crossings[0] - bore) < 0.35:
+                counted += 1
                 span = crossings[1] - crossings[0]
                 thinnest = span if thinnest is None else min(thinnest, span)
-        return thinnest
+        return thinnest, counted
 
     def profile(volume, xy, low, high, bore, pose=None):
         """Sample the whole run, blind end included."""
@@ -694,7 +702,11 @@ def check_shell_walls(parts):
         for i in range(steps + 1):
             point = Vector((xy[0], xy[1], low + (high - low) * i / steps))
             points.append(pose @ point if pose is not None else point)
-        return [w for w in (wall(volume, pt, bore) for pt in points) if w is not None]
+        return [
+            (thin, seen)
+            for thin, seen in (wall(volume, pt, bore) for pt in points)
+            if thin is not None
+        ]
 
     # An exemption keyed on a screw that no longer exists is dead weight.
     for named in (*PREEXISTING_THIN_SOCKET, *SOCKETS_WITHOUT_BAND_SKIN):
@@ -704,7 +716,7 @@ def check_shell_walls(parts):
             lid, xy, end + 0.3, end + m.POST_PILOT_DEPTH - 0.05, m.M3_INSERT_PILOT / 2
         )
         assert bores, f"Upper-shell post {xy} has no pilot to measure"
-        thin = min(bores)
+        thin = min(thin for thin, _ in bores)
         assert thin > 1.1, f"Upper-shell post {xy} leaves {thin:.2f} mm beside its pilot"
         skins = profile(
             band, xy, end + 0.5, m.BAND_TOP - 0.5, m.LID_POST_SOCKET_RADIUS
@@ -714,7 +726,7 @@ def check_shell_walls(parts):
                 f"No band skin measured outside the socket at {xy}"
             )
             continue
-        thin = min(skins)
+        thin = min(thin for thin, _ in skins)
         if thin <= 0.42:
             allowed = PREEXISTING_THIN_SOCKET.get(tuple(xy))
             assert allowed is not None, f"Socket at {xy} leaves {thin:.2f} mm of band skin"
@@ -755,9 +767,12 @@ def check_shell_walls(parts):
             )
 
     # Every heat-set insert needs a boss around it that the printer can
-    # actually lay down. The cartridge bosses are the thinnest at 1.40 mm;
-    # the usual guidance is two bead widths more, so this is the floor, not
-    # a target.
+    # actually lay down. The hatch sleeves and the cartridge bosses are the
+    # thinnest at 1.40 mm; the usual guidance is two bead widths more, so
+    # this is the floor, not a target. A boss can also be breached rather
+    # than thinned, which leaves the insert nothing to grip over that arc
+    # and reads as a healthy wall everywhere else, so require every ray to
+    # find the bore.
     volumes = {name: tree(obj) for name, obj in parts.items()}
     for label, points, mouth, direction, pose, length, holder in insert_sites():
         for xy in points:
@@ -766,8 +781,12 @@ def check_shell_walls(parts):
                 volumes[holder], xy, low, high, m.M3_INSERT_PILOT / 2, pose
             )
             assert walls, f"{label} at {xy} has no insert pocket to measure"
-            assert min(walls) > 1.1, (
-                f"{label} at {xy} leaves {min(walls):.2f} mm around its insert"
+            assert min(seen for _, seen in walls) == rays, (
+                f"{label} at {xy} has a breached insert boss"
+            )
+            thinnest = min(thin for thin, _ in walls)
+            assert thinnest > 1.1, (
+                f"{label} at {xy} leaves {thinnest:.2f} mm around its insert"
             )
 
 
@@ -1025,7 +1044,7 @@ def main():
                 )
     print(
         "Verified 16 parts on four material-specific plates, front worm drive and keyed spindle installation, bottom fan inlet and side exhaust, support-free band bores, mixed materials, TPU flange seating, focus and field clearance, populated board installation, camera and foot bolt access, both intact camera removal paths, direct brass-wheel sector engagement and travel stops, "
-        "M3 x 8 depth at every heat-insert pilot, P3768 connectors and underboard airflow, reinforced backplate tracks, tray and lid locating channels and six 40 mm through screws"
+        "insert pockets, boss walls and screw depth at every M3 pilot, P3768 connectors and underboard airflow, reinforced backplate tracks, tray and lid locating channels and six 40 mm through screws"
     )
 
 

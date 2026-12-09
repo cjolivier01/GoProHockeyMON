@@ -166,8 +166,8 @@ TRIPOD_X = -3.0
 TRIPOD_Y = -30.0
 M3_CLEARANCE = 3.4
 M3_INSERT_PILOT = 4.1
-# Every M3 heat-insert pilot takes a complete M3 x 8 screw. Measured from the
-# bare bearing face of the head, with no credit for a washer under it.
+# The default screw at an M3 heat-insert pilot. Sites with the depth for a
+# longer one say so; see FIXED_CARRIER_SCREW_LENGTH and LONG_SCREW_LENGTH.
 M3_SCREW_LENGTH = 8.0
 # Four teardrop rows match the open area and height of five round rows.
 VENT_RADIUS = 2.6
@@ -866,7 +866,7 @@ def build_lid():
     # 0.9 mm flat at the apex still draws support down the whole bore.
     cone = M3_INSERT_PILOT / 2
     for xy in HATCH_SCREWS:
-        fuse(lid, cylinder("Hatch insert sleeve", xy, 3.3, HATCH_INSERT_FLOOR - 0.3, RIM + 0.2))
+        fuse(lid, cylinder("Hatch insert sleeve", xy, 3.45, HATCH_INSERT_FLOOR - 0.3, RIM + 0.2))
         cut(
             lid,
             loft(
