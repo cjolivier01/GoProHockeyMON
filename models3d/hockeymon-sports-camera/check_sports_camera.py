@@ -858,6 +858,9 @@ def check_insert_pockets(parts):
     volumes = {name: tree(obj) for name, obj in parts.items()}
     for label, points, mouth, direction, pose, length, holder in sites:
         assert length >= m.M3_SHORT_INSERT_LENGTH, f"{label} asks for a shorter insert"
+        # The floor itself is a bench fact, not a derived one: 5 mm is the
+        # shortest insert there is to fit. Pin it like the other literals.
+        assert math.isclose(m.M3_SHORT_INSERT_LENGTH, 5.0, abs_tol=1e-9)
         for xy in points:
             seated = mouth + direction * 0.05
             # clear() is an overlap test, so a gauge buried in solid reads
