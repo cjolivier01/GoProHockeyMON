@@ -154,8 +154,27 @@ BOARD_HOLES = tuple(
 )
 FAN_XY = (BOARD_XY[0] + 48, BOARD_REAR - 59)
 COOLER_BOTTOM = BOARD_Z - 29.866
-FEET = ((-73, -56), (73, -56), (-73, 63), (73, 63))
+# Move the front pair inward/rearward so the wider glue sockets clear the
+# rolled nose and retain a continuous perimeter at the tray underside.
+FEET = ((-70, -52), (70, -52), (-73, 63), (73, 63))
 INLET_RADIUS = 20.8
+# At 22 mm stand-off the radial approach area is 3x the grille's open area.
+# Even allowing 1 mm compression and loss of the 0.2 mm adhesive bond line,
+# it remains 2x the full inlet disk area. This is a geometric allowance, not
+# a measured fan curve or a guarantee of thermal performance; see README.
+TPU_FOOT_RADIUS = 11.0
+TPU_FOOT_CLEARANCE = 22.0
+TPU_FOOT_POCKET_DEPTH = 0.8
+TPU_FOOT_RADIAL_GAP = 0.25
+TPU_FOOT_GLUE_GAP = 0.2
+TPU_FOOT_COMPRESSION_ALLOWANCE = 1.0
+TPU_FOOT_TOP = TPU_FOOT_POCKET_DEPTH - TPU_FOOT_GLUE_GAP
+TPU_FOOT_PARTS = (
+    "front_right_tpu_foot",
+    "front_left_tpu_foot",
+    "rear_right_tpu_foot",
+    "rear_left_tpu_foot",
+)
 
 # INIU P62-E1 upper published envelope (ports face the rear).
 PACK = (18.5, 89.5, -44.0, 66.0, 4.6, 33.6)
@@ -190,6 +209,7 @@ PARTS = (
     "fixed_tpu_boot",
     "adjustable_tpu_boot",
     "worm_shaft_reference",
+    *TPU_FOOT_PARTS,
 )
 
 PRINT_PLATES = (
@@ -227,7 +247,11 @@ PRINT_PLATES = (
         ),
         13,
     ),
-    PrintPlate("TPU lens boots", (("fixed_tpu_boot", "adjustable_tpu_boot"),), 24),
+    PrintPlate(
+        "TPU lens boots and feet",
+        (("fixed_tpu_boot", "adjustable_tpu_boot"), TPU_FOOT_PARTS),
+        24,
+    ),
 )
 
 
@@ -706,9 +730,34 @@ def build_base():
     for loop in intake_slots():
         cut(base, polygon_prism_z("Bottom intake slot", loop, -0.2, FLOOR + 0.2))
     for xy in FEET:
-        cut(base, cylinder("Rubber foot locator", xy, 7.2, -0.3, 0.35))
+        cut(
+            base,
+            cylinder(
+                "TPU foot glue pocket",
+                xy,
+                TPU_FOOT_RADIUS + TPU_FOOT_RADIAL_GAP,
+                -0.3,
+                TPU_FOOT_POCKET_DEPTH,
+                sides=64,
+            ),
+        )
     add_band_seats(base, LOWER_SEAM)
     return base
+
+
+def build_tpu_foot(xy):
+    # Flat glue face on top; a 0.6 mm ground-edge chamfer prints upright
+    # without supports and keeps the first-layer edge off the loaded sidewall.
+    foot = loft(
+        "TPU glue-in foot",
+        [
+            (ring((0, 0), TPU_FOOT_RADIUS - 0.6, sides=64), -TPU_FOOT_CLEARANCE),
+            (ring((0, 0), TPU_FOOT_RADIUS, sides=64), -TPU_FOOT_CLEARANCE + 0.6),
+            (ring((0, 0), TPU_FOOT_RADIUS, sides=64), TPU_FOOT_TOP),
+        ],
+    )
+    foot.matrix_world = Matrix.Translation((*xy, 0))
+    return foot
 
 
 def build_band():
@@ -1513,8 +1562,9 @@ def build_assembly():
         build_boot(0),
         build_boot(1),
         worm_axis_cylinder("REFERENCE ONLY - replace with steel shaft", 2, SHAFT_FRONT, SHAFT_BACK),
+        *(build_tpu_foot(xy) for xy in FEET),
     )
-    for obj, name in zip(parts, PARTS):
+    for obj, name in zip(parts, PARTS, strict=True):
         obj.name = name.replace("_", " ").title()
     return dict(zip(PARTS, parts))
 
@@ -1599,7 +1649,7 @@ def export_project(parts, directory=GENERATED):
             bambu_printer_model="Bambu Lab P1S",
             excluded_corner=(18, 28),
             title="HockeyMON sports camera printable parts",
-            tpu_parts=[name for name in parts if name.endswith("tpu_boot")],
+            tpu_parts=[name for name in parts if name.endswith(("tpu_boot", "tpu_foot"))],
             plates=PRINT_PLATES,
         )
         set_aside_slicer_save(directory / project.name)

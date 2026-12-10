@@ -402,6 +402,66 @@ def check_lens_seals(parts, shell):
         bpy.data.objects.remove(dry, do_unlink=True)
 
 
+def check_tpu_feet(parts, shell):
+    """Check actual glue sockets, floor webs, ground plane and inlet approach."""
+    feet = {name: tree(parts[name]) for name in m.TPU_FOOT_PARTS}
+    assert len(feet) == len(m.FEET) == 4
+    for name, (x, y) in zip(m.TPU_FOOT_PARTS, m.FEET, strict=True):
+        foot = feet[name]
+        clear(parts[name], shell, "glue-in foot seating")
+        # Multiple rays across the bond face catch partial breaches into the
+        # interior, rolled outer edge, screw bores or other floor recesses.
+        for radius in (0, 5, 10.8):
+            for i in range(16):
+                a = math.tau * i / 16
+                px, py = x + radius * math.cos(a), y + radius * math.sin(a)
+                top = surface(foot, (px, py, 2), (0, 0, -1)).z
+                roof = surface(shell["base"], (px, py, -1), (0, 0, 1)).z
+                inside = surface(shell["base"], (px, py, roof + 0.01), (0, 0, 1)).z
+                assert math.isclose(top, 0.6, abs_tol=0.01), "Uneven foot glue face"
+                assert math.isclose(roof, 0.8, abs_tol=0.01), "Incorrect foot pocket depth"
+                assert 0.19 < roof - top < 0.21, "Missing adhesive bond clearance"
+                assert inside - roof >= 2.59, "Thin or breached floor above foot"
+        for dx, dy in ((0, 0), (5, 0), (-5, 0), (0, 5), (0, -5)):
+            ground = surface(foot, (x + dx, y + dy, -30), (0, 0, 1)).z
+            assert math.isclose(ground, -22, abs_tol=0.01), "Feet do not share ground plane"
+        for i in range(16):
+            # Aim at facet interiors, avoiding BVH roundoff on polygon edges.
+            a = math.tau * i / 16 + math.pi / 64
+            direction = Vector((math.cos(a), math.sin(a), 0))
+            point = Vector((x, y, 0.3))
+            edge = surface(foot, point, direction)
+            pocket = surface(shell["base"], point, direction)
+            outside = surface(shell["base"], pocket + direction * 0.01, direction)
+            assert math.isclose((edge - point).length, 11 * math.cos(math.pi / 64), abs_tol=0.01)
+            assert 0.24 < (pocket - edge).length < 0.26, "Incorrect pocket side clearance"
+            assert (outside - pocket).length >= 1.5, "Foot pocket breaks out of tray edge"
+
+    # No foot may intrude into the circular inlet's approach from the table.
+    approach = m.cylinder(
+        "Fan inlet approach", m.FAN_XY, m.INLET_RADIUS,
+        -m.TPU_FOOT_CLEARANCE - 0.1, -0.01,
+    )
+    clear(approach, feet, "under-tray fan approach")
+    bpy.data.objects.remove(approach, do_unlink=True)
+    for xy in m.CASE_SCREWS:
+        driver = m.cylinder("Case screw driver", xy, 3.5, -30, 0)
+        clear(driver, feet, "case screw access with glued feet")
+        bpy.data.objects.remove(driver, do_unlink=True)
+
+    # Budget both compression and a completely squeezed-out adhesive layer.
+    # Area is a geometric screen for extra table restriction, not a P-Q test.
+    loaded_gap = (
+        m.TPU_FOOT_CLEARANCE - m.TPU_FOOT_COMPRESSION_ALLOWANCE - m.TPU_FOOT_GLUE_GAP
+    )
+    gross_inlet_area = math.pi * m.INLET_RADIUS**2
+    approach_area = math.tau * m.INLET_RADIUS * loaded_gap
+    assert loaded_gap >= 20.79, "Insufficient loaded clearance budget"
+    assert approach_area >= 2 * gross_inlet_area - 0.01, "Table approach area too small"
+    print(f"TPU feet: 22 mm nominal gap, {loaded_gap:.1f} mm budgeted minimum, "
+          f"{approach_area:.0f} mm² radial approach area")
+
+
 def check_electronics(parts, shell):
     board = m.box(
         "Inverted P3768 PCB", *m.BOARD_XY, m.STAND_TOP + 0.025, m.BOARD_Z + 0.025
@@ -428,9 +488,14 @@ def check_electronics(parts, shell):
         )
         slot_x = (min(x for x, _ in poly) + max(x for x, _ in poly)) / 2
         for x, y in poly:
-            point = (slot_x + 0.98 * (x - slot_x), fy + 0.98 * (y - fy), -7.6)
+            point = (
+                slot_x + 0.98 * (x - slot_x), fy + 0.98 * (y - fy),
+                -m.TPU_FOOT_CLEARANCE + 0.1,
+            )
             if (
-                shell["base"].ray_cast(point, (0, 0, 1), m.COOLER_BOTTOM + 7.6)[0]
+                shell["base"].ray_cast(
+                    point, (0, 0, 1), m.COOLER_BOTTOM - point[2]
+                )[0]
                 is not None
             ):
                 raise ValueError("Obstructed bottom inlet")
@@ -1039,6 +1104,7 @@ def main():
     check_shell_walls(parts)
     check_cameras(parts, shell)
     check_lens_seals(parts, shell)
+    check_tpu_feet(parts, shell)
     check_electronics(parts, shell)
     check_worm_drive(parts, shell)
     with zipfile.ZipFile(m.GENERATED / "hockeymon_sports_camera.3mf") as archive:
@@ -1056,10 +1122,10 @@ def main():
             for node in (obj, obj.find("part")):
                 slot = int(node.find("metadata[@key='extruder']").get("value"))
                 assert types[slot - 1] == (
-                    "TPU" if name.endswith("tpu_boot") else "PETG"
+                    "TPU" if name.endswith(("tpu_boot", "tpu_foot")) else "PETG"
                 )
     print(
-        "Verified 16 parts on four material-specific plates, front worm drive and keyed spindle installation, bottom fan inlet and side exhaust, support-free band bores, mixed materials, TPU flange seating, focus and field clearance, populated board installation, camera and foot bolt access, both intact camera removal paths, direct brass-wheel sector engagement and travel stops, "
+        "Verified 20 parts on four material-specific plates, four glue-in TPU feet and intact socket floors, front worm drive and keyed spindle installation, bottom fan inlet and side exhaust, support-free band bores, mixed materials, TPU flange seating, focus and field clearance, populated board installation, camera and foot bolt access, both intact camera removal paths, direct brass-wheel sector engagement and travel stops, "
         "insert pockets, boss walls and screw depth at every M3 pilot, P3768 connectors and underboard airflow, reinforced backplate tracks, tray and lid locating channels and six 40 mm through screws"
     )
 

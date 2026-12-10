@@ -123,8 +123,6 @@ def show_hardware():
         )
         color(blade, METAL)
     color(model.cylinder("Fan hub", model.FAN_XY, 5.7, low, low + 0.15), DARK)
-    for xy in model.FEET:
-        color(model.cylinder("8 mm rubber foot", xy, 7, -7.65, 0.35), DARK)
     for name, depth, points in model.PORT_PROFILES:
         loop = model.port_profile(points)
         face = model.BOARD_REAR + depth
@@ -342,7 +340,7 @@ def main():
         "adjustable_camera_carrier": DARK,
     }
     for name, obj in parts.items():
-        color(obj, shades.get(name, ACCENT))
+        color(obj, DARK if name in model.TPU_FOOT_PARTS else shades.get(name, ACCENT))
     parts["worm_shaft_reference"].hide_render = True
     drive = model.drive_hardware()
     for name, obj in drive.items():
