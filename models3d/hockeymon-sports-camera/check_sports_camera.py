@@ -1170,10 +1170,52 @@ def check_mount_and_m3(parts):
             bpy.data.objects.remove(gauge, do_unlink=True)
 
 
+def check_lid_branding(parts):
+    """Every yellow island is flush, backed by the roof, and clear of the hatch."""
+    logo = parts['lid_logo_inlay']
+    points = [logo.matrix_world @ v.co for v in logo.data.vertices]
+    assert abs(min(p.z for p in points) - 53.2) < 0.001
+    assert abs(max(p.z for p in points) - 54.0) < 0.001
+    assert min(p.y for p in points) > -40, 'Artwork crowds the service hatch'
+    assert max(abs(p.x) for p in points) < 65
+    assert max(p.y for p in points) < 55
+    roof = tree(parts['lid'])
+    logo.data.calc_loop_triangles()
+    samples = 0
+    for triangle in logo.data.loop_triangles:
+        vertices = [points[i] for i in triangle.vertices]
+        if not all(abs(v.z - 53.2) < 0.001 for v in vertices):
+            continue
+        center = sum(vertices, Vector()) / 3
+        outer = surface(roof, (center.x, center.y, 55), (0, 0, -1))
+        inner = surface(roof, (center.x, center.y, 49), (0, 0, 1))
+        assert abs(outer.z - center.z) < 0.001, 'Inlay floats or intersects lid'
+        assert outer.z - inner.z > 3.69, 'Inlay leaves insufficient roof backing'
+        samples += 1
+    assert samples > 100, 'No printable lettering / hockey artwork'
+    # Both STLs must use the same print frame; independent centering silently
+    # moves the asymmetric artwork out of its matching pocket.
+    rotation = Matrix.Rotation(math.pi, 4, 'X')
+    lid_points = [rotation @ v.co for v in parts['lid'].data.vertices]
+    origin = Vector((*(sum((min(v[a] for v in lid_points), max(v[a] for v in lid_points))) / 2
+                       for a in (0, 1)), min(v.z for v in lid_points)))
+    vertices, _ = stl_payload(m.GENERATED / 'lid_logo_inlay.stl')
+    index = KDTree(len(vertices))
+    for i, point in enumerate(vertices):
+        index.insert(point, i)
+    index.balance()
+    assert all(index.find(rotation @ point - origin)[2] < 0.0005 for point in points), (
+        'Lid and artwork exports do not share their installed alignment'
+    )
+    clear(logo, {'hatch': tree(parts['access_hatch'])}, 'lid branding')
+    print(f'Verified flush yellow artwork: {samples} bonded faces, 3.7 mm roof backing, shared STL frame')
+
+
 def main():
     validate_print_project(
         m.GENERATED / "hockeymon_sports_camera.3mf",
-        [m.GENERATED / f"{name}.stl" for name in m.PARTS],
+        [m.GENERATED / f"{name}.stl" for name in m.PRINT_PARTS],
+        inlays=m.lid_inlays(m.GENERATED),
         plates=m.PRINT_PLATES,
     )
     validate_print_project(
@@ -1199,6 +1241,7 @@ def main():
         "lid seating",
         0.025,
     )
+    check_lid_branding(parts)
     check_band_seats(shell)
     check_case_screws(shell)
     check_post_outer_skin(parts)
@@ -1221,22 +1264,26 @@ def main():
         assert project["printer_variant"] == "0.4" and project["nozzle_diameter"] == ["0.4"]
         assert project["printable_area"] == ["0x0", "256x0", "256x256", "0x256"]
         assert project["bed_exclude_area"] == ["0x0", "18x0", "18x28", "0x28"]
-        assert project["filament_settings_id"] == ["Bambu PETG HF @BBL P1S 0.4 nozzle", "Generic TPU"]
+        assert project["filament_settings_id"] == ["Bambu PETG HF @BBL P1S 0.4 nozzle"] * 3 + ["Generic TPU"]
         assert project["print_settings_id"] == "0.20mm Standard @BBL X1C"
         assert project["layer_height"] == "0.2" and project["wall_loops"] == "2"
         assert project["sparse_infill_density"] == "15%"
         assert project["filament_max_volumetric_speed"][0] == "21"
         assert project["slow_down_layer_time"][0] == "10"
-        assert project["filament_density"] == ["1.28", "1.24"]
+        assert project["filament_density"] == ["1.28"] * 3 + ["1.24"]
         assert project["nozzle_temperature"][0] == "245"
         assert project["enable_support"] == "1" and project["support_type"] == "normal(auto)"
         assert project["support_filament"] == project["support_interface_filament"] == "0"
         assert "machine: P1S-0.4" in project["machine_start_gcode"]
         with zipfile.ZipFile(m.GENERATED / "purchased_drive_fit_references.3mf") as references:
             assert json.loads(references.read("Metadata/project_settings.config")) == project
-        assert project["filament_diameter"] == ["1.75", "1.75"]
+        assert project["filament_diameter"] == ["1.75"] * 4
+        assert project["filament_colour"] == list(m.FILAMENT_COLORS)
+        assert project["filament_max_volumetric_speed"] == ["21"] * 3 + ["3.2"]
+        assert project["nozzle_temperature"] == ["245"] * 3 + ["240"]
+        assert len(project["flush_volumes_matrix"]) == 16
         types = project["filament_type"]
-        for obj, name in zip(settings.findall("object"), m.PARTS, strict=True):
+        for obj, name in zip(settings.findall("object"), m.PRINT_PARTS, strict=True):
             if name in ("yaw_retainer", "pinion_shaft"):
                 assert obj.find("metadata[@key='wall_loops']").get("value") == "4"
                 assert obj.find("metadata[@key='sparse_infill_density']").get("value") == "100%"
@@ -1244,8 +1291,11 @@ def main():
                 assert obj.find("metadata[@key='brim_type']").get("value") == "outer_only"
                 assert obj.find("metadata[@key='brim_width']").get("value") == "6"
                 assert obj.find("metadata[@key='enable_support']").get("value") == "0"
-            for node in (obj, obj.find("part")):
+            assert int(obj.find("metadata[@key='extruder']").get("value")) == m.filament_slot(name)
+            for node in obj.findall("part"):
                 slot = int(node.find("metadata[@key='extruder']").get("value"))
+                part_name = Path(node.find("metadata[@key='source_file']").get("value")).stem
+                assert slot == m.filament_slot(part_name)
                 assert types[slot - 1] == (
                     "TPU" if name.endswith("tpu_boot") else "PETG"
                 )

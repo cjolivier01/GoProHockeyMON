@@ -10,8 +10,8 @@ from mathutils import Matrix, Vector
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import hockeymon_sports_camera_blender as model
 
-SHELL = (0.79, 0.83, 0.85, 1)
-BAND = (0.09, 0.115, 0.14, 1)
+SHELL = (0.48, 0.24, 0.72, 1)
+BAND = (0.035, 0.035, 0.035, 1)
 TEAL = (0.055, 0.47, 0.52, 1)
 ACCENT = (0.89, 0.31, 0.09, 1)
 PCB = (0.06, 0.32, 0.24, 1)
@@ -290,6 +290,8 @@ def render(path, eye, focus, scale, annotate=None, *, clip_end=1000, background=
     camera.rotation_euler = (
         (Vector(focus) - camera.location).to_track_quat("-Z", "Y").to_euler()
     )
+    if path.name == "lid_branding.png":
+        camera.rotation_euler = (0, 0, math.pi)
     camera.data.type = "ORTHO"
     camera.data.ortho_scale = scale
     camera.data.clip_end = clip_end
@@ -474,23 +476,7 @@ def render_print_details(parts):
 
 def main():
     parts = model.build_assembly()
-    shades = {
-        "base": SHELL,
-        "lid": SHELL,
-        "middle_band": BAND,
-        "io_plate": BAND,
-        "access_hatch": TEAL,
-        "front_knob": TEAL,
-        "idler_cap": DARK,
-        "fixed_camera_carrier": DARK,
-        "fixed_lens_housing": DARK,
-        "adjustable_lens_housing": DARK,
-        "fixed_tpu_boot": (0.17, 0.21, 0.24, 1),
-        "adjustable_tpu_boot": (0.17, 0.21, 0.24, 1),
-        "adjustable_camera_carrier": DARK,
-    }
-    for name, obj in parts.items():
-        color(obj, shades.get(name, ACCENT))
+    # The assembly uses the same per-part colors as the print project.
     drive = model.scene_drive_hardware()
     for name, obj in drive.items():
         color(
@@ -506,9 +492,11 @@ def main():
     show_hardware()
     model.GENERATED.mkdir(exist_ok=True)
     render(model.GENERATED / "assembly_closed.png", (95, -270, 127), (0, -8, 21), 274)
+    render(model.GENERATED / "lid_branding.png", (0, -5, 340), (0, -5, 20), 300)
     render(model.GENERATED / "rear_io.png", (-40, 272, 82), (-8, 21, 23), 258)
     render(model.GENERATED / "bottom_intake.png", (-115, -240, -176), (-8, -7, 14), 264)
     parts["lid"].hide_render = True
+    parts["lid_logo_inlay"].hide_render = True
     parts["access_hatch"].hide_render = True
     render(model.GENERATED / "assembly_open.png", (0, 72, 316), (0, -8, 20), 268)
     # Exploded service view. Keep the assembled module on its removable foot.

@@ -52,6 +52,33 @@ class PrintProjectTests(unittest.TestCase):
                     export_print_project(path, parts, tpu_parts=['boot'], plates=bad_layout)
                 self.assertEqual(path.read_bytes(), original)
 
+    def test_flush_inlay_keeps_parent_coordinates(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            shell = write_tetra(root / 'lid.stl', 80, 60)
+            inlay = write_tetra(root / 'logo.stl', 30, 20)
+            attachments = {'lid': ((inlay, 3),)}
+            project = export_print_project(root / 'inlay.3mf', [shell], inlays=attachments)
+            validate_print_project(project, [shell], inlays=attachments)
+            with zipfile.ZipFile(project) as archive:
+                members = {name: archive.read(name) for name in archive.namelist()}
+            profile = json.loads(members['Metadata/project_settings.config'])
+            self.assertEqual(len(profile['filament_colour']), 3)
+            self.assertEqual(len(profile['flush_volumes_matrix']), 9)
+            model = ET.fromstring(members['3D/3dmodel.model'])
+            components = model.find(tag('resources')).find(tag('object')).find(tag('components'))
+            self.assertEqual(len(components), 2)
+            components[1].set('transform', '1 0 0 0 1 0 0 0 1 5 0 0')
+            members['3D/3dmodel.model'] = ET.tostring(model)
+            with zipfile.ZipFile(project, 'w') as archive:
+                for name, data in members.items():
+                    archive.writestr(name, data)
+            with self.assertRaises(AssertionError):
+                validate_print_project(project, [shell], inlays=attachments)
+            write_tetra(inlay, 90, 20)
+            with self.assertRaisesRegex(ValueError, 'within parent bounds'):
+                export_print_project(project, [shell], inlays=attachments)
+
     def test_explicit_parts_on_separate_beds(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

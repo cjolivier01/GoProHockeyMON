@@ -51,7 +51,8 @@ from hockeymom_cam_case_blender import (
     polygon_prism_z,
 )
 from p3768_rear_io import PORT_PROFILES
-from print_3mf import PrintPlate, export_print_project, stl_payload
+from print_3mf import PrintPlate, export_print_project, stl_payload, validate_print_project
+from lid_branding import build_lid_inlay, INLAY_DEPTH
 
 FLOOR = 3.4
 WALL = 3.2
@@ -193,12 +194,30 @@ PARTS = (
     "adjustable_tpu_boot",
     "worm_shaft_reference",
     "pinion_shaft",
+    "lid_logo_inlay",
 )
+PRINT_PARTS = PARTS[:-1]
+
+# Slots 1–3 are PETG-HF; the flexible boots retain their own TPU profile.
+FILAMENT_COLORS = ("#7A3DB8", "#161616", "#FFE100", "#2850E0")
+
+
+def filament_slot(name):
+    if name == "lid_logo_inlay":
+        return 3
+    if name.endswith("tpu_boot"):
+        return 4
+    return 1 if name in ("base", "lid", "access_hatch") else 2
+
+
+def lid_inlays(directory):
+    return {"lid": ((directory / "lid_logo_inlay.stl", 3),)}
+
 
 PRINT_PLATES = (
-    PrintPlate("PETG base only", (("base",),), 13),
-    PrintPlate("PETG middle sleeve only", (("middle_band",),), 24),
-    PrintPlate("PETG lid only", (("lid",),), 13),
+    PrintPlate("Purple PETG-HF base", (("base",),), 13),
+    PrintPlate("Black PETG-HF middle sleeve", (("middle_band",),), 24),
+    PrintPlate("Purple PETG-HF lid with yellow inlay", (("lid",),), 13),
     PrintPlate(
         "PETG camera mounts and hardware",
         (
@@ -1583,18 +1602,26 @@ def build_assembly():
         worm_axis_cylinder("REFERENCE ONLY - replace with steel shaft", 2, SHAFT_FRONT, SHAFT_BACK),
         build_pinion_shaft(),
     )
-    for obj, name in zip(parts, PARTS):
+    parts += (build_lid_inlay(parts[2], TOP, cut, fuse),)
+    for obj, name in zip(parts, PARTS, strict=True):
         obj.name = name.replace("_", " ").title()
+        rgb = FILAMENT_COLORS[filament_slot(name) - 1].lstrip('#')
+        rgba = tuple(int(rgb[i:i+2], 16) / 255 for i in (0, 2, 4)) + (1,)
+        material = bpy.data.materials.get(rgb) or bpy.data.materials.new(rgb)
+        material.diffuse_color = rgba
+        obj.data.materials.clear()
+        obj.data.materials.append(material)
+        obj.color = rgba
     parts = dict(zip(PARTS, parts))
     add_scene_drive_hardware(parts)
     return parts
 
 
-def export_stl(obj, path, orientation):
+def export_stl(obj, path, orientation, frame=None):
     world = obj.matrix_world.copy()
     try:
         obj.matrix_world = orientation
-        points = [orientation @ vertex.co for vertex in obj.data.vertices]
+        points = [orientation @ vertex.co for vertex in (frame or obj).data.vertices]
         center = [
             sum((min(p[i] for p in points), max(p[i] for p in points))) / 2
             for i in (0, 1)
@@ -1610,7 +1637,7 @@ def export_stl(obj, path, orientation):
         obj.matrix_world = world
 
 
-def validate_printable(obj, path):
+def validate_printable(obj, path, *, allow_islands=False):
     bm = bmesh.new()
     bm.from_mesh(obj.data)
     try:
@@ -1640,7 +1667,7 @@ def validate_printable(obj, path):
         for node in neighbors[pending.pop()] - connected:
             connected.add(node)
             pending.append(node)
-    if len(connected) != len(vertices):
+    if not allow_islands and len(connected) != len(vertices):
         raise ValueError(f"Exported mesh contains disconnected pieces: {path.name}")
 
 
@@ -1654,6 +1681,10 @@ def configure_print_project(project):
     settings = ET.fromstring(members["Metadata/model_settings.config"])
     for obj in settings.findall("object"):
         name = obj.find("metadata[@key='name']").get("value")
+        obj.find("metadata[@key='extruder']").set('value', str(filament_slot(name.replace(' ', '_'))))
+        for part in obj.findall('part'):
+            source = part.find("metadata[@key='source_file']").get('value')
+            part.find("metadata[@key='extruder']").set('value', str(filament_slot(Path(source).stem)))
         if name in ("yaw retainer", "pinion shaft"):
             for key, value in (("wall_loops", "4"), ("sparse_infill_density", "100%")):
                 ET.SubElement(obj, "metadata", {"key": key, "value": value})
@@ -1679,18 +1710,20 @@ def export_project(parts, directory=GENERATED):
                 else -math.pi / 2
                 if name == "io_plate" or name.endswith(("tpu_boot", "lens_housing"))
                 else math.pi
-                if name in ("lid", "access_hatch", "idler_cap")
+                if name in ("lid", "lid_logo_inlay", "access_hatch", "idler_cap")
                 else 0
             )
             path = stage / f"{name}.stl"
             # Pinion flat faces +X in the assembly; rotate it onto the bed.
             axis = "Y" if name == "pinion_shaft" else "X"
-            export_stl(obj, path, Matrix.Rotation(angle, 4, axis))
-            validate_printable(obj, path)
+            export_stl(obj, path, Matrix.Rotation(angle, 4, axis),
+                       frame=parts['lid'] if name == 'lid_logo_inlay' else None)
+            validate_printable(obj, path, allow_islands=name == 'lid_logo_inlay')
             stls.append(path)
         project = export_print_project(
             stage / "hockeymon_sports_camera.3mf",
-            stls,
+            [p for p in stls if p.stem in PRINT_PARTS],
+            inlays=lid_inlays(stage),
             bed_size=(256, 256),
             bambu_printer_model="Bambu Lab P1S",
             excluded_corner=(18, 28),
@@ -1699,6 +1732,8 @@ def export_project(parts, directory=GENERATED):
             plates=PRINT_PLATES,
         )
         configure_print_project(project)
+        validate_print_project(project, [p for p in stls if p.stem in PRINT_PARTS],
+                               plates=PRINT_PLATES, inlays=lid_inlays(stage))
         hardware = scene_drive_hardware()
         reference_stls = []
         for name, key, angle in DRIVE_REFERENCES:
