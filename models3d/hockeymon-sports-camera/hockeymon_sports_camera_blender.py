@@ -2,6 +2,8 @@
 
 import math
 import sys
+import zipfile
+from xml.etree import ElementTree as ET
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -66,9 +68,10 @@ BAND_SETBACK = 1.0
 M3_INSERT_LENGTH = 8.0
 # The shortest insert on the bench. Nothing may ask for less than this.
 M3_SHORT_INSERT_LENGTH = 5.0
-# The fixed camera carrier has 10 mm under its head, so it keeps the longer
+# The fixed camera carrier has 10.4 mm of depth under its bare head, so it keeps the longer
 # screw it has on master: an M3 x 8 would bite only 2.7 mm there.
 FIXED_CARRIER_SCREW_LENGTH = 10.0
+FIXED_CARRIER_PILOT_DEPTH = 5.6
 # The idler bridge and the battery bar stand on 16 mm pilots, cut that deep
 # so a longer screw could be used. Use it: an M3 x 8 bites 3.1 and 3.5 mm
 # there, well under the 1.5 x diameter the rest of the case holds to.
@@ -149,6 +152,9 @@ BOARD_XY = (BOARD_RIGHT - 100, BOARD_RIGHT, BOARD_REAR - 79, BOARD_REAR)
 # Inverted P3768. BOARD_Z denotes its original underside (the upper PCB face).
 BOARD_Z = 37.4
 STAND_TOP = BOARD_Z - 1.57
+BOARD_INSERT_LENGTH = 5.0
+BOARD_PILOT_DEPTH = 7.2
+BOARD_SCREW_LENGTH = 8.0
 BOARD_HOLES = tuple(
     (BOARD_XY[0] + x, BOARD_REAR - y) for x in (4.0, 90.0) for y in (17.0, 75.0)
 )
@@ -180,6 +186,7 @@ PARTS = (
     "access_hatch",
     "io_plate",
     "yaw_turntable",
+    "yaw_retainer",
     "idler_cap",
     "front_knob",
     "fixed_camera_carrier",
@@ -210,7 +217,7 @@ PRINT_PLATES = (
         "PETG middle band and hardware",
         (
             ("middle_band",),
-            ("battery_bar", "front_knob", "worm_shaft_reference"),
+            ("battery_bar", "front_knob", "worm_shaft_reference", "yaw_retainer"),
         ),
         24,
     ),
@@ -615,9 +622,9 @@ def build_base():
         base,
         polygon_prism_z("Interior", inset(body, WALL + 1.4), FLOOR, LOWER_SEAM + 1),
     )
-    receiver(base, "Fixed carrier pivot", CAMERA_PIVOTS[0], 5.5, FOOT_BOTTOM, M3_INSERT_PILOT, 5.2)
+    receiver(base, "Fixed carrier pivot", CAMERA_PIVOTS[0], 5.5, FOOT_BOTTOM, M3_INSERT_PILOT, FIXED_CARRIER_PILOT_DEPTH)
     clamp = camera_transform(0) @ Vector((0, CLAMP_RADIUS, 0))
-    receiver(base, "Fixed carrier clamp", clamp.xy, 4.5, FOOT_BOTTOM, M3_INSERT_PILOT, 5.2)
+    receiver(base, "Fixed carrier clamp", clamp.xy, 4.5, FOOT_BOTTOM, M3_INSERT_PILOT, FIXED_CARRIER_PILOT_DEPTH)
     # The +X station appears on the left when the lenses face up in plan.
     # Sink the floor the two cartridge bolt tips sweep over, then stand the
     # thrust land back up in it. A full M3 x 8 clears the tray by 1.6 mm at
@@ -666,7 +673,7 @@ def build_base():
     for xy in BOARD_HOLES:
         # Component-side keepouts near the fan header restrict the tip.
         fuse(base, cylinder("P3768 standoff foot", xy, 4.1, FLOOR - 0.2, STAND_TOP - 8))
-        receiver(base, "P3768 standoff", xy, 3.1, STAND_TOP, 3.5, 6.2)
+        receiver(base, "P3768 standoff", xy, 3.1, STAND_TOP, 3.5, BOARD_PILOT_DEPTH)
     x0, x1, y0, y1, _, _ = PACK
     for x in (x0 + 8, x1 - 8):
         fuse(
@@ -1057,23 +1064,20 @@ SECTOR_BACKLASH = 0.12
 # leaves room for a printed tooth that comes out thick. With the taller
 # tooth above it costs 0.18 degrees of total yaw backlash.
 SECTOR_MESH_BACKOFF = 0.60
-# The stage pivot is one of the three M3 pilots too short for an 8 mm
-# insert. The camera board runs 3.8 mm behind the yaw axis from 8.9 mm up,
-# so the post can only stand far enough proud of the turntable for the
-# washer to seat on it. That leaves 7 mm down to the sealed tray underside.
-# Stand the post 0.1 mm proud of the turntable so the retaining washer
-# bottoms on it and sets the axial play, instead of pinching the stage
-# against the tray when the screw is tightened.
+# The fixed post carries a separate stepped cap. Its broad lip retains the
+# turntable below the PCB; its narrow neck raises a normal M3 washer and
+# an 8 mm screw into the open space behind the PCB. The cap seats on the
+# post, not the turntable, leaving 0.10 mm axial running clearance.
 PIVOT_POST_TOP = FOOT_BOTTOM + 0.10
 PIVOT_PILOT_DEPTH = 5.65
-# The envelope reserved for the retaining washer. The camera board's lower
-# edge is 1.8 mm above the post, so this is the ceiling, and the screw is
-# sized against it. Anything thinner only gains engagement.
-PIVOT_WASHER_THICKNESS = 1.6
-# A washer whose hole clears an M3 head lets the screw pull straight
-# through. The common 12 mm washers are M6 parts with a 6.4 mm bore.
-PIVOT_WASHER_BORE = 4.3
-M3_PIVOT_SCREW_LENGTH = 6.0
+PIVOT_RETAINER_RADIUS = 6.0
+PIVOT_RETAINER_LIP_TOP = 8.5
+PIVOT_RETAINER_TOP = 9.6
+PIVOT_RETAINER_NECK_RADIUS = 3.2
+PIVOT_WASHER_THICKNESS = WASHER_THICKNESS
+PIVOT_WASHER_BORE = 3.2
+PIVOT_WASHER_RADIUS = 3.5
+M3_PIVOT_SCREW_LENGTH = 8.0
 PORT_FACE = -102.4
 KNOB_BACK = PORT_FACE - 0.85
 KNOB_FRONT = KNOB_BACK - 7.0
@@ -1357,6 +1361,21 @@ def build_turntable():
     return stage
 
 
+def build_yaw_retainer():
+    """Stationary cap: wide retaining lip, tapered neck, ordinary M3 hardware."""
+    cap = cylinder("Turntable retaining lip", (0, 0), PIVOT_RETAINER_RADIUS,
+                   PIVOT_POST_TOP, PIVOT_RETAINER_LIP_TOP, sides=72)
+    fuse(cap, loft("Retainer neck", [
+        (ring((0, 0), 3.85), PIVOT_RETAINER_LIP_TOP - 0.1),
+        (ring((0, 0), PIVOT_RETAINER_NECK_RADIUS), 9.15),
+        (ring((0, 0), PIVOT_RETAINER_NECK_RADIUS), PIVOT_RETAINER_TOP),
+    ]))
+    cut(cap, cylinder("Retainer screw clearance", (0, 0), M3_CLEARANCE / 2,
+                      PIVOT_POST_TOP - 0.5, PIVOT_RETAINER_TOP + 0.5))
+    cap.matrix_world = camera_transform(1)
+    return cap
+
+
 def build_carrier(index):
     carrier = cross_section(
         "Camera frame",
@@ -1503,6 +1522,7 @@ def build_assembly():
         build_hatch(),
         build_io_plate(),
         build_turntable(),
+        build_yaw_retainer(),
         build_idler_cap(),
         build_front_knob(),
         build_carrier(0),
@@ -1602,6 +1622,19 @@ def export_project(parts, directory=GENERATED):
             tpu_parts=[name for name in parts if name.endswith("tpu_boot")],
             plates=PRINT_PLATES,
         )
+        # The small load-bearing cap should not inherit a sparse infill
+        # preset. Keep this override with the generated print project.
+        with zipfile.ZipFile(project) as archive:
+            members = {info.filename: archive.read(info) for info in archive.infolist()}
+        settings = ET.fromstring(members["Metadata/model_settings.config"])
+        for obj in settings.findall("object"):
+            if obj.find("metadata[@key='name']").get("value") == "yaw retainer":
+                for key, value in (("wall_loops", "4"), ("sparse_infill_density", "100%")):
+                    ET.SubElement(obj, "metadata", {"key": key, "value": value})
+        members["Metadata/model_settings.config"] = ET.tostring(settings, encoding="utf-8")
+        with zipfile.ZipFile(project, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+            for name, data in members.items():
+                archive.writestr(name, data)
         set_aside_slicer_save(directory / project.name)
         for path in (*stls, project):
             path.replace(directory / path.name)

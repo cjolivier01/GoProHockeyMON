@@ -246,15 +246,13 @@ def check_cameras(parts, shell):
     )
     bank_tree = {"battery": tree(bank)}
     washer = m.cylinder(
-        "Wide pivot washer",
+        "M3 pivot washer",
         m.CAMERA_PIVOTS[1],
-        6.0,
-        m.PIVOT_POST_TOP + 0.015,
-        m.PIVOT_POST_TOP + m.PIVOT_WASHER_THICKNESS,
+        m.PIVOT_WASHER_RADIUS,
+        m.PIVOT_RETAINER_TOP + 0.015,
+        m.PIVOT_RETAINER_TOP + m.PIVOT_WASHER_THICKNESS,
     )
-    # The retaining washer lives in the 1.8 mm between the post top and the
-    # board's lower edge. Yaw only spins the board about Z, so its height
-    # never changes and one test covers the sweep.
+    retainer = parts["yaw_retainer"]
     pcb.matrix_world = m.camera_transform(1)
     clear(washer, {"PCB": tree(pcb)}, "pivot washer under the board")
     lower = {name: shell[name] for name in ("base", "middle_band")}
@@ -286,10 +284,13 @@ def check_cameras(parts, shell):
                 )
                 clear(
                     carrier,
-                    {"stage": tree(stage), "pivot washer": tree(washer)},
+                    {"stage": tree(stage), "pivot washer": tree(washer),
+                     "pivot retainer": tree(retainer)},
                     "carrier on stage",
                     0.025,
                 )
+                clear(retainer, {"PCB": tree(pcb), "stage": tree(stage)},
+                      "stationary retainer clears the rotating assembly")
             origin = pose @ Vector((0, m.LENS_FACE_Y + 3, m.CAMERA_Z))
             for h, v, ray in camera_field_rays(pose):
                 if any(
@@ -888,9 +889,8 @@ def check_m3_screw_length(parts):
 
     The gauge starts at the bare bearing face of the head and takes no
     credit for the washer that would lift it, so each site keeps a real
-    margin. Two sites are measured from the washer instead, because there
-    the washer is what makes the length fit: the stage pivot, and the fixed
-    carrier, whose 10 mm screw lands exactly on the pilot floor without it.
+    margin. The pivot and fixed carrier include their specified washers.
+    Extend every shank by 0.30 mm to check bottom clearance as well.
     """
     # A washer whose hole clears an M3 head cannot retain one.
     assert m.PIVOT_WASHER_BORE < 5.5, "An M3 head pulls through the pivot washer"
@@ -903,8 +903,6 @@ def check_m3_screw_length(parts):
     sites = (
         ("idler bridge post", m.IDLER_POSTS, m.CAP_BOTTOM + 4.4, -1, None, m.LONG_SCREW_LENGTH),
         (
-            # The one site whose washer has to count: 10 mm of screw into
-            # 10.00 mm of depth lands exactly on the floor without it.
             "fixed carrier mount",
             (m.CAMERA_PIVOTS[0], tuple(clamp)),
             m.FOOT_BOTTOM + 4.8 + m.WASHER_THICKNESS,
@@ -925,7 +923,7 @@ def check_m3_screw_length(parts):
         (
             "stage pivot",
             (m.CAMERA_PIVOTS[1],),
-            m.PIVOT_POST_TOP + m.PIVOT_WASHER_THICKNESS,
+            m.PIVOT_RETAINER_TOP + m.PIVOT_WASHER_THICKNESS,
             -1,
             None,
             m.M3_PIVOT_SCREW_LENGTH,
@@ -933,36 +931,102 @@ def check_m3_screw_length(parts):
     )
     volumes = {name: tree(obj) for name, obj in parts.items()}
     for label, points, head, direction, pose, length in sites:
+        assert length in (8, 10, 12, 16, 20, 40), (
+            f"{label} requires an unavailable/short M3 screw: {length:g} mm"
+        )
         for xy in points:
             gauge = m.cylinder(
                 f"M3 x {length:g} shank",
                 xy,
                 1.6,
-                *sorted((head, head + direction * length)),
+                *sorted((head, head + direction * (length + 0.30))),
             )
             if pose is not None:
                 gauge.matrix_world = pose
             clear(gauge, volumes, f"{label} M3 x {length:g} seating")
             bpy.data.objects.remove(gauge, do_unlink=True)
-    # The retaining washer and head own the space above the yaw axis. Growing
-    # either the post or the turntable hub into it would foul the board.
+    # Both common M3 socket heads and button heads fit above the stepped cap.
     for name, radius, low, high in (
         (
             "Pivot washer",
-            6.1,
-            m.PIVOT_POST_TOP + 0.05,
-            m.PIVOT_POST_TOP + m.PIVOT_WASHER_THICKNESS + 0.1,
+            m.PIVOT_WASHER_RADIUS,
+            m.PIVOT_RETAINER_TOP + 0.05,
+            m.PIVOT_RETAINER_TOP + m.PIVOT_WASHER_THICKNESS + 0.1,
         ),
         (
             "Pivot screw head",
             2.9,
-            m.PIVOT_POST_TOP + m.PIVOT_WASHER_THICKNESS + 0.1,
-            m.PIVOT_POST_TOP + m.PIVOT_WASHER_THICKNESS + 3.2,
+            m.PIVOT_RETAINER_TOP + m.PIVOT_WASHER_THICKNESS + 0.1,
+            m.PIVOT_RETAINER_TOP + m.PIVOT_WASHER_THICKNESS + 3.2,
         ),
     ):
         gauge = m.cylinder(name, m.CAMERA_PIVOTS[1], radius, low, high)
         clear(gauge, volumes, "stage pivot retention")
         bpy.data.objects.remove(gauge, do_unlink=True)
+
+
+def check_yaw_retention(parts):
+    """Prove the cap clamps the post, captures the stage, and clears the PCB."""
+    base = tree(parts["base"])
+    cap = tree(parts["yaw_retainer"])
+    stage = tree(parts["yaw_turntable"])
+    x, y = m.CAMERA_PIVOTS[1]
+    assert m.M3_PIVOT_SCREW_LENGTH == 8.0
+    assert m.PIVOT_WASHER_BORE == 3.2 and m.PIVOT_WASHER_RADIUS == 3.5
+    assert m.PIVOT_WASHER_THICKNESS == 0.5
+    # Measure the actual bearing faces, rather than comparing constants
+    # derived from the same height. The screw clamps this stationary pair.
+    for angle in range(0, 360, 30):
+        a = math.radians(angle)
+        for radius in (2.7, 3.4):
+            px, py = x + radius * math.cos(a), y + radius * math.sin(a)
+            post_top = surface(base, (px, py, 15), (0, 0, -1)).z
+            cap_bottom = surface(cap, (px, py, 6.5), (0, 0, 1)).z
+            assert abs(post_top - cap_bottom) < 0.02, "Retainer does not seat on fixed post"
+        px, py = x + 5.0 * math.cos(a), y + 5.0 * math.sin(a)
+        stage_top = surface(stage, (px, py, 15), (0, 0, -1)).z
+        cap_bottom = surface(cap, (px, py, 6.5), (0, 0, 1)).z
+        cap_top = surface(cap, (px, py, 15), (0, 0, -1)).z
+        assert 0.08 <= cap_bottom - stage_top <= 0.20, "Yaw stage is pinched or loose"
+        assert cap_top - cap_bottom >= 1.35, "Retaining lip is too thin"
+    assert tree(parts["yaw_turntable"], (0, 0, 0.3)).overlap(cap), (
+        "Turntable can lift past its retainer"
+    )
+    # Normal 8 mm screw: 5 mm into the post, with 0.65 mm spare to its floor.
+    floor = surface(base, (x, y, 7), (0, 0, -1)).z
+    tip = m.PIVOT_RETAINER_TOP + m.PIVOT_WASHER_THICKNESS - 8.0
+    assert tip - floor >= 0.60, "Pivot screw bottoms before the cap clamps"
+    assert m.PIVOT_POST_TOP - tip >= 4.9, "Insufficient pivot thread engagement"
+    # Driver access is needed before the populated carrier is installed.
+    driver = m.cylinder("Pivot hex driver", (x, y), 1.5, 13.2, 60)
+    clear(driver, {k: tree(parts[k]) for k in
+                  ("base", "middle_band", "yaw_turntable", "yaw_retainer", "idler_cap")},
+          "pivot tool access before fitting carrier")
+    bpy.data.objects.remove(driver, do_unlink=True)
+
+
+def check_board_fasteners(parts):
+    """The four M2.5 standoffs accept 5 mm inserts and standard 8 mm screws."""
+    import hockeymom_cam_case_blender as original
+
+    base = tree(parts["base"])
+    assert m.BOARD_INSERT_LENGTH == 5.0 and m.BOARD_SCREW_LENGTH == 8.0
+    head = m.BOARD_Z + m.WASHER_THICKNESS
+    tip = head - m.BOARD_SCREW_LENGTH
+    for xy in m.BOARD_HOLES:
+        end = surface(base, (*xy, m.STAND_TOP + 1), (0, 0, -1)).z
+        assert tip - end >= 1.0, "Board screw bottoms in standoff"
+        assert m.STAND_TOP - tip >= 5.5, "Board screw does not reach through 5 mm insert"
+        for label, radius, low, high in (
+            ("M2.5 insert", 1.70, m.STAND_TOP - 4.95, m.STAND_TOP - 0.05),
+            ("M2.5 x 8 screw", 1.35, tip - 0.3, head),
+        ):
+            gauge = m.cylinder(label, xy, radius, low, high)
+            clear(gauge, {"base": base}, label)
+            assert not original.point_inside_closed_bvh(base, Vector((*xy, low))), (
+                f"{label} has no open pocket"
+            )
+            bpy.data.objects.remove(gauge, do_unlink=True)
 
 
 def check_mount_and_m3(parts):
@@ -1035,6 +1099,8 @@ def main():
     check_band_prints_unsupported(parts["middle_band"])
     check_mount_and_m3(parts)
     check_m3_screw_length(parts)
+    check_yaw_retention(parts)
+    check_board_fasteners(parts)
     check_insert_pockets(parts)
     check_shell_walls(parts)
     check_cameras(parts, shell)
@@ -1053,13 +1119,16 @@ def main():
         assert project["filament_diameter"] == ["1.75", "1.75"]
         types = project["filament_type"]
         for obj, name in zip(settings.findall("object"), m.PARTS, strict=True):
+            if name == "yaw_retainer":
+                assert obj.find("metadata[@key='wall_loops']").get("value") == "4"
+                assert obj.find("metadata[@key='sparse_infill_density']").get("value") == "100%"
             for node in (obj, obj.find("part")):
                 slot = int(node.find("metadata[@key='extruder']").get("value"))
                 assert types[slot - 1] == (
                     "TPU" if name.endswith("tpu_boot") else "PETG"
                 )
     print(
-        "Verified 16 parts on four material-specific plates, front worm drive and keyed spindle installation, bottom fan inlet and side exhaust, support-free band bores, mixed materials, TPU flange seating, focus and field clearance, populated board installation, camera and foot bolt access, both intact camera removal paths, direct brass-wheel sector engagement and travel stops, "
+        f"Verified {len(m.PARTS)} parts on four material-specific plates, standard-length screws, stepped yaw retention and 5 mm board inserts, front worm drive and keyed spindle installation, bottom fan inlet and side exhaust, support-free band bores, mixed materials, TPU flange seating, focus and field clearance, populated board installation, camera and foot bolt access, both intact camera removal paths, direct brass-wheel sector engagement and travel stops, "
         "insert pockets, boss walls and screw depth at every M3 pilot, P3768 connectors and underboard airflow, reinforced backplate tracks, tray and lid locating channels and six 40 mm through screws"
     )
 
