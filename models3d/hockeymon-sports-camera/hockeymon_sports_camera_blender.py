@@ -185,41 +185,33 @@ PARTS = (
 )
 
 PRINT_PLATES = (
+    PrintPlate("PETG base only", (("base",),), 13),
+    PrintPlate("PETG middle sleeve only", (("middle_band",),), 24),
+    PrintPlate("PETG lid only", (("lid",),), 13),
     PrintPlate(
-        "PETG tray and camera mounts",
+        "PETG camera mounts and hardware",
         (
-            ("base",),
-            (
-                "io_plate",
-                "fixed_camera_carrier",
-                "adjustable_camera_carrier",
-                "idler_cap",
-            ),
-        ),
-        13,
-    ),
-    PrintPlate(
-        "PETG middle band and hardware",
-        (
-            ("middle_band",),
-            ("front_knob", "worm_shaft_reference", "yaw_retainer"),
-        ),
-        24,
-    ),
-    PrintPlate(
-        "PETG lid and lens housings",
-        (
-            ("lid",),
-            (
-                "access_hatch",
-                "fixed_lens_housing",
-                "adjustable_lens_housing",
-                "yaw_turntable",
-            ),
+            ("io_plate", "access_hatch"),
+            ("fixed_camera_carrier", "adjustable_camera_carrier",
+             "fixed_lens_housing", "adjustable_lens_housing"),
+            ("yaw_turntable", "idler_cap", "front_knob", "yaw_retainer",
+             "worm_shaft_reference"),
         ),
         13,
     ),
     PrintPlate("TPU lens boots", (("fixed_tpu_boot", "adjustable_tpu_boot"),), 24),
+)
+
+# Nominal purchased-hardware surrogates, kept out of the working case project.
+# These are the same meshes used in the assembly's drive-clearance checks.
+DRIVE_REFERENCES = (
+    ("purchased_worm_reference", "worm", math.pi / 2),
+    ("purchased_worm_wheel_reference", "wheel", 0),
+)
+DRIVE_REFERENCE_PLATES = (
+    PrintPlate("REFERENCE ONLY - purchased worm and wheel", (
+        tuple(name for name, _, _ in DRIVE_REFERENCES),
+    ), 20),
 )
 
 
@@ -1197,7 +1189,7 @@ def build_idler_cap():
 
 
 def drive_hardware():
-    """Purchased parts for the assembly checks and illustrations only."""
+    """Nominal purchased parts for checks, illustrations and fit references."""
     mechanism = {
         "worm_center": Vector((WORM_X, WORM_Y - 2.5, 0)),
         "idler_center": Vector((*IDLER_XY, 0)),
@@ -1634,8 +1626,29 @@ def export_project(parts, directory=GENERATED):
         with zipfile.ZipFile(project, "w", compression=zipfile.ZIP_DEFLATED) as archive:
             for name, data in members.items():
                 archive.writestr(name, data)
+        hardware = drive_hardware()
+        reference_stls = []
+        try:
+            for name, key, angle in DRIVE_REFERENCES:
+                path = stage / f"{name}.stl"
+                export_stl(hardware[key], path, Matrix.Rotation(angle, 4, "X"))
+                validate_printable(hardware[key], path)
+                reference_stls.append(path)
+            reference_project = export_print_project(
+                stage / "purchased_drive_fit_references.3mf",
+                reference_stls,
+                bed_size=(256, 256),
+                bambu_printer_model="Bambu Lab P1S",
+                excluded_corner=(18, 28),
+                title="REFERENCE ONLY - nominal purchased worm and wheel fit models",
+                plates=DRIVE_REFERENCE_PLATES,
+            )
+        finally:
+            for obj in hardware.values():
+                bpy.data.objects.remove(obj, do_unlink=True)
         set_aside_slicer_save(directory / project.name)
-        for path in (*stls, project):
+        set_aside_slicer_save(directory / reference_project.name)
+        for path in (*stls, project, *reference_stls, reference_project):
             path.replace(directory / path.name)
         (directory / "battery_bar.stl").unlink(missing_ok=True)
 

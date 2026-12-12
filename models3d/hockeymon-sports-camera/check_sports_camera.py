@@ -10,10 +10,11 @@ from pathlib import Path
 import bpy
 from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
+from mathutils.kdtree import KDTree
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import hockeymon_sports_camera_blender as m
-from print_3mf import validate_print_project
+from print_3mf import stl_payload, validate_print_project
 
 
 def tree(obj, offset=(0, 0, 0)):
@@ -515,8 +516,33 @@ def check_electronics(parts, shell):
             raise ValueError(f"{name} face is recessed or proud by over 0.16 mm")
 
 
+def check_drive_reference_exports(hardware):
+    """Exported fit surrogates must match the meshes used by the motion checks."""
+    for name, key, angle in m.DRIVE_REFERENCES:
+        orientation = Matrix.Rotation(angle, 4, "X")
+        expected = [orientation @ v.co for v in hardware[key].data.vertices]
+        shift = Vector((
+            (min(p.x for p in expected) + max(p.x for p in expected)) / 2,
+            (min(p.y for p in expected) + max(p.y for p in expected)) / 2,
+            min(p.z for p in expected),
+        ))
+        expected = [p - shift for p in expected]
+        exported, _ = stl_payload(m.GENERATED / f"{name}.stl")
+        # Compare both ways so a missing thread or a stale tooth cannot pass
+        # merely because the other mesh contains the surviving vertices.
+        for source, target in ((expected, exported), (exported, expected)):
+            index = KDTree(len(target))
+            for i, point in enumerate(target):
+                index.insert(point, i)
+            index.balance()
+            assert all(index.find(point)[2] < 0.0005 for point in source), (
+                f"{name} export differs from the checked drive geometry"
+            )
+
+
 def check_worm_drive(parts, shell):
     hardware = m.drive_hardware()
+    check_drive_reference_exports(hardware)
     shell_and_cap = {**shell, "idler cap": tree(parts["idler_cap"])}
     for name, obj in hardware.items():
         if name != "shaft_seal":
@@ -1102,6 +1128,14 @@ def main():
         [m.GENERATED / f"{name}.stl" for name in m.PARTS],
         plates=m.PRINT_PLATES,
     )
+    validate_print_project(
+        m.GENERATED / "purchased_drive_fit_references.3mf",
+        [m.GENERATED / f"{name}.stl" for name, _, _ in m.DRIVE_REFERENCES],
+        plates=m.DRIVE_REFERENCE_PLATES,
+    )
+    for name in ("base", "middle_band", "lid"):
+        plate = next(p for p in m.PRINT_PLATES if any(name in row for row in p.rows))
+        assert plate.rows == ((name,),), f"{name} must have its own plate"
     parts = m.build_assembly()
     shell = {
         name: tree(parts[name])
@@ -1149,7 +1183,7 @@ def main():
                     "TPU" if name.endswith("tpu_boot") else "PETG"
                 )
     print(
-        f"Verified {len(m.PARTS)} parts on four material-specific plates, standard-length screws, stepped yaw retention and 5 mm board inserts, front worm drive and keyed spindle installation, bottom fan inlet and side exhaust, support-free band bores, mixed materials, TPU flange seating, focus and field clearance, populated board installation, camera and foot bolt access, both intact camera removal paths, direct brass-wheel sector engagement and travel stops, "
+        f"Verified {len(m.PARTS)} parts on five material-specific plates, dedicated base/sleeve/lid plates, two separately packaged purchased-drive reference exports, standard-length screws, stepped yaw retention and 5 mm board inserts, front worm drive and keyed spindle installation, bottom fan inlet and side exhaust, support-free band bores, mixed materials, TPU flange seating, focus and field clearance, populated board installation, camera and foot bolt access, both intact camera removal paths, direct brass-wheel sector engagement and travel stops, "
         "insert pockets, boss walls and screw depth at every M3 pilot, P3768 connectors and underboard airflow, reinforced backplate tracks, tray and lid locating channels and six 40 mm through screws"
     )
 

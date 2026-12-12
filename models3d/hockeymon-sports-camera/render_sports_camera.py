@@ -323,6 +323,56 @@ def render(path, eye, focus, scale, annotate=None, *, clip_end=1000, background=
     bpy.data.objects.remove(camera, do_unlink=True)
 
 
+def render_drive_mesh(parts, drive):
+    """Unobstructed installed pose of both mating gear pairs."""
+    visible = {parts["yaw_turntable"], drive["worm"], drive["wheel"]}
+    for obj in bpy.context.scene.objects:
+        obj.hide_render = obj not in visible
+    x, y = model.IDLER_XY
+
+    def labels(camera):
+        ink = (0.93, 0.96, 1.0, 1)
+
+        def text(body, u, v, size, align="LEFT"):
+            font = bpy.data.curves.new(body, "FONT")
+            font.body, font.size, font.align_x = body, size, align
+            obj = bpy.data.objects.new(body, font)
+            bpy.context.collection.objects.link(obj)
+            obj.matrix_world = camera.matrix_world @ Matrix.Translation((u, v, -20))
+            color(obj, ink)
+
+        text("PURCHASED WORM / WHEEL / PRINTED SECTOR", -44, 29, 2.3)
+        text("Installed positions; housing and shafts hidden to show both meshes", -44, 25.5, 1.4)
+        for body, u, v, target in (
+            ("Single-start worm / 10 x 20 mm", -44, 15,
+             (model.WORM_X, model.WORM_Y - 4, model.WORM_Z + 4)),
+            ("30-tooth wheel / 16 x 12 mm", -44, -17,
+             (x - 3, y, model.WHEEL_Z + 8)),
+            ("Turntable sector", 44, 15,
+             (x + 10, y + 3, model.SECTOR_TOP)),
+        ):
+            text(body, u, v, 1.6, "LEFT" if u < 0 else "RIGHT")
+            tip = camera.matrix_world.inverted() @ Vector(target)
+            line = bpy.data.curves.new(body + " leader", "CURVE")
+            line.dimensions, line.bevel_depth = "3D", 0.07
+            spline = line.splines.new("POLY")
+            spline.points.add(2)
+            elbow = -19 if u < 0 else 24
+            for p, (px, py) in zip(spline.points, ((u, v - 0.5), (elbow, v - 0.5), tip.xy)):
+                p.co = (px, py, -20, 1)
+            obj = bpy.data.objects.new(line.name, line)
+            bpy.context.collection.objects.link(obj)
+            obj.matrix_world = camera.matrix_world.copy()
+            color(obj, ink)
+        text("1 knob turn = 12 deg wheel = 3.27 deg camera yaw", -44, -25, 1.7)
+        text("Nominal fit references: verify the purchased tooth form on the actual metal pair.",
+             -44, -29, 1.35)
+
+    focus = Vector((x + 9, y, 12))
+    render(model.GENERATED / "drive_mesh.png", focus + Vector((-40, -95, 130)),
+           focus, 94, labels)
+
+
 def render_spindle_section(parts, drive):
     x, y = model.IDLER_XY
     visible = {
@@ -525,6 +575,7 @@ def main():
     focus = pose @ Vector((0, -33, 27))
     eye = focus + pose.to_3x3() @ Vector((120, -61, 66))
     render(model.GENERATED / "lens_boot.png", eye, focus, 114)
+    render_drive_mesh(parts, drive)
     render_spindle_section(parts, drive)
     render_print_details(parts)
     render_yaw_retention(parts)
