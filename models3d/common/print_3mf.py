@@ -240,6 +240,10 @@ def export_print_project(path, stl_paths, bed_size=(250.0, 255.0), *,
                                ('source_file', inlay_path.name), ('extruder', extruder)):
                 metadata(part, key, value)
             record['inlays'].append({'source': inlay_path.name, 'object_id': int(inlay_id), 'extruder': extruder})
+        # 3MF resources must be defined before another object references them.
+        # Keep the stable build/object IDs but place the compound after its meshes.
+        resources.remove(parent)
+        resources.append(parent)
     ET.SubElement(settings, 'assemble')
     types = ET.Element('Types', {'xmlns': CONTENT})
     for extension, content_type in (('rels','application/vnd.openxmlformats-package.relationships+xml'),('model','application/vnd.ms-package.3dmanufacturing-3dmodel+xml'),('config','application/octet-stream'),('json','application/json')):
@@ -330,6 +334,11 @@ def validate_print_project(path, stl_paths, *, plates=None, inlays=None):
     beds = config.findall('plate')
     extra = sum(1 + len(parts) for parts in inlays.values() if parts)
     assert len(objects) - extra == len(items) == len(stl_paths) == len(manifest['parts'])
+    defined = set()
+    for obj in objects:
+        for component in obj.findall(f"{tag('components')}/{tag('component')}"):
+            assert component.get('objectid') in defined, '3MF component referenced before definition'
+        defined.add(obj.get('id'))
     by_id = {obj.get('id'): obj for obj in objects}
     assert len(by_id) == len(objects)
     roots = [by_id[item.get('objectid')] for item in items]
