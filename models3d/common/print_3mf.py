@@ -100,12 +100,20 @@ def is_slicer_save(path):
 
 def export_print_project(path, stl_paths, bed_size=(250.0, 255.0), *,
                          title='HockeyMON camera case printable parts', tpu_parts=(), plates=None,
-                         bambu_printer_model=None, excluded_corner=None):
-    """Pack the selected STLs, defaulting to one centered part per plate."""
+                         bambu_printer_model=None, excluded_corner=None, inlays=None):
+    """Pack STLs, optionally attaching flush inlays in their parent's STL frame.
+
+    ``inlays`` maps a primary STL stem to (STL path, extruder slot) pairs.
+    These meshes must lie within the parent bounds and rest on the bed; they
+    become components of that object, retaining their shared coordinates.
+    """
     path = Path(path)
     stl_paths = [Path(item) for item in stl_paths]
     if not stl_paths or len({p.stem for p in stl_paths}) != len(stl_paths):
         raise ValueError('3MF requires a nonempty, unique printable part list')
+    inlays = inlays or {}
+    if not set(inlays).issubset(p.stem for p in stl_paths):
+        raise ValueError('Unknown inlay parent')
     flexible = set(tpu_parts)
     if not flexible.issubset(p.stem for p in stl_paths):
         raise ValueError('Unknown TPU part in print project')
@@ -185,6 +193,57 @@ def export_print_project(path, stl_paths, bed_size=(250.0, 255.0), *,
             for key, value in (('object_id',object_id),('instance_id',0),('identify_id',object_id)):
                 metadata(instance, key, value)
             manifest[object_id-1].update(plate=index+1, plate_origin=origin)
+    next_id = len(stl_paths) + 1
+    for record, source in zip(manifest, stl_paths):
+        attachments = inlays.get(source.stem, ())
+        if not attachments:
+            continue
+        parent_id = str(record['object_id'])
+        parent = resources.find(f"{tag('object')}[@id='{parent_id}']")
+        config_obj = settings.find(f"object[@id='{parent_id}']")
+        mesh = parent.find(tag('mesh'))
+        parent.remove(mesh)
+        shell_id = str(next_id)
+        next_id += 1
+        shell = ET.SubElement(resources, tag('object'),
+                              {'id': shell_id, 'type': 'model', 'name': parent.get('name')})
+        shell.append(mesh)
+        config_obj.find('part').set('id', shell_id)
+        components = ET.SubElement(parent, tag('components'))
+        ET.SubElement(components, tag('component'), {'objectid': shell_id})
+        record['inlays'] = []
+        for inlay_path, extruder in attachments:
+            inlay_path = Path(inlay_path)
+            if not isinstance(extruder, int) or extruder < 1:
+                raise ValueError('Inlay extruder must be a positive integer')
+            vertices, faces = stl_payload(inlay_path)
+            bounds = bounds_by_name[source.stem]
+            if abs(min(v[2] for v in vertices)) > 0.001 or any(
+                min(v[a] for v in vertices) < bounds[a][0] - 0.001 or
+                max(v[a] for v in vertices) > bounds[a][1] + 0.001 for a in range(3)
+            ):
+                raise ValueError(f'Inlay must rest on bed within parent bounds: {inlay_path}')
+            inlay_id = str(next_id)
+            next_id += 1
+            obj = ET.SubElement(resources, tag('object'),
+                                {'id': inlay_id, 'type': 'model', 'name': inlay_path.stem})
+            mesh = ET.SubElement(obj, tag('mesh'))
+            vn = ET.SubElement(mesh, tag('vertices'))
+            for vertex in vertices:
+                ET.SubElement(vn, tag('vertex'), {a: format(v, '.9g') for a, v in zip(('x','y','z'), vertex)})
+            tn = ET.SubElement(mesh, tag('triangles'))
+            for face in faces:
+                ET.SubElement(tn, tag('triangle'), {a: str(v) for a, v in zip(('v1','v2','v3'), face)})
+            ET.SubElement(components, tag('component'), {'objectid': inlay_id})
+            part = ET.SubElement(config_obj, 'part', {'id': inlay_id, 'subtype': 'normal_part'})
+            for key, value in (('name', inlay_path.stem.replace('_', ' ')),
+                               ('source_file', inlay_path.name), ('extruder', extruder)):
+                metadata(part, key, value)
+            record['inlays'].append({'source': inlay_path.name, 'object_id': int(inlay_id), 'extruder': extruder})
+        # 3MF resources must be defined before another object references them.
+        # Keep the stable build/object IDs but place the compound after its meshes.
+        resources.remove(parent)
+        resources.append(parent)
     ET.SubElement(settings, 'assemble')
     types = ET.Element('Types', {'xmlns': CONTENT})
     for extension, content_type in (('rels','application/vnd.openxmlformats-package.relationships+xml'),('model','application/vnd.ms-package.3dmanufacturing-3dmodel+xml'),('config','application/octet-stream'),('json','application/json')):
@@ -227,6 +286,19 @@ def export_print_project(path, stl_paths, bed_size=(250.0, 255.0), *,
                 'filament_self_index': ['1', '2'],
                 'filament_extruder_variant': ['Direct Drive Standard'] * 2,
             })
+    # Allocate any additional inlay filament slots before a caller overlays
+    # its full printer profile. Unassigned slots still need valid array sizes.
+    slots = max([len(project_settings['filament_colour'])] +
+                [slot for parts in inlays.values() for _, slot in parts])
+    for key in ('filament_settings_id', 'filament_ids', 'filament_colour', 'filament_type',
+                'filament_is_support', 'filament_diameter', 'filament_self_index',
+                'filament_extruder_variant'):
+        if key in project_settings:
+            values = project_settings[key]
+            project_settings[key] = values + [values[0]] * (slots - len(values))
+    project_settings['different_settings_to_system'] = [''] * (slots + 2)
+    project_settings['inherits_group'] = [''] * (slots + 2)
+    project_settings['flush_volumes_matrix'] = ['0'] * (slots * slots)
     members = {'[Content_Types].xml': xml_bytes(types), '_rels/.rels': xml_bytes(relationships), '3D/3dmodel.model': xml_bytes(model), 'Metadata/model_settings.config': xml_bytes(settings), 'Metadata/project_settings.config': json.dumps(project_settings).encode(), MANIFEST: json.dumps({'bed_size_mm': bed_size, 'parts': manifest}, indent=2).encode()}
     with tempfile.NamedTemporaryFile(dir=path.parent, prefix='.'+path.name, delete=False) as stream:
         temporary = Path(stream.name)
@@ -236,7 +308,7 @@ def export_print_project(path, stl_paths, bed_size=(250.0, 255.0), *,
                 info = zipfile.ZipInfo(name, date_time=(1980,1,1,0,0,0))
                 info.compress_type = zipfile.ZIP_DEFLATED
                 archive.writestr(info, data)
-        validate_print_project(temporary, stl_paths, plates=plates)
+        validate_print_project(temporary, stl_paths, plates=plates, inlays=inlays)
         temporary.replace(path)
     finally:
         temporary.unlink(missing_ok=True)
@@ -244,8 +316,9 @@ def export_print_project(path, stl_paths, bed_size=(250.0, 255.0), *,
     return path
 
 
-def validate_print_project(path, stl_paths, *, plates=None):
+def validate_print_project(path, stl_paths, *, plates=None, inlays=None):
     """Read back package, compare each STL mesh and check placed bed bounds."""
+    inlays = inlays or {}
     with zipfile.ZipFile(path) as archive:
         if archive.testzip():
             raise ValueError('Corrupt 3MF archive')
@@ -259,7 +332,16 @@ def validate_print_project(path, stl_paths, *, plates=None):
     objects = model.find(tag('resources')).findall(tag('object'))
     items = model.find(tag('build')).findall(tag('item'))
     beds = config.findall('plate')
-    assert len(objects) == len(items) == len(stl_paths) == len(manifest['parts'])
+    extra = sum(1 + len(parts) for parts in inlays.values() if parts)
+    assert len(objects) - extra == len(items) == len(stl_paths) == len(manifest['parts'])
+    defined = set()
+    for obj in objects:
+        for component in obj.findall(f"{tag('components')}/{tag('component')}"):
+            assert component.get('objectid') in defined, '3MF component referenced before definition'
+        defined.add(obj.get('id'))
+    by_id = {obj.get('id'): obj for obj in objects}
+    assert len(by_id) == len(objects)
+    roots = [by_id[item.get('objectid')] for item in items]
     if plates is not None:
         assert len(beds) == len(plates)
     membership = {}
@@ -281,14 +363,41 @@ def validate_print_project(path, stl_paths, *, plates=None):
             assert assigned == [name for row in plates[index-1].rows for name in row]
     assert len(membership) == len(items)
     footprints = [[] for _ in beds]
-    for index, (obj, item, source, record) in enumerate(zip(objects, items, stl_paths, manifest['parts']), 1):
+    for index, (obj, item, source, record) in enumerate(zip(roots, items, stl_paths, manifest['parts']), 1):
         assert obj.get('id') == item.get('objectid') == str(index)
         bed = membership[index]-1
         assert record['source'] == Path(source).name and record['plate'] == bed+1 and record['object_id'] == index
         origin = [(bed % columns)*bed_size[0]*1.2, -(bed//columns)*bed_size[1]*1.2]
         assert record['plate_origin'] == origin
         expected_vertices, expected_faces = stl_payload(source)
-        mesh = obj.find(tag('mesh'))
+        attachments = inlays.get(Path(source).stem, ())
+        if attachments:
+            components = obj.find(tag('components')).findall(tag('component'))
+            assert len(components) == 1 + len(attachments)
+            assert all(c.get('transform') is None for c in components)
+            mesh = by_id[components[0].get('objectid')].find(tag('mesh'))
+            records = record['inlays']
+            assert len(records) == len(attachments)
+            config_obj = config.find(f"object[@id='{index}']")
+            assert len(config_obj.findall('part')) == len(components)
+            assert config_obj.find('part').get('id') == components[0].get('objectid')
+            for component, (inlay_path, extruder), entry in zip(components[1:], attachments, records):
+                inlay_id = component.get('objectid')
+                assert entry == {'source': Path(inlay_path).name, 'object_id': int(inlay_id), 'extruder': extruder}
+                part = config_obj.find(f"part[@id='{inlay_id}']")
+                assert part.find("metadata[@key='extruder']").get('value') == str(extruder)
+                im = by_id[inlay_id].find(tag('mesh'))
+                iv = [tuple(float(v.get(a)) for a in ('x','y','z')) for v in im.find(tag('vertices'))]
+                it = [tuple(int(f.get(a)) for a in ('v1','v2','v3')) for f in im.find(tag('triangles'))]
+                ev, ef = stl_payload(inlay_path)
+                assert it == ef and len(iv) == len(ev)
+                assert all(abs(a-b) < 0.000001 for v,w in zip(iv,ev) for a,b in zip(v,w))
+                assert abs(min(v[2] for v in iv)) < 0.001
+                assert all(min(v[a] for v in iv) >= min(v[a] for v in expected_vertices)-0.001 and
+                           max(v[a] for v in iv) <= max(v[a] for v in expected_vertices)+0.001 for a in range(3))
+        else:
+            assert not record.get('inlays')
+            mesh = obj.find(tag('mesh'))
         vertices = [tuple(float(v.get(a)) for a in ('x','y','z')) for v in mesh.find(tag('vertices'))]
         faces = [tuple(int(f.get(a)) for a in ('v1','v2','v3')) for f in mesh.find(tag('triangles'))]
         assert faces == expected_faces and len(vertices) == len(expected_vertices)

@@ -15,10 +15,13 @@ overview.PLATE_SIZE = overview.PLATE_DEPTH = 256.0
 overview.PLATE_STRIDE_X = overview.PLATE_STRIDE_Y = overview.PLATE_SIZE * 1.2
 overview.BED_EXCLUDE_SIZE = (18.0, 28.0)
 overview.PROJECT_TITLE = "HOCKEYMON SPORTS CAMERA"
-overview.PROJECT_NOTICE = "17 PARTS  /  FOUR PETG PLATES  /  ONE TPU PLATE"
+overview.PROJECT_NOTICE = "18 PARTS  /  FOUR PETG-HF PLATES  /  ONE TPU PLATE"
 overview.MATERIAL_LEGEND = (
-    "RIGID PETG ENCLOSURE AND MOUNTS  /  TWO FLEXIBLE TPU LENS BOOTS"
+    "PURPLE = TOP / BOTTOM  |  BLACK = SLEEVE / HARDWARE  |  YELLOW = LID INLAY  |  BLUE = TPU BOOTS"
 )
+
+overview.MATERIAL_COLORS = {1: (0.48, 0.24, 0.72, 1), 2: (0.035, 0.035, 0.035, 1),
+                            3: (1, 0.88, 0, 1), 4: (0.16, 0.31, 0.88, 1)}
 
 if __name__ == "__main__":
     generated = HERE / "generated"

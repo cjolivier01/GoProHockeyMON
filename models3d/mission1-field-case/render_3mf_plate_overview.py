@@ -48,6 +48,7 @@ PLATE_STRIDE_Y = 300.0
 BED_EXCLUDE_SIZE = (18.0, 28.0)
 PROJECT_TITLE = "FIELD CASE"
 PROJECT_NOTICE = None
+MATERIAL_COLORS = None
 MATERIAL_LEGEND = "DARK = RIGID  •  ORANGE = INLAY / SNAP-LID GASKET  •  CORAL = TPU FOR AMS  •  BLUE = TPU 95A  •  RED CORNER = PRINTER EXCLUSION"
 
 
@@ -568,6 +569,9 @@ def render_overview(project: ThreeMFProject, output_path: Path, width: int) -> N
             3: make_material("Camera_Case_TPU", (0.30, 0.66, 0.95, 1.0)),
             4: make_material("Camera_Case_TPU_95A", (0.30, 0.66, 0.95, 1.0)),
         }
+    if MATERIAL_COLORS is not None:
+        materials.update({slot: make_material(f"Filament_{slot}", rgba)
+                          for slot, rgba in MATERIAL_COLORS.items()})
     plate_material = make_material("250mm_Print_Plate", (0.18, 0.22, 0.29, 1.0))
     excluded_material = make_material("Excluded_Bed_Corner", (0.30, 0.11, 0.11, 1.0))
     label_material = make_material("Plate_Label", (0.88, 0.92, 0.98, 1.0))
