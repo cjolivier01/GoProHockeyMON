@@ -27,6 +27,7 @@ FAN_CASE_DIR := fan-case
 FAN_SILENCER_DIR := fan-silencer
 FLAT_FAN_COVER_DIR := flat-fan-cover
 HOCKEYMON_CAMERA_CASE_DIR := hockeymon-camera-case
+HOCKEYMON_SMALL_CAMERA_CASE_DIR := hockeymon-small-camera-case
 HOCKEYMON_SPORTS_DIR := hockeymon-sports-camera
 HOCKEYMON_SPORTS_GENERATED := $(HOCKEYMON_SPORTS_DIR)/generated
 HOCKEYMON_SPORTS_SOURCE := $(HOCKEYMON_SPORTS_DIR)/hockeymon_sports_camera_blender.py
@@ -52,6 +53,8 @@ FAN_SILENCER_SOURCE := $(FAN_SILENCER_DIR)/gopro_fan_silencer_parametric_blender
 FLAT_FAN_COVER_SOURCE := $(FLAT_FAN_COVER_DIR)/flat-fan-cover.py
 HOCKEYMON_CAMERA_CASE_SOURCE := $(HOCKEYMON_CAMERA_CASE_DIR)/hockeymom_cam_case_blender.py
 HOCKEYMON_CAMERA_CASE_PDF_SOURCE := $(HOCKEYMON_CAMERA_CASE_DIR)/generate_hockeymom_cam_case_dimension_pdf.py
+HOCKEYMON_SMALL_CAMERA_CASE_SOURCE := $(HOCKEYMON_SMALL_CAMERA_CASE_DIR)/hockeymon_small_camera_case_blender.py
+HOCKEYMON_SMALL_CAMERA_CASE_PDF_SOURCE := $(HOCKEYMON_SMALL_CAMERA_CASE_DIR)/generate_hockeymon_small_camera_case_dimension_pdf.py
 HORN_SOURCE := $(HORN_DIR)/horn_parametric_blender.py
 HORN_RENDER_SOURCE := $(HORN_DIR)/render_horn_previews.py
 MISSION1_DUMMY_SOURCE := $(MISSION1_DUMMY_DIR)/gopro_mission1_dummy_blender.py
@@ -64,6 +67,7 @@ MISSION1_FIELD_CASE_PLATE_RENDER_SOURCE := $(MISSION1_FIELD_CASE_DIR)/render_3mf
 WRAPPING_FAN_COVER_SOURCE := $(WRAPPING_FAN_COVER_DIR)/wrapping-fan-cover.py
 
 DIMENSION_PDF := $(HOCKEYMON_CAMERA_CASE_DIR)/hockeymom_cam_case_configuration_dimensions.pdf
+SMALL_CAMERA_CASE_DIMENSION_PDF := $(HOCKEYMON_SMALL_CAMERA_CASE_DIR)/hockeymon_small_camera_case_configuration_dimensions.pdf
 HOCKEYMOM_CAM_CASE_OBSOLETE_DIMENSION_PDFS := \
 	$(HOCKEYMON_CAMERA_CASE_DIR)/hockeymom_3_cam_cover_configuration_dimensions.pdf
 HOCKEYMOM_CAM_CASE_OBSOLETE_IMAGES := \
@@ -256,6 +260,50 @@ HOCKEYMOM_CAM_CASE_PLATE_RENDER := $(HOCKEYMON_CAMERA_CASE_DIR)/docs/images/flat
 HOCKEYMOM_CAM_CASE_PLATE_RENDER_SOURCE := $(HOCKEYMON_CAMERA_CASE_DIR)/render_3mf_plate_overview.py
 HOCKEYMOM_CAM_CASE_STLS := $(HOCKEYMOM_CAM_CASE_CORE_STLS) \
 	$(HOCKEYMOM_CAM_CASE_ACTIVE_FAN_STLS) $(HOCKEYMOM_CAM_CASE_ACTIVE_BATTERY_STLS)
+HOCKEYMON_SMALL_FAN_MOUNT_MODE := $(shell $(PDF_PYTHON) -c "import ast; tree=ast.parse(open('$(HOCKEYMON_SMALL_CAMERA_CASE_SOURCE)', encoding='utf-8').read()); print(next(ast.literal_eval(node.value) for node in tree.body if isinstance(node, ast.Assign) and any(isinstance(target, ast.Name) and target.id == 'FAN_MOUNT_MODE' for target in node.targets)))")
+HOCKEYMON_SMALL_LID_FAN_COVER_ENABLED := $(shell $(PDF_PYTHON) -c "import ast; tree=ast.parse(open('$(HOCKEYMON_SMALL_CAMERA_CASE_SOURCE)', encoding='utf-8').read()); print(next(ast.literal_eval(node.value) for node in tree.body if isinstance(node, ast.Assign) and any(isinstance(target, ast.Name) and target.id == 'LID_FAN_COVER_ENABLED' for target in node.targets)))")
+HOCKEYMON_SMALL_REAR_BATTERY_SLOT_ENABLED := $(shell $(PDF_PYTHON) -c "import ast; tree=ast.parse(open('$(HOCKEYMON_SMALL_CAMERA_CASE_SOURCE)', encoding='utf-8').read()); print(next(ast.literal_eval(node.value) for node in tree.body if isinstance(node, ast.Assign) and any(isinstance(target, ast.Name) and target.id == 'REAR_BATTERY_SLOT_ENABLED' for target in node.targets)))")
+HOCKEYMON_SMALL_FAN_ACOUSTIC_ATTENUATOR_ENABLED := $(shell $(PDF_PYTHON) -c "import ast; tree=ast.parse(open('$(HOCKEYMON_SMALL_CAMERA_CASE_SOURCE)', encoding='utf-8').read()); print(next(ast.literal_eval(node.value) for node in tree.body if isinstance(node, ast.Assign) and any(isinstance(target, ast.Name) and target.id == 'FAN_ACOUSTIC_ATTENUATOR_ENABLED' for target in node.targets)))")
+HOCKEYMON_SMALL_CAMERA_CASE_CORE_STLS := $(addprefix $(HOCKEYMON_SMALL_CAMERA_CASE_DIR)/,\
+	hockeymon_small_camera_case_base.stl hockeymon_small_camera_case_lid.stl \
+	hockeymon_small_camera_case_camera_bracket_1.stl hockeymon_small_camera_case_camera_bracket_2.stl \
+	hockeymon_small_camera_case_rotating_camera_cartridge.stl hockeymon_small_camera_case_idler_shaft_cap.stl \
+	hockeymon_small_camera_case_worm_inner_bearing_cap.stl hockeymon_small_camera_case_worm_outer_bearing_cap.stl \
+	hockeymon_small_camera_case_worm_knurled_thumb_knob.stl)
+HOCKEYMON_SMALL_CAMERA_CASE_ACOUSTIC_STLS := $(addprefix $(HOCKEYMON_SMALL_CAMERA_CASE_DIR)/,\
+	hockeymon_small_camera_case_fan_acoustic_trough.stl hockeymon_small_camera_case_fan_acoustic_lid.stl \
+	hockeymon_small_camera_case_fan_acoustic_boot_seal_1.stl hockeymon_small_camera_case_fan_acoustic_boot_seal_2.stl)
+HOCKEYMON_SMALL_CAMERA_CASE_LID_FAN_STLS := $(addprefix $(HOCKEYMON_SMALL_CAMERA_CASE_DIR)/,\
+	hockeymon_small_camera_case_lid_fan_fairing.stl hockeymon_small_camera_case_lid_fan_grille.stl)
+HOCKEYMON_SMALL_CAMERA_CASE_BATTERY_BRACKET_STL := $(HOCKEYMON_SMALL_CAMERA_CASE_DIR)/hockeymon_small_camera_case_battery_bracket.stl
+HOCKEYMON_SMALL_CAMERA_CASE_ACTIVE_FAN_STLS :=
+ifneq (,$(filter lid_single lid_pair,$(HOCKEYMON_SMALL_FAN_MOUNT_MODE)))
+ifeq ($(HOCKEYMON_SMALL_LID_FAN_COVER_ENABLED),True)
+HOCKEYMON_SMALL_CAMERA_CASE_ACTIVE_FAN_STLS += $(HOCKEYMON_SMALL_CAMERA_CASE_LID_FAN_STLS)
+endif
+endif
+ifeq ($(HOCKEYMON_SMALL_FAN_MOUNT_MODE),rear_wall_pair)
+ifeq ($(HOCKEYMON_SMALL_FAN_ACOUSTIC_ATTENUATOR_ENABLED),True)
+HOCKEYMON_SMALL_CAMERA_CASE_ACTIVE_FAN_STLS += $(HOCKEYMON_SMALL_CAMERA_CASE_ACOUSTIC_STLS)
+endif
+endif
+HOCKEYMON_SMALL_CAMERA_CASE_ACTIVE_BATTERY_STLS :=
+ifeq ($(HOCKEYMON_SMALL_REAR_BATTERY_SLOT_ENABLED),True)
+HOCKEYMON_SMALL_CAMERA_CASE_ACTIVE_BATTERY_STLS += $(HOCKEYMON_SMALL_CAMERA_CASE_BATTERY_BRACKET_STL)
+endif
+HOCKEYMON_SMALL_CAMERA_CASE_STLS := $(HOCKEYMON_SMALL_CAMERA_CASE_CORE_STLS) \
+	$(HOCKEYMON_SMALL_CAMERA_CASE_ACTIVE_FAN_STLS) $(HOCKEYMON_SMALL_CAMERA_CASE_ACTIVE_BATTERY_STLS)
+HOCKEYMON_SMALL_CAMERA_CASE_PRINT_STLS := \
+	$(HOCKEYMON_SMALL_CAMERA_CASE_DIR)/hockeymon_small_camera_case_base.stl \
+	$(HOCKEYMON_SMALL_CAMERA_CASE_ACTIVE_BATTERY_STLS) \
+	$(HOCKEYMON_SMALL_CAMERA_CASE_DIR)/hockeymon_small_camera_case_lid.stl \
+	$(HOCKEYMON_SMALL_CAMERA_CASE_ACTIVE_FAN_STLS) \
+	$(filter-out $(HOCKEYMON_SMALL_CAMERA_CASE_DIR)/hockeymon_small_camera_case_base.stl \
+		$(HOCKEYMON_SMALL_CAMERA_CASE_DIR)/hockeymon_small_camera_case_lid.stl,\
+		$(HOCKEYMON_SMALL_CAMERA_CASE_CORE_STLS))
+HOCKEYMON_SMALL_CAMERA_CASE_3MF := $(HOCKEYMON_SMALL_CAMERA_CASE_DIR)/hockeymon_small_camera_case.3mf
+HOCKEYMON_SMALL_CAMERA_CASE_PLATE_RENDER := $(HOCKEYMON_SMALL_CAMERA_CASE_DIR)/docs/images/flat_battery_print_plates.png
+HOCKEYMON_SMALL_CAMERA_CASE_PLATE_RENDER_SOURCE := $(HOCKEYMON_SMALL_CAMERA_CASE_DIR)/render_small_camera_case_3mf_plate_overview.py
 
 # These are emitted only when their corresponding reference/service export
 # switches are enabled.  Keep them out of the grouped build prerequisites,
@@ -279,6 +327,7 @@ HOCKEYMOM_CAM_CASE_ALL_STLS := $(sort \
 	$(HOCKEYMOM_CAM_CASE_ACOUSTIC_STLS) \
 	$(HOCKEYMOM_CAM_CASE_LID_FAN_STLS) \
 	$(HOCKEYMOM_CAM_CASE_OPTIONAL_STLS))
+HOCKEYMON_SMALL_CAMERA_CASE_ALL_STLS := $(subst hockeymom_cam_case,hockeymon_small_camera_case,$(subst $(HOCKEYMON_CAMERA_CASE_DIR),$(HOCKEYMON_SMALL_CAMERA_CASE_DIR),$(HOCKEYMOM_CAM_CASE_ALL_STLS)))
 
 # Purge generated artifacts from before the hockeymom_cam_case rename so an
 # update cannot leave obsolete and current parts side by side.
@@ -322,15 +371,15 @@ STL_FILES := \
 	all print_targets dim-pdf check-dim-pdf-sync \
 	dual-fan-dim-pdf check-dual-fan-dim-pdf-sync \
 	fan-case-dim-pdf check-fan-case-dim-pdf-sync \
-	mission1-field-case-dim-pdf check-mission1-field-case-dim-pdf-sync \
+	mission1-field-case-dim-pdf check-mission1-field-case-dim-pdf-sync hockeymon-small-camera-case-dim-pdf check-hockeymon-small-camera-case-dim-pdf-sync \
 	flat-fan-cover wrapping-fan-cover horn horn-renderings mission1-dummy mission1-field-case mission1-field-case-plate-overview dual-fan fan-silencer \
-	fan-silencer-cross-section fan-silencer-mounted-view fan-case hockeymon-camera-case hockeymon-camera-case-plate-overview hockeymom-cam-case \
+	fan-silencer-cross-section fan-silencer-mounted-view fan-case hockeymon-camera-case hockeymon-camera-case-plate-overview hockeymon-small-camera-case hockeymon-small-camera-case-plate-overview hockeymom-cam-case \
 	hockeymon-sports-camera hockeymon-sports-camera-renderings check-hockeymon-sports-camera clean-hockeymon-sports-camera \
-	hockeymom-keystone-test-coupon check-hockeymon-battery-slot check-hockeymon-fan-cover check-hockeymon-eye-closures check-mission1-field-case-scene check-print-3mf \
+	hockeymom-keystone-test-coupon check-hockeymon-battery-slot check-hockeymon-fan-cover check-hockeymon-eye-closures check-hockeymon-small-camera-case check-mission1-field-case-scene check-print-3mf \
 	clean clean-flat-fan-cover clean-wrapping-fan-cover clean-horn \
-	clean-mission1-dummy clean-mission1-field-case clean-dual-fan clean-fan-silencer clean-fan-case clean-hockeymom-cam-case \
+	clean-mission1-dummy clean-mission1-field-case clean-dual-fan clean-fan-silencer clean-fan-case clean-hockeymom-cam-case clean-hockeymon-small-camera-case \
 	clean-dim-pdf clean-dual-fan-dim-pdf clean-fan-case-dim-pdf \
-	clean-mission1-field-case-dim-pdf
+	clean-mission1-field-case-dim-pdf clean-hockeymon-small-camera-case-dim-pdf
 
 # Keep every generated dimension guide synchronized with its model sources.
 # Each PDF target also depends on its generator, so any configuration or
@@ -359,6 +408,7 @@ print_targets:
 		'fan-silencer              Build a fan silencer; set FAN_SILENCER_SIZE=40/60/80/120.' \
 		'fan-case                  Build the case, optional rear-fan horn, baffle, buttons, gate, and keeper STLs.' \
 		'hockeymon-camera-case     Build all HockeyMON camera-case component STLs.' \
+		'hockeymon-small-camera-case  Build all HockeyMON small-camera-case component STLs and 3MF.' \
 		'hockeymon-sports-camera   Build and check the dual-IMX477 case STLs and 3MF.' \
 		'hockeymom-cam-case        Backward-compatible alias for hockeymon-camera-case.' \
 		'hockeymom-keystone-test-coupon  Build a small standalone keystone socket fit-test STL.' \
@@ -382,6 +432,8 @@ print_targets:
 		'check-mission1-field-case-dim-pdf-sync  Verify field-case PDF synchronization and drawing coverage.' \
 		'dim-pdf                   Build the Hockeymom camera-case configuration dimension PDF.' \
 		'check-dim-pdf-sync        Verify the PDF matches its model and generator sources.' \
+		'hockeymon-small-camera-case-dim-pdf  Build the small-camera-case configuration dimension PDF.' \
+		'check-hockeymon-small-camera-case-dim-pdf-sync  Verify the small-case PDF matches its sources.' \
 		'' \
 		'Cleanup' \
 		'-------' \
@@ -395,6 +447,7 @@ print_targets:
 		'clean-fan-silencer        Remove fan-silencer STLs and generated render images.' \
 		'clean-fan-case            Remove all fan-case STLs.' \
 		'clean-hockeymom-cam-case  Remove all Hockeymom camera-case STLs.' \
+		'clean-hockeymon-small-camera-case  Remove all HockeyMON small-camera-case print outputs.' \
 		'clean-dual-fan-dim-pdf    Remove the dual-fan configuration dimension PDF.' \
 		'clean-fan-case-dim-pdf    Remove the fan-case configuration dimension PDF.' \
 		'clean-mission1-field-case-dim-pdf  Remove the Mission 1 field-case configuration dimension PDF.' \
@@ -435,12 +488,16 @@ dual-fan-dim-pdf: $(DUAL_FAN_DIMENSION_PDF)
 fan-case-dim-pdf: $(FAN_CASE_DIMENSION_PDF)
 mission1-field-case-dim-pdf: $(MISSION1_FIELD_CASE_DIMENSION_PDF)
 dim-pdf: $(DIMENSION_PDF)
+hockeymon-small-camera-case-dim-pdf: $(SMALL_CAMERA_CASE_DIMENSION_PDF)
 
 check-dual-fan-dim-pdf-sync: $(DUAL_FAN_DIMENSION_PDF)
 	$(PDF_PYTHON) $(DUAL_FAN_PDF_SOURCE) --check-sync
 
 check-dim-pdf-sync: $(DIMENSION_PDF)
 	$(PDF_PYTHON) $(HOCKEYMON_CAMERA_CASE_PDF_SOURCE) --check-sync
+
+check-hockeymon-small-camera-case-dim-pdf-sync: $(SMALL_CAMERA_CASE_DIMENSION_PDF)
+	$(PDF_PYTHON) $(HOCKEYMON_SMALL_CAMERA_CASE_PDF_SOURCE) --check-sync
 
 check-fan-case-dim-pdf-sync: $(FAN_CASE_DIMENSION_PDF)
 	$(PDF_PYTHON) $(FAN_CASE_PDF_SOURCE) --check-sync
@@ -450,6 +507,11 @@ check-mission1-field-case-dim-pdf-sync: $(MISSION1_FIELD_CASE_DIMENSION_PDF)
 
 $(DIMENSION_PDF): $(HOCKEYMON_CAMERA_CASE_PDF_SOURCE) \
 	$(HOCKEYMON_CAMERA_CASE_SOURCE) $(MISSION1_DUMMY_SOURCE) \
+	$(FAN_PRESET_SOURCE)
+	$(PDF_PYTHON) $<
+
+$(SMALL_CAMERA_CASE_DIMENSION_PDF): $(HOCKEYMON_SMALL_CAMERA_CASE_PDF_SOURCE) \
+	$(HOCKEYMON_SMALL_CAMERA_CASE_SOURCE) $(MISSION1_DUMMY_SOURCE) \
 	$(FAN_PRESET_SOURCE)
 	$(PDF_PYTHON) $<
 
@@ -573,6 +635,25 @@ hockeymon-camera-case: $(HOCKEYMOM_CAM_CASE_STLS) $(HOCKEYMOM_CAM_CASE_3MF)
 hockeymon-camera-case-plate-overview: $(HOCKEYMOM_CAM_CASE_PLATE_RENDER)
 hockeymom-cam-case: hockeymon-camera-case
 
+# Keep the small case self-contained: its exports use only small-case names
+# and are rebuilt together with their print project.
+$(HOCKEYMON_SMALL_CAMERA_CASE_STLS) $(HOCKEYMON_SMALL_CAMERA_CASE_3MF) &: $(HOCKEYMON_SMALL_CAMERA_CASE_SOURCE) \
+	$(MISSION1_DUMMY_SOURCE) $(FAN_PRESET_SOURCE) common/print_3mf.py
+	$(RM) $(HOCKEYMON_SMALL_CAMERA_CASE_3MF) $(HOCKEYMON_SMALL_CAMERA_CASE_ALL_STLS)
+	$(RUN_BLENDER) --python-expr \
+		"p='$<'; ns={'__name__':'make_stl','__file__':p}; exec(compile(open(p,'rb').read(),p,'exec'),ns); ns['EXPORT_STL']=True; ns['EXPORT_DIRECTORY']='$(CURDIR)/$(HOCKEYMON_SMALL_CAMERA_CASE_DIR)'; ns['EXPORT_3MF']=True; ns['build_hockeymon_small_camera_case']()"
+	$(PDF_PYTHON) -c "from pathlib import Path; paths=[Path(name) for name in '$(HOCKEYMON_SMALL_CAMERA_CASE_STLS) $(HOCKEYMON_SMALL_CAMERA_CASE_3MF)'.split()]; missing=[str(path) for path in paths if not path.is_file() or path.stat().st_size == 0]; assert not missing, f'Missing Blender outputs: {missing}'"
+	$(PDF_PYTHON) -c "import sys; from pathlib import Path; sys.path.insert(0, 'common'); from print_3mf import validate_print_project; validate_print_project(Path('$(HOCKEYMON_SMALL_CAMERA_CASE_3MF)'), [Path(path) for path in '$(HOCKEYMON_SMALL_CAMERA_CASE_PRINT_STLS)'.split()])"
+
+hockeymon-small-camera-case: $(HOCKEYMON_SMALL_CAMERA_CASE_STLS) $(HOCKEYMON_SMALL_CAMERA_CASE_3MF)
+hockeymon-small-camera-case-plate-overview: $(HOCKEYMON_SMALL_CAMERA_CASE_PLATE_RENDER)
+
+$(HOCKEYMON_SMALL_CAMERA_CASE_PLATE_RENDER): $(HOCKEYMON_SMALL_CAMERA_CASE_3MF) \
+	$(HOCKEYMON_SMALL_CAMERA_CASE_PLATE_RENDER_SOURCE) $(MISSION1_FIELD_CASE_PLATE_RENDER_SOURCE)
+	$(RUN_BLENDER) --python $(HOCKEYMON_SMALL_CAMERA_CASE_PLATE_RENDER_SOURCE) -- \
+		--input "$(abspath $(HOCKEYMON_SMALL_CAMERA_CASE_3MF))" --output "$(abspath $@)"
+	$(PDF_PYTHON) -c "from pathlib import Path; path=Path('$@'); assert path.is_file() and path.stat().st_size > 0, f'Missing plate-overview render: {path}'"
+
 $(HOCKEYMOM_CAM_CASE_PLATE_RENDER): $(HOCKEYMOM_CAM_CASE_3MF) \
 	$(HOCKEYMOM_CAM_CASE_PLATE_RENDER_SOURCE) $(MISSION1_FIELD_CASE_PLATE_RENDER_SOURCE)
 	$(RUN_BLENDER) \
@@ -620,6 +701,11 @@ check-hockeymon-eye-closures:
 	$(RUN_BLENDER) \
 		--python $(HOCKEYMON_CAMERA_CASE_DIR)/check_lid_eye_closures.py
 
+check-hockeymon-small-camera-case: hockeymon-small-camera-case
+	$(RUN_BLENDER) --python $(HOCKEYMON_SMALL_CAMERA_CASE_DIR)/check_small_camera_case_lid_eye_closures.py
+	$(RUN_BLENDER) --python $(HOCKEYMON_SMALL_CAMERA_CASE_DIR)/check_small_camera_case_rear_battery_slot.py
+	$(RUN_BLENDER) --python $(HOCKEYMON_SMALL_CAMERA_CASE_DIR)/check_small_camera_case_streamlined_fan_cover.py
+
 check-print-3mf:
 	$(PDF_PYTHON) common/check_print_3mf.py
 
@@ -642,8 +728,9 @@ hockeymom-keystone-test-coupon: $(HOCKEYMOM_CAM_CASE_KEYSTONE_TEST_COUPON_STL)
 
 clean: clean-flat-fan-cover clean-wrapping-fan-cover clean-horn \
 	clean-mission1-dummy clean-mission1-field-case clean-dual-fan clean-fan-silencer clean-fan-case clean-hockeymom-cam-case \
+	clean-hockeymon-small-camera-case \
 	clean-hockeymon-sports-camera clean-dual-fan-dim-pdf clean-fan-case-dim-pdf \
-	clean-mission1-field-case-dim-pdf clean-dim-pdf
+	clean-mission1-field-case-dim-pdf clean-dim-pdf clean-hockeymon-small-camera-case-dim-pdf
 
 clean-flat-fan-cover:
 	$(RM) $(FLAT_FAN_COVER_STLS)
@@ -675,11 +762,17 @@ clean-hockeymom-cam-case:
 		$(HOCKEYMOM_CAM_CASE_OBSOLETE_STLS) \
 		$(HOCKEYMOM_CAM_CASE_OBSOLETE_IMAGES)
 
+clean-hockeymon-small-camera-case:
+	$(RM) $(HOCKEYMON_SMALL_CAMERA_CASE_3MF) $(HOCKEYMON_SMALL_CAMERA_CASE_ALL_STLS)
+
 clean-dual-fan-dim-pdf:
 	$(RM) $(DUAL_FAN_DIMENSION_PDF)
 
 clean-dim-pdf:
 	$(RM) $(DIMENSION_PDF) $(HOCKEYMOM_CAM_CASE_OBSOLETE_DIMENSION_PDFS)
+
+clean-hockeymon-small-camera-case-dim-pdf:
+	$(RM) $(SMALL_CAMERA_CASE_DIMENSION_PDF)
 
 clean-fan-case-dim-pdf:
 	$(RM) $(FAN_CASE_DIMENSION_PDF)
