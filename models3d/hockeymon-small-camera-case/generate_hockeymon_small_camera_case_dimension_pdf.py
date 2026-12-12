@@ -2489,6 +2489,17 @@ def page_body(pdf):
     plt.close(fig)
 
 
+def configured_rear_fan_centers():
+    """Resolve the same explicit, symmetric or automatic stations as the model."""
+    centers = C["REAR_FAN_CENTER_TANGENTS"]
+    if centers is not None:
+        return tuple(float(center) for center in centers)
+    offset = C["REAR_FAN_CENTERLINE_OFFSET"]
+    if offset is None:
+        offset = (C["REAR_FAN_PAD_SIZE"] + C["REAR_FAN_PAD_GAP"])/2
+    return (-float(offset), float(offset))
+
+
 def page_external_power(pdf):
     fig = new_sheet(None, "EXTERNAL BATTERY / TWO REAR CABLE ENTRIES",
                     "Default compact configuration: continuous USB-C cables; remove lid to lay in the jackets")
@@ -2502,7 +2513,8 @@ def page_external_power(pdf):
         y = sign*spacing/2
         ax.add_patch(Circle((y,height-radius),radius,facecolor=WHITE,edgecolor=ORANGE))
         ax.add_patch(Rectangle((y-radius,height-radius),2*radius,radius,facecolor=WHITE,edgecolor="none"))
-        ax.add_patch(Circle((sign*C["REAR_FAN_CENTERLINE_OFFSET"],C["REAR_FAN_CENTER_Z"]),
+    for fan_y in configured_rear_fan_centers():
+        ax.add_patch(Circle((fan_y,C["REAR_FAN_CENTER_Z"]),
                             C["REAR_FAN_AIR_OPENING_DIAMETER"]/2,facecolor=WHITE,edgecolor=GREEN))
     dim_h(ax,-spacing/2,spacing/2,height+16,height,"REAR_CABLE_CENTER_SPACING",ORANGE)
     setup(ax,-100,100,-12,height+30)
@@ -3410,16 +3422,16 @@ def page_rear_fans(pdf):
     frame=C["REAR_FAN_FRAME_SIZE"]
     spacing=C["REAR_FAN_MOUNT_SPACING"]
     z=C["REAR_FAN_CENTER_Z"]
-    for sign in (-1,1):
-        y=sign*C["REAR_FAN_CENTERLINE_OFFSET"]
+    centers = configured_rear_fan_centers()
+    for y in centers:
         ax.add_patch(Rectangle((y-frame/2,z-frame/2),frame,frame,facecolor=LIGHT,edgecolor=GREEN))
         ax.add_patch(Circle((y,z),C["REAR_FAN_AIR_OPENING_DIAMETER"]/2,facecolor=WHITE,edgecolor=GREEN))
         for sy in (-1,1):
             for sz in (-1,1):
                 ax.add_patch(Circle((y+sy*spacing/2,z+sz*spacing/2),C["REAR_FAN_MOUNT_HOLE_DIAMETER"]/2,
                                     facecolor=WHITE,edgecolor=PURPLE))
-    dim_h(ax,50-spacing/2,50+spacing/2,8,z-spacing/2,"REAR_FAN_MOUNT_SPACING",PURPLE)
-    setup(ax,-80,80,0,80)
+    dim_h(ax,centers[-1]-spacing/2,centers[-1]+spacing/2,8,z-spacing/2,"REAR_FAN_MOUNT_SPACING",PURPLE)
+    setup(ax,min(centers)-frame/2-10,max(centers)+frame/2+10,0,80)
     ax2=panel(fig,[0.65,0.40,0.285,0.47],"INTERNAL FAN AND AIRFLOW","SIDE, NTS")
     ax2.add_patch(Rectangle((35,10),4,55,facecolor=LIGHT,edgecolor=BLUE))
     ax2.add_patch(Rectangle((25,18),10,40,facecolor="#e5e8e9",edgecolor=GREEN))

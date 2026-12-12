@@ -4029,6 +4029,11 @@ def validate_config() -> None:
             raise ValueError("Compact rear cable entries require a flat lid and direct rear fans")
         if REAR_CABLE_CENTER_SPACING < REAR_CABLE_DIAMETER + 14:
             raise ValueError("Rear cable entries need space for separate strain-relief anchors")
+        lip_reach = (LID_LIP_CLEARANCE + LID_LIP_MESH_APPROXIMATION_ALLOWANCE
+                     + LID_LIP_THICKNESS) if LID_LIP_ENABLED else 0.0
+        minimum_run = BODY_WALL_THICKNESS + lip_reach + BOOLEAN_OVERLAP
+        if REAR_CABLE_STRAIGHT_RUN < minimum_run:
+            raise ValueError(f"Rear cable straight run must cross the wall and lid lip: >= {minimum_run:.2f} mm")
     positive = {
         "BODY_WIDTH": BODY_WIDTH,
         "BODY_DEPTH": BODY_DEPTH,
@@ -16777,10 +16782,17 @@ def validate_rear_cable_entries(base, lid, footprint, obstacles=()):
     if not records:
         return
     fans = create_rear_fan_body_keepouts(footprint, force=True, preserve_contact_face=True)
+    lip_reach = (LID_LIP_CLEARANCE + LID_LIP_MESH_APPROXIMATION_ALLOWANCE
+                 + LID_LIP_THICKNESS) if LID_LIP_ENABLED else 0.0
+    inner_loop = inset_footprint_loop(footprint, BODY_WALL_THICKNESS + lip_reach)
     try:
         for index, record in enumerate(records, 1):
+            # Cross the actual inner wall/lip independently of cutter length;
+            # a too-short cutter must not turn this into a blind-recess check.
+            cavity_x = radial_surface_distance(0.0, record["y"], inner_loop)
+            witness_start = min(record["x0"], cavity_x - REAR_CABLE_DIAMETER)
             witness = cylinder_prism_axis(f"Rear_Cable_{index}_Jacket_Witness", 0,
-                record["x0"],record["x1"],REAR_CABLE_DIAMETER/2,
+                witness_start,record["x1"],REAR_CABLE_DIAMETER/2,
                 record["y"],record["z"])
             try:
                 for obstacle in (base,lid,*obstacles,*fans):

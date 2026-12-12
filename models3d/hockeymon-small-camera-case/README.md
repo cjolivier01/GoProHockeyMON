@@ -80,7 +80,8 @@ and the lid is TPU; separate part/material settings remain configurable.
 The build validates manifold solids, the full installed mechanism and service
 paths, nut retention, fan envelopes, cable passage and print-bed fit. The
 external-power regression also checks drive datums, top-loading cable slots,
-open tie slots, solid lid capture and rejection of blocked cable passages.
+open tie slots, solid lid capture and rejection of blocked or blind cable passages.
+The guide regression renders explicit, symmetric and automatic fan positions.
 
 The dimension guide is generated from the current source. Its feature catalog
 also documents optional legacy configurations. To use an internal battery

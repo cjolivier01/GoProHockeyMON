@@ -6,6 +6,13 @@ import bpy
 source = Path(__file__).with_name("hockeymon_small_camera_case_blender.py")
 m = {"__name__": "external_power_regression", "__file__": str(source)}
 exec(compile(source.read_bytes(), str(source), "exec"), m)
+# Exercise this feature independently of the active export configuration,
+# including when the user selects the supported legacy battery/lid-fan mode.
+m.update(REAR_BATTERY_SLOT_ENABLED=False, FAN_MOUNT_MODE="rear_wall_pair",
+         REAR_CABLE_ENTRIES_ENABLED=True, FAN_ACOUSTIC_ATTENUATOR_ENABLED=False,
+         REAR_HEIGHT_REDUCTION=0.0, COMPACT_REAR_WALL_X=40.0,
+         REAR_FAN_CENTER_TANGENTS=None, REAR_FAN_CENTERLINE_OFFSET=50.0,
+         REAR_CABLE_STRAIGHT_RUN=24.0)
 m["clear_scene"]()
 m["validate_config"]()
 assert not m["REAR_BATTERY_SLOT_ENABLED"] and not m["lid_fan_enabled"]()
@@ -29,6 +36,8 @@ inner = tuple((z, m["inset_footprint_loop"](
 base = m["hollow_loft_solid"]("Cable_Fixture_Base", outer, inner)
 lid = m["create_lid"]((), footprint, cameras)
 m["add_rear_fan_mounts"](base, footprint)
+blind_base = m["duplicate_object"](base, "Blind_Entry_Base")
+blind_lid = m["duplicate_object"](lid, "Blind_Entry_Lid")
 records = m["add_rear_cable_entries"](base, lid, footprint)
 assert len(records) == 2
 for part in (base, lid):
@@ -64,4 +73,20 @@ for record in records:
     else:
         raise AssertionError("Blocked rear cable channel accepted")
     bpy.data.objects.remove(blocked, do_unlink=True)
-print("EXTERNAL_POWER_REGRESSION PASS drive datums, two cable entries, drop-in loading, tie slots, lid capture, blocked-channel rejection")
+# Reject an undersized lead allowance at configuration time and independently
+# prove that the geometry validator detects blind recesses if called directly.
+m["REAR_CABLE_STRAIGHT_RUN"] = 1.0
+try:
+    m["validate_config"]()
+except ValueError as error:
+    assert "cross the wall and lid lip" in str(error), str(error)
+else:
+    raise AssertionError("Too-short cable cutter accepted by configuration")
+m["add_rear_cable_entries"](blind_base, blind_lid, footprint)
+try:
+    m["validate_rear_cable_entries"](blind_base, blind_lid, footprint)
+except RuntimeError as error:
+    assert "blocked by" in str(error), str(error)
+else:
+    raise AssertionError("Blind cable recess accepted as a through passage")
+print("EXTERNAL_POWER_REGRESSION PASS drive datums, two cable entries, drop-in loading, tie slots, lid capture, blocked-channel and blind-recess rejection")
