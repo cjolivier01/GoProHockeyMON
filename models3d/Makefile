@@ -583,7 +583,7 @@ $(HOCKEYMOM_CAM_CASE_PLATE_RENDER): $(HOCKEYMOM_CAM_CASE_3MF) \
 # A slicer that saves in place leaves a project newer than its sources that the
 # generator did not write, so it lacks the manifest named in common/print_3mf.py.
 # ZIP member names are stored uncompressed, which keeps this check cheap enough
-# to run for every goal. Rebuild such a project; the generator sets the save aside.
+# to run for every goal. Rebuild such a project and overwrite the slicer save.
 ifneq ($(shell LC_ALL=C grep -qsF Metadata/print_manifest.json $(HOCKEYMON_SPORTS_3MF) || echo rebuild),)
 .PHONY: $(HOCKEYMON_SPORTS_3MF)
 endif
