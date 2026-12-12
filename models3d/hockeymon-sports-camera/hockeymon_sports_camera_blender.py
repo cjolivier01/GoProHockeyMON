@@ -1,6 +1,7 @@
 """Build the low-profile HockeyMON IMX477 enclosure in Blender (millimeters)."""
 
 import math
+import json
 import sys
 import zipfile
 from xml.etree import ElementTree as ET
@@ -1548,6 +1549,9 @@ def build_carrier(index):
 
 
 def build_assembly():
+    # Inspection often leaves the hardware collection active. Build into the
+    # scene root so replacing that collection cannot orphan the new case parts.
+    bpy.context.view_layer.active_layer_collection = bpy.context.view_layer.layer_collection
     # Run Script must also replace objects hidden during an earlier inspection.
     for obj in tuple(bpy.context.scene.objects):
         bpy.data.objects.remove(obj, do_unlink=True)
@@ -1630,6 +1634,24 @@ def validate_printable(obj, path):
         raise ValueError(f"Exported mesh contains disconnected pieces: {path.name}")
 
 
+def configure_print_project(project):
+    # Preset labels alone do not carry their speeds, cooling, temperatures or
+    # printer start/end code. Embed the validated P1S/PETG-HF settings snapshot.
+    profile = json.loads((HERE / "bambu_p1s_petg_hf.json").read_text())
+    with zipfile.ZipFile(project) as archive:
+        members = {info.filename: archive.read(info) for info in archive.infolist()}
+    members["Metadata/project_settings.config"] = json.dumps(profile).encode()
+    settings = ET.fromstring(members["Metadata/model_settings.config"])
+    for obj in settings.findall("object"):
+        if obj.find("metadata[@key='name']").get("value") == "yaw retainer":
+            for key, value in (("wall_loops", "4"), ("sparse_infill_density", "100%")):
+                ET.SubElement(obj, "metadata", {"key": key, "value": value})
+    members["Metadata/model_settings.config"] = ET.tostring(settings, encoding="utf-8")
+    with zipfile.ZipFile(project, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        for name, data in members.items():
+            archive.writestr(name, data)
+
+
 def export_project(parts, directory=GENERATED):
     directory.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=directory, prefix=".print-build-") as temp:
@@ -1659,19 +1681,7 @@ def export_project(parts, directory=GENERATED):
             tpu_parts=[name for name in parts if name.endswith("tpu_boot")],
             plates=PRINT_PLATES,
         )
-        # The small load-bearing cap should not inherit a sparse infill
-        # preset. Keep this override with the generated print project.
-        with zipfile.ZipFile(project) as archive:
-            members = {info.filename: archive.read(info) for info in archive.infolist()}
-        settings = ET.fromstring(members["Metadata/model_settings.config"])
-        for obj in settings.findall("object"):
-            if obj.find("metadata[@key='name']").get("value") == "yaw retainer":
-                for key, value in (("wall_loops", "4"), ("sparse_infill_density", "100%")):
-                    ET.SubElement(obj, "metadata", {"key": key, "value": value})
-        members["Metadata/model_settings.config"] = ET.tostring(settings, encoding="utf-8")
-        with zipfile.ZipFile(project, "w", compression=zipfile.ZIP_DEFLATED) as archive:
-            for name, data in members.items():
-                archive.writestr(name, data)
+        configure_print_project(project)
         hardware = scene_drive_hardware()
         reference_stls = []
         for name, key, angle in DRIVE_REFERENCES:
@@ -1688,6 +1698,7 @@ def export_project(parts, directory=GENERATED):
             title="REFERENCE ONLY - nominal purchased worm and wheel fit models",
             plates=DRIVE_REFERENCE_PLATES,
         )
+        configure_print_project(reference_project)
         set_aside_slicer_save(directory / project.name)
         set_aside_slicer_save(directory / reference_project.name)
         for path in (*stls, project, *reference_stls, reference_project):
