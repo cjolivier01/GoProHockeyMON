@@ -41,7 +41,7 @@ def surface(mesh, point, direction):
 def check_backplate_tracks(plate, shell):
     band = shell["middle_band"]
     # The tray and lid close both vertical ends of the installed slide.
-    for x in (-90, -40, 6):
+    for x in (m.IO_WINDOW[0] + 3, sum(m.IO_WINDOW) / 2, m.IO_WINDOW[1] - 3):
         for name, z, dz in (("base", m.LOWER_SEAM + 1, -1), ("lid", m.BAND_TOP - 1, 1)):
             direction = Vector((0, 0, dz))
             # Start in solid plate below/above all connector openings.
@@ -72,37 +72,93 @@ def check_backplate_tracks(plate, shell):
 
 
 def check_band_seats(shell):
+    """Sample the actual concealed groove/tongue around the full perimeter."""
+    import hockeymom_cam_case_blender as original
+    body = [Vector((x, y, 0)) for x, y in m.body_plan()]
     band = shell["middle_band"]
-    for name, z, up in (("base", m.LOWER_SEAM, 1), ("lid", m.BAND_TOP, -1)):
-        for x, y, angle in m.BAND_SEATS:
-            rotation = Matrix.Rotation(math.radians(angle), 3, "Z")
-            inward = rotation @ Vector((1, 0, 0))
-            vertical = Vector((0, 0, up))
-            for along in (-12, 0, 12):
-                offset = Vector((m.BAND_SETBACK + m.WALL / 2, along, 0))
-                center = Vector((x, y, z)) + rotation @ offset
-                probe = center + vertical * 0.6
-                floor = surface(shell[name], probe, -vertical)
-                assert abs(floor.z - z) < 0.02, "Incorrect channel floor"
-                for direction in (-inward, inward):
-                    rim = surface(shell[name], probe, direction)
-                    wall = surface(band, probe, direction)
-                    assert 0.25 < (rim - wall).dot(direction) < 0.35, "Incorrect band seat fit"
-                    above = rim + direction * 0.8 + vertical * 3
-                    top = surface(shell[name], above, -vertical)
-                    assert (top.z - z) * up >= 1.49, "Shallow band seat"
+    for name, seam, direction in (("base", m.LOWER_SEAM, -1), ("lid", m.BAND_TOP, 1)):
+        quadrants = set()
+        samples = 0
+        for start, end in zip(body, body[1:] + body[:1]):
+            tangent = (end - start).normalized()
+            inward = Vector((-tangent.y, tangent.x, 0))
+            for fraction in (0.25, 0.5, 0.75):
+                edge = start.lerp(end, fraction)
+                point = edge + inward * 3.65
+                point.z = seam - direction * 0.7
+                # Camera and I/O openings, and post sockets, interrupt the
+                # sleeve locally; the remaining perimeter must all locate.
+                # Local reliefs serve the screw ribs, lens flanges, shaft
+                # seal and removable I/O panel; sample the rest continuously.
+                def at_rib(xy, heading):
+                    a = Vector((*xy, 0))
+                    d = Vector((*heading, 0))
+                    q = point.copy(); q.z = 0
+                    t = max(0, min(10, (q - a).dot(d)))
+                    return (q - a - t * d).length < 2.5
+                if any(at_rib(xy, d) for xy, d in zip(m.CASE_SCREWS, m.SLEEVE_DIRECTIONS)):
+                    continue
+                if any(abs((m.camera_transform(i).inverted() @ point).x) < 32
+                       and -55 < (m.camera_transform(i).inverted() @ point).y < -10 for i in (0, 1)):
+                    continue
+                if point.y > 80 and m.IO_WINDOW[0] - 7 < point.x < m.IO_WINDOW[1] + 7:
+                    continue
+                if point.y < -90 and abs(point.x - m.WORM_X) < 8:
+                    continue
+                if name == "lid" and point.y > 80 and 67 < point.x < 75:
+                    continue
+                if not original.point_inside_closed_bvh(band, point):
+                    continue
+                samples += 1
+                quadrants.add((edge.x > 0, edge.y > -15))
+                for ray in (-inward, inward):
+                    tongue = surface(band, point, ray)
+                    groove = surface(shell[name], point, ray)
+                    assert 0.25 < (groove - tongue).dot(ray) < 0.35, (
+                        f"{name} perimeter fit at {tuple(point)}"
+                    )
+                vertical = Vector((0, 0, direction))
+                tip = surface(band, point, vertical)
+                floor = surface(shell[name], point, vertical)
+                assert 0.15 < (floor - tip).dot(vertical) < 0.25, "Tongue bottoms in channel"
+                # An intact outside wall conceals the slot at every station.
+                outer_face = surface(shell[name], point, -inward)
+                outside = surface(shell[name], outer_face - inward * 0.02, -inward)
+                assert (outside - outer_face).length >= 1.0, "Visible/thin channel outer rim"
+        assert samples >= 120 and len(quadrants) == 4, "Channel does not wrap around the case"
+
+
+def check_post_outer_skin(parts):
+    """No case post or its socket may open the sleeve's exterior wall."""
+    import hockeymom_cam_case_blender as original
+    band = tree(parts["middle_band"])
+    outline = [Vector((x, y, 0)) for x, y in m.body_plan()]
+    for xy in m.CASE_SCREWS:
+        center = Vector((*xy, 0))
+        candidates = []
+        for start, end in zip(outline, outline[1:] + outline[:1]):
+            edge = end - start
+            fraction = max(0, min(1, (center - start).dot(edge) / edge.length_squared))
+            point = start + fraction * edge
+            inward = Vector((-edge.y, edge.x, 0)).normalized()
+            candidates.append(((point - center).length, point, inward))
+        _, edge, inward = min(candidates, key=lambda row: row[0])
+        for z in [m.LOWER_SEAM + 0.05, *range(9, 44), m.BAND_TOP - 0.05]:
+            point = edge + inward * 3.65
+            point.z = z
+            assert original.point_inside_closed_bvh(band, point), (
+                f"Post at {xy} opens the sleeve wall at Z={z}"
+            )
+            outer = surface(band, point, -inward)
+            inner = surface(band, point, inward)
+            assert (inner - outer).dot(inward) >= 0.95, (
+                f"Post at {xy} leaves an unprintable exterior skin at Z={z}"
+            )
 
 
 def check_case_screws(shell):
-    # Pin the two-length post scheme to the literals the layout was built
-    # around. Each shallow post is shallow for a measured reason: one clears
-    # the controller board, the other keeps the band's thin outer skin at
-    # the height it already has on master.
-    assert all(xy in m.CASE_SCREWS for xy in m.SHALLOW_POST_SCREWS), "Unknown shallow post"
-    assert math.isclose(m.SHALLOW_POST_END, 38.0, abs_tol=1e-9)
-    assert math.isclose(min(m.POST_ENDS), 34.95, abs_tol=0.01)
-    deep = [e for e in m.POST_ENDS if e < m.SHALLOW_POST_END - 0.01]
-    assert len(m.POST_ENDS) == 6 and len(deep) == 4, "Upper-shell post split changed"
+    assert len(m.POST_ENDS) == 6
+    assert all(math.isclose(end, 34.95, abs_tol=0.01) for end in m.POST_ENDS)
     # Nothing may creep back down the side of the controller board.
     keepout = m.box(
         "Board keep-out",
@@ -123,11 +179,10 @@ def check_case_screws(shell):
         end = surface(shell["lid"], (x, y, m.LOWER_SEAM), up).z
         tip = seat + m.CASE_SCREW_LENGTH
         assert seat >= 3, "Socket head projects below the tray"
-        # Four posts drop far enough for the screw to thread a whole 8 mm
-        # insert. Two cannot, and take what is left, which is still past
-        # the 1.5 x diameter guideline.
-        wanted = 5.0 if post_end == m.SHALLOW_POST_END else m.M3_INSERT_LENGTH
+        wanted = m.M3_INSERT_LENGTH
         assert math.isclose(post, post_end, abs_tol=0.02), "Post moved"
+        sleeve_top = surface(shell["middle_band"], (x + 2.5, y, post_end + 2), (0, 0, -1)).z
+        assert abs(sleeve_top - post_end) < 0.02, "Lid does not bear on sleeve foot"
         assert tip - post >= wanted, "Case screw engagement too short"
         assert end - tip >= 0.6, "Case screw bottoms in its pilot"
         assert end - post >= m.M3_INSERT_LENGTH + 0.6, "Pilot misses an 8 mm insert"
@@ -236,15 +291,6 @@ def check_cameras(parts, shell):
         "Lens keepout", m.LENS_KEEP_OUT_RADIUS, m.LENS_FACE_Y - 3, m.CAMERA_BOARD_Y
     )
     stage = parts["yaw_turntable"]
-    bank = m.box(
-        "Battery margin",
-        m.PACK[0] - 0.5,
-        m.PACK[1] + 0.5,
-        m.PACK[2] - 0.5,
-        m.PACK[3] + 0.5,
-        *m.PACK[4:],
-    )
-    bank_tree = {"battery": tree(bank)}
     washer = m.cylinder(
         "M3 pivot washer",
         m.CAMERA_PIVOTS[1],
@@ -269,13 +315,11 @@ def check_cameras(parts, shell):
             for obj in (carrier, pcb, lens, ribbon):
                 obj.matrix_world = pose
                 clear(obj, shell, f"yaw {angle}", 0.025)
-                clear(obj, bank_tree, "loaded battery clearance")
             clear(lens, {"carrier": tree(carrier)}, "lens fit")
             clear(ribbon, {"carrier": tree(carrier)}, "ribbon fit")
             if index:
                 stage.matrix_world = pose
                 clear(stage, shell, "gear travel", 0.025)
-                clear(stage, bank_tree, "loaded stage clearance")
                 clear(
                     stage,
                     {"PCB": tree(pcb), "lens": tree(lens), "ribbon": tree(ribbon)},
@@ -449,9 +493,10 @@ def check_electronics(parts, shell):
                 (-0.45 * r, 1.2 * r, False),
                 (0.45 * r, 1.2 * r, False),
             ):
-                hit = wall.ray_cast((-104, y + dy, level + dz), (1, 0, 0), 10)[0]
-                if (hit is None) != open_path:
-                    raise ValueError(f"Incorrect teardrop vent at Y={y}, Z={level}")
+                for side in (-1, 1):
+                    hit = wall.ray_cast((104 * side, y + dy, level + dz), (-side, 0, 0), 10)[0]
+                    if (hit is None) != open_path:
+                        raise ValueError(f"Incorrect teardrop vent at side={side}, Y={y}, Z={level}")
     plate = parts["io_plate"]
     fixed = {k: shell[k] for k in ("base", "middle_band")}
     for lift in range(0, 57, 2):
@@ -468,10 +513,6 @@ def check_electronics(parts, shell):
         clear(nose, {**fixed, "plate": tree(plate)}, "I/O mating face")
         if abs(m.IO_FACE - (m.BOARD_REAR + depth)) > 0.16:
             raise ValueError(f"{name} face is recessed or proud by over 0.16 mm")
-    pack = m.box("P62-E1", *m.PACK)
-    for lift in (0.025, 5, 14, 26, 48):
-        clear(pack, fixed, "battery removal", lift)
-        clear(parts["battery_bar"], fixed, "hold-down removal", lift)
 
 
 def check_worm_drive(parts, shell):
@@ -644,14 +685,9 @@ def check_worm_drive(parts, shell):
         parts[key].matrix_world = m.camera_transform(1)
 
 
-# The band's outer skin is already under one extrusion bead outside the
-# socket at this screw on master, where the socket is 6.0 mm tall. It is
-# exempt at that skin and that height, and no thinner or taller, which is
-# why its post stays short.
-PREEXISTING_THIN_SOCKET = {(95.9, -26): (0.36, 6.0)}
-# These two sockets stand in open air inside the band with no skin outside
-# them at all. Anywhere else, measuring nothing means the scan broke.
-SOCKETS_WITHOUT_BAND_SKIN = {(3.5, -91), (93, 76)}
+# The relocated posts stand clear of the wall above their sleeve seats.
+# Their exterior skin is checked independently along the full height.
+SOCKETS_WITHOUT_BAND_SKIN = {(3.5, -91), (91.5, -26), (93, 76), (62, 78), (-93, 76), (-91.5, -26)}
 
 
 def check_shell_walls(parts):
@@ -712,7 +748,7 @@ def check_shell_walls(parts):
         return [wall(volume, pt, bore) for pt in points]
 
     # An exemption keyed on a screw that no longer exists is dead weight.
-    for named in (*PREEXISTING_THIN_SOCKET, *SOCKETS_WITHOUT_BAND_SKIN):
+    for named in SOCKETS_WITHOUT_BAND_SKIN:
         assert named in m.CASE_SCREWS, f"{named} is not a case screw"
     for xy, end in zip(m.CASE_SCREWS, m.POST_ENDS):
         bores = [
@@ -740,14 +776,7 @@ def check_shell_walls(parts):
             )
             continue
         thin = min(skins)
-        if thin <= 0.42:
-            allowed = PREEXISTING_THIN_SOCKET.get(tuple(xy))
-            assert allowed is not None, f"Socket at {xy} leaves {thin:.2f} mm of band skin"
-            floor, height = allowed
-            assert thin >= floor, f"Pre-existing thin socket at {xy} fell to {thin:.2f} mm"
-            assert m.BAND_TOP - end <= height + 0.01, (
-                f"Sub-bead band socket at {xy} grew to {m.BAND_TOP - end:.2f} mm"
-            )
+        assert thin >= 1.1, f"Socket at {xy} leaves {thin:.2f} mm of band skin"
 
     # The foot between the cartridge counterbore and the camera-board slot
     # behind it. Growing the boss or its clearance eats this web, and at
@@ -816,15 +845,6 @@ def insert_sites():
     full = m.M3_INSERT_LENGTH
     sites = [
         ("idler bridge post", m.IDLER_POSTS, m.CAP_BOTTOM, -1, None, full, "base"),
-        (
-            "battery bar post",
-            tuple((x, m.PACK_BAR_Y) for x in m.PACK_SCREWS),
-            m.PACK_BAR_Z,
-            -1,
-            None,
-            full,
-            "base",
-        ),
         ("hatch pocket", m.HATCH_SCREWS, m.TOP, -1, None, full, "lid"),
         (
             "fixed carrier mount",
@@ -838,8 +858,7 @@ def insert_sites():
         ("stage pivot", (m.CAMERA_PIVOTS[1],), m.PIVOT_POST_TOP, -1, None, m.M3_SHORT_INSERT_LENGTH, "base"),
         ("cartridge bolt", m.CARTRIDGE_BOLTS, m.STAGE_Z, 1, turntable, m.M3_SHORT_INSERT_LENGTH, "yaw_turntable"),
     ]
-    # Four upper-shell posts drop to POST_END and two stay short, but
-    # every one of them holds a full-length insert.
+    # All six upper-shell screws engage the full-length insert.
     sites += [
         ("upper shell post", (xy,), end, 1, None, full, "lid")
         for xy, end in zip(m.CASE_SCREWS, m.POST_ENDS)
@@ -909,14 +928,6 @@ def check_m3_screw_length(parts):
             -1,
             None,
             m.FIXED_CARRIER_SCREW_LENGTH,
-        ),
-        (
-            "battery bar post",
-            tuple((x, m.PACK_BAR_Y) for x in m.PACK_SCREWS),
-            m.PACK_BAR_Z + 4,
-            -1,
-            None,
-            m.LONG_SCREW_LENGTH,
         ),
         ("hatch screw", m.HATCH_SCREWS, m.TOP + m.HATCH_THICKNESS, -1, None, full),
         ("cartridge bolt", m.CARTRIDGE_BOLTS, m.FOOT_BOTTOM + 4.8, -1, turntable, full),
@@ -1058,9 +1069,18 @@ def check_mount_and_m3(parts):
         original.BOTTOM_THICKNESS = saved_floor
         base.data.transform(Matrix.Rotation(math.pi / 2, 4, "Z"))
 
-    cable = m.box("Cable tie access", 8, 12, -12, -4, 5.1, 8.4)
-    clear(cable, {"base": tree(base)}, "cable tie threading")
-    bpy.data.objects.remove(cable, do_unlink=True)
+    for x, y in m.CABLE_TIES:
+        cable = m.box("Cable tie access", x - 2, x + 2, y - 4, y + 4, 5.1, 8.4)
+        clear(cable, {"base": tree(base)}, "cable tie threading")
+        bpy.data.objects.remove(cable, do_unlink=True)
+    assert m.TRIPOD_X == 0.0, "Mount must stay on the left/right centerline"
+    assert abs(sum(m.BOARD_XY[:2])) < 1e-8, "Controller is not centered"
+    # Keep the support's projected footprint clear of the entire intake baffle.
+    reach = original.bottom_mount_feature_radius() + 22.6 + 1.0
+    assert math.dist((m.TRIPOD_X, m.TRIPOD_Y), m.FAN_XY) >= reach
+    assert math.dist((m.TRIPOD_X, m.TRIPOD_Y + 1), m.FAN_XY) < reach, (
+        "Mount could move closer to the center while retaining 1 mm air-guide clearance"
+    )
 
     for name, points, low, high in (
         ("access_hatch", m.HATCH_SCREWS, m.TOP - 0.1, m.TOP + m.HATCH_THICKNESS + 0.1),
@@ -1096,6 +1116,7 @@ def main():
     )
     check_band_seats(shell)
     check_case_screws(shell)
+    check_post_outer_skin(parts)
     check_band_prints_unsupported(parts["middle_band"])
     check_mount_and_m3(parts)
     check_m3_screw_length(parts)

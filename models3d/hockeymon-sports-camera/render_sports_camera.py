@@ -172,19 +172,6 @@ def show_hardware():
                     ),
                     GLASS,
                 )
-    color(model.box("P62-E1 power bank", *model.PACK), (0.34, 0.36, 0.39, 1))
-    x0, x1, _, y1, _, z1 = model.PACK
-    color(
-        model.box(
-            "Power bank display", x0 + 7, x0 + 26, y1 - 26, y1 - 5, z1, z1 + 0.03
-        ),
-        DARK,
-    )
-    for x in (x0 + 15, x0 + 35, x1 - 15):
-        color(
-            model.box("Power bank USB socket", x - 3.8, x + 3.8, y1, y1 + 0.03, 16, 19),
-            DARK,
-        )
 
 
 def pivot_hardware():
@@ -263,6 +250,37 @@ def render_yaw_retention(parts):
         text("Tighten the screw against the cap; do not leave it loose to permit rotation.",
              -30, -19, 1.15)
     render(model.GENERATED / "yaw_retention.png", (15, -75, 25), (0, 0, 7), 64, labels)
+
+
+def render_shell_channels(parts):
+    """Actual mating faces, laid out so the perimeter channels are visible."""
+    for obj in bpy.context.scene.objects:
+        obj.hide_render = True
+    for name, x, shade in (("base", -225, SHELL), ("middle_band", 0, TEAL), ("lid", 225, SHELL)):
+        source = parts[name]
+        obj = bpy.data.objects.new(name + " mating face", source.data.copy())
+        bpy.context.collection.objects.link(obj)
+        obj.matrix_world = Matrix.Translation((x, 0, 0)) @ source.matrix_world
+        if name == "lid":
+            obj.matrix_world = Matrix.Translation((x, 0, model.TOP)) @ Matrix.Rotation(math.pi, 4, "X") @ source.matrix_world
+        color(obj, shade)
+
+    def labels(camera):
+        def text(body, x, y, size):
+            font = bpy.data.curves.new(body, "FONT")
+            font.body, font.size, font.align_x = body, size, "CENTER"
+            obj = bpy.data.objects.new(body, font)
+            bpy.context.collection.objects.link(obj)
+            obj.matrix_world = camera.matrix_world @ Matrix.Translation((x, y, -20))
+            color(obj, (0.93, 0.96, 1.0, 1))
+        text("CONCEALED PERIMETER CHANNELS", 0, 165, 17)
+        for x, title, detail in ((-225, "BASE", "Recessed channel behind outer rim"),
+                                  (0, "MIDDLE SLEEVE", "Tapered tongues on both edges"),
+                                  (225, "LID - UNDERSIDE", "Matching recessed channel")):
+            text(title, x, 125, 12)
+            text(detail, x, -130, 8)
+        text("Actual printable geometry / no exposed locating ridges / original case envelope", 0, -170, 9)
+    render(model.GENERATED / "shell_channels.png", (0, -480, 820), (0, 0, 18), 690, labels)
 
 
 def render(path, eye, focus, scale, annotate=None, *, clip_end=1000, background=0.14):
@@ -415,7 +433,6 @@ def main():
         "front_knob": TEAL,
         "idler_cap": DARK,
         "fixed_camera_carrier": DARK,
-        "battery_bar": DARK,
         "fixed_lens_housing": DARK,
         "adjustable_lens_housing": DARK,
         "fixed_tpu_boot": (0.17, 0.21, 0.24, 1),
@@ -511,6 +528,7 @@ def main():
     render_spindle_section(parts, drive)
     render_print_details(parts)
     render_yaw_retention(parts)
+    render_shell_channels(parts)
 
 
 if __name__ == "__main__":

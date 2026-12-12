@@ -72,9 +72,8 @@ M3_SHORT_INSERT_LENGTH = 5.0
 # screw it has on master: an M3 x 8 would bite only 2.7 mm there.
 FIXED_CARRIER_SCREW_LENGTH = 10.0
 FIXED_CARRIER_PILOT_DEPTH = 5.6
-# The idler bridge and the battery bar stand on 16 mm pilots, cut that deep
-# so a longer screw could be used. Use it: an M3 x 8 bites 3.1 and 3.5 mm
-# there, well under the 1.5 x diameter the rest of the case holds to.
+# The idler bridge has 16 mm pilots. An M3 x 12 engages 7.1 mm of
+# its 8 mm insert; an M3 x 8 would engage only 3.1 mm.
 LONG_SCREW_LENGTH = 12.0
 WASHER_THICKNESS = 0.5
 SCREW_SEAT_Z = 3.25
@@ -86,27 +85,17 @@ POST_END = SCREW_SEAT_Z + CASE_SCREW_LENGTH - (M3_INSERT_LENGTH + 0.3)
 # also caps the case screw. With the 0.70 mm the pilot keeps past the tip,
 # 40 mm is the longest that fits; 42 would bottom and jack the lid.
 POST_PILOT_DEPTH = 9.0
-# Three short channels locate the straight band walls in both horizontal axes.
-# Local +X points into the case and local Y runs along each channel.
-BAND_SEATS = ((-102, 24, 0), (102, 24, 180), (58, 87, -90))
+# The sleeve tongues enter recessed, concealed perimeter channels.
 SEAT_CLEARANCE = 0.30
 SEAT_DEPTH = 1.5
-CASE_SCREWS = ((3.5, -91), (95.9, -26), (93, 76), (16, 78), (-96.1, 62), (-95.5, -26))
-# Dropping a post to POST_END is what lets the 40 mm screw thread a whole
-# 8 mm insert. Four posts have the room. Two do not: one would run down the
-# side of the controller board at 0.5 mm, inside the seating play, and the
-# other sits where the band's outer skin is already just 0.37 mm outside
-# its socket, so dropping it would stretch that sub-bead wall from 6 mm to
-# 9 mm of height on a weather-sealed surface. Both keep their original
-# length, and their screws take 5.25 mm of the same 8 mm insert.
+SEAT_AXIAL_CLEARANCE = 0.20
+TONGUE_OUTER = 2.85
+TONGUE_INNER = 4.45
+CASE_SCREWS = ((3.5, -91), (91.5, -26), (93, 76), (62, 78), (-93, 76), (-91.5, -26))
 LID_POST_RADIUS = 3.6
 LID_POST_SOCKET_RADIUS = 3.82
-SHALLOW_POST_SCREWS = ((-96.1, 62), (95.9, -26))
-SHALLOW_POST_END = 38.0
-POST_ENDS = tuple(
-    SHALLOW_POST_END if xy in SHALLOW_POST_SCREWS else POST_END for xy in CASE_SCREWS
-)
-DEEPEST_POST = min(POST_ENDS)
+POST_ENDS = (POST_END,) * len(CASE_SCREWS)
+DEEPEST_POST = POST_END
 # Each sleeve joins the inside of the band via a short radial web.
 SLEEVE_DIRECTIONS = ((0, -1), (1, 0), (1, 0), (0, 1), (-1, 0), (-1, 0))
 HATCH_CENTER = (14, -60)
@@ -141,12 +130,12 @@ GLASS_FRONT = GLASS_BACK - 2.0
 # edges in NVIDIA's top view. Use the four developer-kit stand holes.
 IO_FACE = 86.0
 # The right track fits between the PCB edge and the rear lid post.
-IO_WINDOW = (-93.0, 8.85)
+IO_WINDOW = (-51.0, 50.85)
 IO_TRACK_DEPTH = 4.4
 IO_TAB_THICKNESS = 2.8
 IO_SLIDE_CLEARANCE = 0.30  # Per face, including each groove root.
 IO_TRACK_WALL = 2.0
-BOARD_RIGHT = 8.0
+BOARD_RIGHT = 50.0
 BOARD_REAR = IO_FACE - 1.65
 BOARD_XY = (BOARD_RIGHT - 100, BOARD_RIGHT, BOARD_REAR - 79, BOARD_REAR)
 # Inverted P3768. BOARD_Z denotes its original underside (the upper PCB face).
@@ -163,13 +152,10 @@ COOLER_BOTTOM = BOARD_Z - 29.866
 FEET = ((-73, -56), (73, -56), (-73, 63), (73, 63))
 INLET_RADIUS = 20.8
 
-# INIU P62-E1 upper published envelope (ports face the rear).
-PACK = (18.5, 89.5, -44.0, 66.0, 4.6, 33.6)
-PACK_SCREWS = (13.7, 93.78)
-PACK_BAR_Y = 39.0
-PACK_BAR_Z = 34.9
-TRIPOD_X = -3.0
-TRIPOD_Y = -30.0
+# External power leaves both flanks clear and the controller centered.
+TRIPOD_X = 0.0
+TRIPOD_Y = -19.0
+CABLE_TIES = ((-62, -8), (62, -8))
 M3_CLEARANCE = 3.4
 M3_INSERT_PILOT = 4.1
 # The default screw at an M3 heat-insert pilot. Sites with the depth for a
@@ -191,7 +177,6 @@ PARTS = (
     "front_knob",
     "fixed_camera_carrier",
     "adjustable_camera_carrier",
-    "battery_bar",
     "fixed_lens_housing",
     "adjustable_lens_housing",
     "fixed_tpu_boot",
@@ -217,7 +202,7 @@ PRINT_PLATES = (
         "PETG middle band and hardware",
         (
             ("middle_band",),
-            ("battery_bar", "front_knob", "worm_shaft_reference", "yaw_retainer"),
+            ("front_knob", "worm_shaft_reference", "yaw_retainer"),
         ),
         24,
     ),
@@ -587,25 +572,61 @@ def build_boot(index, yaw=0, installed=False):
     return boot
 
 
+def perimeter_ring(name, sections):
+    """Closed annular loft from (z, outer inset, inner inset) sections."""
+    body = body_plan()
+    loops = [[(x, y, z) for x, y in inset(body, outer)] for z, outer, _ in sections]
+    loops += [[(x, y, z) for x, y in inset(body, inner)]
+              for z, _, inner in reversed(sections)]
+    return ring_mesh(name, loops)
+
+
 def add_band_seats(shell, seam, inverted=False):
-    # Extrude the U-section across a straight stretch of wall. The feet grow
-    # out of the rolled shell at printable slopes, in either print orientation.
-    outer = BAND_SETBACK - SEAT_CLEARANCE
-    inner = BAND_SETBACK + WALL + SEAT_CLEARANCE
-    profile = [
-        (1.2, -2.8), (4.25, -2.8),
-        (inner + 1.8, 0), (inner + 1.8, SEAT_DEPTH),
-        (inner + 0.35, SEAT_DEPTH), (inner, SEAT_DEPTH - 0.35), (inner, 0),
-        (outer, 0), (outer, SEAT_DEPTH - 0.35), (outer - 0.35, SEAT_DEPTH),
-        (outer - 1.8, SEAT_DEPTH), (outer - 1.8, 0),
-    ]
-    for x, y, angle in BAND_SEATS:
-        seat = cross_section("Band locating channel", profile, -14, 14)
-        pose = Matrix.Translation((x, y, seam)) @ Matrix.Rotation(math.radians(angle), 4, "Z")
-        if inverted:
-            pose = pose @ Matrix.Rotation(math.pi, 4, "X")
-        seat.matrix_world = pose
-        fuse(shell, seat)
+    # A continuous rim hides the groove; all of it lies within the original
+    # outer envelope. Sleeve feet keep the axial datum at z=8 / z=44.
+    direction = 1 if inverted else -1
+    mouth = seam - direction * SEAT_DEPTH
+    outer = TONGUE_OUTER - SEAT_CLEARANCE
+    inner = TONGUE_INNER + SEAT_CLEARANCE
+    lip = perimeter_ring("Concealed perimeter rim", [
+        (mouth, 0.8, 6.2), (seam + direction * 0.35, 0.8, 6.2),
+    ])
+    for index in (0, 1):
+        cut(lip, socket_tool(index, 4.5, -55, -10))
+    # Leave the existing removable panel/track and seal-boss interfaces clear.
+    cut(lip, box("Rear panel rim relief", IO_WINDOW[0] - IO_TRACK_DEPTH - IO_TRACK_WALL - 0.3,
+                 IO_WINDOW[1] + IO_TRACK_DEPTH + IO_TRACK_WALL + 0.3,
+                 IO_FACE - IO_TAB_THICKNESS - IO_SLIDE_CLEARANCE - IO_TRACK_WALL - 0.3,
+                 IO_FACE + IO_SLIDE_CLEARANCE + IO_TRACK_WALL + 0.3,
+                 min(mouth, seam) - 0.5, max(mouth, seam) + 0.5))
+    for apex in (math.pi / 2, -math.pi / 2):
+        cut(lip, worm_axis_teardrop("Seal boss rim relief", 7.55, PORT_FACE - 0.3, -94.0, apex))
+    if inverted:
+        cut(lip, box("Fan lead rim relief", 67.7, 74.3, 81.4, 88.3, mouth - 0.1, seam + 0.4))
+    fuse(shell, lip)
+    groove = perimeter_ring("Continuous recessed channel", [
+        (mouth - direction * 0.1, outer, inner),
+        (seam + direction * SEAT_AXIAL_CLEARANCE, outer, inner),
+    ])
+    if inverted:
+        for xy in CASE_SCREWS:
+            cut(groove, cylinder("Keep post root", xy, LID_POST_RADIUS + 0.05,
+                                 mouth - 0.2, seam + 0.5))
+    cut(shell, groove)
+    if not inverted:
+        # The six sleeve feet bear on the original tray datum. Their local
+        # pockets interrupt only the inner groove wall, keeping the rim intact.
+        for (x, y), (dx, dy) in zip(CASE_SCREWS, SLEEVE_DIRECTIONS):
+            pocket = cylinder("Sleeve foot pocket", (x, y), 3.8, seam, mouth + 0.2)
+            end = (x + dx * 10, y + dy * 10)
+            fuse(pocket, box("Sleeve rib pocket", min(x, end[0]) - 2.1,
+                             max(x, end[0]) + 2.1, min(y, end[1]) - 2.1,
+                             max(y, end[1]) + 2.1, seam, mouth + 0.2))
+            apply_boolean(pocket, polygon_prism_z("Keep outside rim", inset(body_plan(), outer),
+                          seam - 0.1, mouth + 0.3), "INTERSECT", "Hidden foot pocket", solver="EXACT")
+            cut(shell, pocket)
+        for xy in CASE_SCREWS:
+            cut(shell, cylinder("Clear seat screw bore", xy, 1.72, -1, mouth + 1))
 
 
 def build_base():
@@ -618,10 +639,10 @@ def build_base():
             for z in levels
         ],
     )
-    cut(
-        base,
-        polygon_prism_z("Interior", inset(body, WALL + 1.4), FLOOR, LOWER_SEAM + 1),
-    )
+    cavity = polygon_prism_z("Interior", inset(body, 6.2), FLOOR, LOWER_SEAM + 1)
+    for xy in CASE_SCREWS:
+        cut(cavity, cylinder("Keep screw seat", xy, 4.3, FLOOR - 1, LOWER_SEAM + 2))
+    cut(base, cavity)
     receiver(base, "Fixed carrier pivot", CAMERA_PIVOTS[0], 5.5, FOOT_BOTTOM, M3_INSERT_PILOT, FIXED_CARRIER_PILOT_DEPTH)
     clamp = camera_transform(0) @ Vector((0, CLAMP_RADIUS, 0))
     receiver(base, "Fixed carrier clamp", clamp.xy, 4.5, FOOT_BOTTOM, M3_INSERT_PILOT, FIXED_CARRIER_PILOT_DEPTH)
@@ -667,32 +688,14 @@ def build_base():
     stop = camera_transform(1) @ Vector((0, CLAMP_RADIUS, 0))
     fuse(base, cylinder("Travel stop", stop.xy, 1.5, FLOOR - 0.25, 6.8))
     for xy in CASE_SCREWS:
-        fuse(base, cylinder("Lower screw seat", xy, 4.3, FLOOR - 0.3, LOWER_SEAM))
         cut(base, cylinder("M3 through", xy, 1.72, -1, LOWER_SEAM + 1))
         cut(base, cylinder("Recessed socket head", xy, 3.05, -1, SCREW_SEAT_Z))
     for xy in BOARD_HOLES:
         # Component-side keepouts near the fan header restrict the tip.
         fuse(base, cylinder("P3768 standoff foot", xy, 4.1, FLOOR - 0.2, STAND_TOP - 8))
         receiver(base, "P3768 standoff", xy, 3.1, STAND_TOP, 3.5, BOARD_PILOT_DEPTH)
-    x0, x1, y0, y1, _, _ = PACK
-    for x in (x0 + 8, x1 - 8):
-        fuse(
-            base,
-            box("Battery rest", x - 3, x + 3, y0 + 3, y1 - 3, FLOOR - 0.3, PACK[4]),
-        )
-    for y in (y0 - 2.4, y1 + 0.8):
-        for x in (x0 + 1, x1 - 6):
-            fuse(base, box("Battery end stop", x, x + 5, y, y + 1.6, FLOOR - 0.3, 11.5))
-    for x in (x0 - 2.5, x1 + 0.8):
-        fuse(
-            base,
-            box("Battery side guide", x, x + 1.7, y0 + 4, y1 - 3, FLOOR - 0.3, 11.5),
-        )
-    for x in PACK_SCREWS:
-        receiver(base, "Battery bar post", (x, PACK_BAR_Y), 3.5, PACK_BAR_Z, M3_INSERT_PILOT, 16.0)
-
     # Two low crossbars hold loose power/CSI slack down with a small cable tie.
-    for x, y in ((10, -8), (36, 75)):
+    for x, y in CABLE_TIES:
         fuse(
             base, box("Cable tie bridge", x - 5, x + 5, y - 3, y + 3, FLOOR - 0.3, 11.0)
         )
@@ -701,7 +704,12 @@ def build_base():
     # The original case defines forward along -X; this enclosure uses -Y.
     # Reuse its entire tilted seat and six relieved snap tongues unchanged.
     base.data.transform(Matrix.Rotation(-math.pi / 2, 4, "Z"))
-    add_bottom_mount_hole(base, (TRIPOD_Y, -TRIPOD_X))
+    # Construct the small snap tongues at a local origin; translating their
+    # Boolean operands first can leave coincident sliver edges in Blender.
+    mount_position = Vector((TRIPOD_Y, -TRIPOD_X, 0))
+    base.data.transform(Matrix.Translation(-mount_position))
+    add_bottom_mount_hole(base, (0, 0))
+    base.data.transform(Matrix.Translation(mount_position))
     base.data.transform(Matrix.Rotation(math.pi / 2, 4, "Z"))
     # The inverted cooler draws straight through a guarded intake. The short
     # annular baffle separates that inlet from heated air leaving the fins.
@@ -720,17 +728,25 @@ def build_base():
 
 def build_band():
     body = body_plan()
-    band = polygon_prism_z(
-        "Middle band", inset(body, BAND_SETBACK), LOWER_SEAM, BAND_TOP
-    )
-    cavity = polygon_prism_z(
-        "Interior", inset(body, BAND_SETBACK + WALL), LOWER_SEAM - 1, BAND_TOP + 1
-    )
+    sections = [
+        (LOWER_SEAM, TONGUE_OUTER + 0.3, TONGUE_INNER - 0.3),
+        (LOWER_SEAM + 0.3, TONGUE_OUTER, TONGUE_INNER),
+        (LOWER_SEAM + SEAT_DEPTH, TONGUE_OUTER, TONGUE_INNER),
+        (LOWER_SEAM + SEAT_DEPTH + 2.0, BAND_SETBACK, BAND_SETBACK + WALL),
+        (BAND_TOP - SEAT_DEPTH - 2.0, BAND_SETBACK, BAND_SETBACK + WALL),
+        (BAND_TOP - SEAT_DEPTH, TONGUE_OUTER, TONGUE_INNER),
+        (BAND_TOP - 0.3, TONGUE_OUTER, TONGUE_INNER),
+        (BAND_TOP, TONGUE_OUTER + 0.3, TONGUE_INNER - 0.3),
+    ]
+    band = loft("Middle band", [(inset(body, outside), z) for z, outside, _ in sections])
+    cavity = loft("Interior", [(inset(body, inside), z) for z, _, inside in
+                               [(sections[0][0] - 0.1, *sections[0][1:]), *sections,
+                                (sections[-1][0] + 0.1, *sections[-1][1:])]])
     for index in (0, 1):
         cut(cavity, socket_tool(index, 4.2, -50, -16.7))
     cut(band, cavity)
     for (x, y), (dx, dy), end in zip(CASE_SCREWS, SLEEVE_DIRECTIONS, POST_ENDS):
-        fuse(band, cylinder("Through sleeve", (x, y), 3.5, LOWER_SEAM, end - 0.15))
+        fuse(band, cylinder("Through sleeve", (x, y), 3.5, LOWER_SEAM, end))
         # Join even the offset front/rear sleeves to the curved wall. Trim the
         # outside later to preserve the continuous surface.
         rib_end = (x + dx * 10, y + dy * 10)
@@ -743,18 +759,18 @@ def build_band():
                 min(y, rib_end[1]) - 1.8,
                 max(y, rib_end[1]) + 1.8,
                 LOWER_SEAM,
-                end - 0.15,
+                end,
             ),
         )
         cut(
             band,
-            cylinder("Through sleeve bore", (x, y), 1.85, LOWER_SEAM - 1, end + 1),
+            cylinder("Through sleeve bore", (x, y), 1.85, LOWER_SEAM - SEAT_DEPTH - 1, end + 1),
         )
     apply_boolean(
         band,
-        polygon_prism_z(
-            "Outer trim", inset(body, BAND_SETBACK), LOWER_SEAM - 1, BAND_TOP + 1
-        ),
+        loft("Outer trim", [(inset(body, outer), z) for z, outer, _ in
+                            [(sections[0][0] - 0.1, *sections[0][1:]), *sections,
+                             (sections[-1][0] + 0.1, *sections[-1][1:])]]),
         "INTERSECT",
         "Smooth perimeter",
         solver="EXACT",
@@ -766,11 +782,12 @@ def build_band():
     # without supports even when the slicer has them enabled.
     for y in range(-7, 57, 7):
         for level in VENT_LEVELS:
-            vent = teardrop(
-                "Teardrop side exhaust", (-level, y), VENT_RADIUS, -104, -94, math.pi
-            )
-            vent.data.transform(Matrix.Rotation(math.pi / 2, 4, "Y"))
-            cut(band, vent)
+            for near, far in ((-104, -94), (94, 104)):
+                vent = teardrop(
+                    "Teardrop side exhaust", (-level, y), VENT_RADIUS, near, far, math.pi
+                )
+                vent.data.transform(Matrix.Rotation(math.pi / 2, 4, "Y"))
+                cut(band, vent)
     # Face-mounted rotary shaft seal, backed by a shoulder. The undercut
     # reaches the curved band on both sides of the flat front sealing face.
     # The boss gains a roof over the seal pocket and a keel down to the bed.
@@ -795,14 +812,22 @@ def build_band():
         fuse(band, box("Rear track stock", *xs, groove_inner - IO_TRACK_WALL,
                        groove_outer + IO_TRACK_WALL, LOWER_SEAM, BAND_TOP))
     cut(band, box("Panel window", left, right, groove_inner - IO_TRACK_WALL - 1,
-                  groove_outer + IO_TRACK_WALL + 1, LOWER_SEAM - 1, BAND_TOP + 1))
+                  groove_outer + IO_TRACK_WALL + 1, LOWER_SEAM - SEAT_DEPTH - 1, BAND_TOP + SEAT_DEPTH + 1))
     cut(band, box("Backplate tracks", left - IO_TRACK_DEPTH, right + IO_TRACK_DEPTH,
-                  groove_inner, groove_outer, LOWER_SEAM - 1, BAND_TOP + 1))
+                  groove_inner, groove_outer, LOWER_SEAM - SEAT_DEPTH - 1, BAND_TOP + SEAT_DEPTH + 1))
     for xy, end in zip(CASE_SCREWS, POST_ENDS):
-        cut(band, cylinder("Lid post socket", xy, LID_POST_SOCKET_RADIUS, end - 0.10, BAND_TOP + 1))
-    cut(band, box("Power lead exit", 24, 30, 81.7, 88, BAND_TOP - 6, BAND_TOP + 1))
+        cut(band, cylinder("Lid post socket", xy, LID_POST_SOCKET_RADIUS, end, BAND_TOP + SEAT_DEPTH + 1))
+    cut(band, box("Fan lead exit", 68, 74, 81.7, 88, BAND_TOP - 6, BAND_TOP + SEAT_DEPTH + 1))
     cut(band, box("Trim lower seam", -140, 140, -130, 130, 0, LOWER_SEAM))
     cut(band, box("Trim upper seam", -140, 140, -130, 130, BAND_TOP, TOP + 1))
+    # Explicit triangulation avoids an overlapping STL diagonal where a
+    # sleeve foot meets the curved perimeter's concave bottom face.
+    mesh = bmesh.new()
+    mesh.from_mesh(band.data)
+    bmesh.ops.triangulate(mesh, faces=list(mesh.faces), quad_method="BEAUTY", ngon_method="BEAUTY")
+    mesh.to_mesh(band.data)
+    mesh.free()
+    band.data.update()
     return band
 
 
@@ -1487,31 +1512,6 @@ def build_carrier(index):
     return carrier
 
 
-def build_battery_bar():
-    left, right = PACK_SCREWS
-    bar = box(
-        "Battery bar",
-        left - 3.4,
-        right + 3.4,
-        PACK_BAR_Y - 7,
-        PACK_BAR_Y + 7,
-        PACK_BAR_Z,
-        PACK_BAR_Z + 4,
-    )
-    for x in PACK_SCREWS:
-        cut(
-            bar,
-            cylinder(
-                "Battery bar screw clearance",
-                (x, PACK_BAR_Y),
-                1.75,
-                PACK_BAR_Z - 1,
-                PACK_BAR_Z + 5,
-            ),
-        )
-    return bar
-
-
 def build_assembly():
     bpy.ops.object.select_all(action="SELECT")
     bpy.ops.object.delete(use_global=False)
@@ -1527,7 +1527,6 @@ def build_assembly():
         build_front_knob(),
         build_carrier(0),
         build_carrier(1),
-        build_battery_bar(),
         build_lens_housing(0),
         build_lens_housing(1),
         build_boot(0),
@@ -1638,6 +1637,7 @@ def export_project(parts, directory=GENERATED):
         set_aside_slicer_save(directory / project.name)
         for path in (*stls, project):
             path.replace(directory / path.name)
+        (directory / "battery_bar.stl").unlink(missing_ok=True)
 
 
 if __name__ == "__main__":
