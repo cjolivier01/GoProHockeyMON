@@ -43,6 +43,7 @@ sys.path.insert(0, str(HERE))
 from hockeymom_cam_case_blender import (
     apply_boolean,
     add_bottom_mount_hole,
+    bottom_mount_feature_radius,
     camera_worm_center_z,
     create_camera_worm,
     create_mesh_object,
@@ -149,13 +150,21 @@ BOARD_HOLES = tuple(
     (BOARD_XY[0] + x, BOARD_REAR - y) for x in (4.0, 90.0) for y in (17.0, 75.0)
 )
 FAN_XY = (BOARD_XY[0] + 48, BOARD_REAR - 59)
+FAN_BAFFLE_RADIUS = 22.6
 COOLER_BOTTOM = BOARD_Z - 29.866
 FEET = ((-73, -56), (73, -56), (-73, 63), (73, 63))
 INLET_RADIUS = 20.8
 
 # External power leaves both flanks clear and the controller centered.
 TRIPOD_X = 0.0
-TRIPOD_Y = -19.0
+# Choose the closest whole-millimeter position ahead of the intake, keeping
+# 1 mm between the baffle and the mount's tilt-dependent projected footprint.
+TRIPOD_Y = math.floor(
+    FAN_XY[1] - math.sqrt(
+        (bottom_mount_feature_radius() + FAN_BAFFLE_RADIUS + 1.0) ** 2
+        - (TRIPOD_X - FAN_XY[0]) ** 2
+    )
+)
 CABLE_TIES = ((-62, -8), (62, -8))
 M3_CLEARANCE = 3.4
 M3_INSERT_PILOT = 4.1
@@ -697,7 +706,7 @@ def build_base():
         cut(base, box("Cable tie tunnel", x - 2.2, x + 2.2, y - 4, y + 4, 5.0, 8.5))
 
     # The original case defines forward along -X; this enclosure uses -Y.
-    # Reuse its entire tilted seat and six relieved snap tongues unchanged.
+    # Reuse its configured seat and six relieved snap tongues unchanged.
     base.data.transform(Matrix.Rotation(-math.pi / 2, 4, "Z"))
     # Construct the small snap tongues at a local origin; translating their
     # Boolean operands first can leave coincident sliver edges in Blender.
@@ -710,7 +719,7 @@ def build_base():
     # annular baffle separates that inlet from heated air leaving the fins.
     fuse(
         base,
-        cylinder("Fan intake baffle", FAN_XY, 22.6, FLOOR - 0.2, COOLER_BOTTOM - 0.8),
+        cylinder("Fan intake baffle", FAN_XY, FAN_BAFFLE_RADIUS, FLOOR - 0.2, COOLER_BOTTOM - 0.8),
     )
     cut(base, cylinder("Fan plenum", FAN_XY, 21.0, FLOOR, COOLER_BOTTOM))
     for loop in intake_slots():

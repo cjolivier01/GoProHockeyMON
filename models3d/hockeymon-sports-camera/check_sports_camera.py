@@ -1148,8 +1148,10 @@ def check_mount_and_m3(parts):
     assert m.TRIPOD_X == 0.0, "Mount must stay on the left/right centerline"
     assert abs(sum(m.BOARD_XY[:2])) < 1e-8, "Controller is not centered"
     # Keep the support's projected footprint clear of the entire intake baffle.
-    reach = original.bottom_mount_feature_radius() + 22.6 + 1.0
-    assert math.dist((m.TRIPOD_X, m.TRIPOD_Y), m.FAN_XY) >= reach
+    reach = original.bottom_mount_feature_radius() + m.FAN_BAFFLE_RADIUS + 1.0
+    assert math.dist((m.TRIPOD_X, m.TRIPOD_Y), m.FAN_XY) >= reach, (
+        "Mount support must retain at least 1 mm air-guide clearance"
+    )
     assert math.dist((m.TRIPOD_X, m.TRIPOD_Y + 1), m.FAN_XY) < reach, (
         "Mount could move closer to the center while retaining 1 mm air-guide clearance"
     )
