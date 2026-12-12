@@ -6,6 +6,7 @@ import sys
 import xml.etree.ElementTree as ET
 import zipfile
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import bpy
 from mathutils import Matrix, Vector
@@ -518,8 +519,8 @@ def check_electronics(parts, shell):
 
 def check_drive_exports(hardware):
     """Printed shaft and fit references must match the checked installed meshes."""
-    for name, key, angle in (*m.DRIVE_REFERENCES, ("pinion_shaft", "idler_spindle", 0)):
-        orientation = Matrix.Rotation(angle, 4, "X")
+    for name, key, angle in (*m.DRIVE_REFERENCES, ("pinion_shaft", "idler_spindle", math.pi / 2)):
+        orientation = Matrix.Rotation(angle, 4, "Y" if name == "pinion_shaft" else "X")
         expected = [orientation @ v.co for v in hardware[key].data.vertices]
         shift = Vector((
             (min(p.x for p in expected) + max(p.x for p in expected)) / 2,
@@ -527,7 +528,20 @@ def check_drive_exports(hardware):
             min(p.z for p in expected),
         ))
         expected = [p - shift for p in expected]
-        exported, _ = stl_payload(m.GENERATED / f"{name}.stl")
+        exported, faces = stl_payload(m.GENERATED / f"{name}.stl")
+        if name == "pinion_shaft":
+            dimensions = [max(p[i] for p in exported) - min(p[i] for p in exported)
+                          for i in range(3)]
+            assert all(abs(actual - expected) < 0.001
+                       for actual, expected in zip(dimensions, (29, 4, 3.5))), (
+                "Pinion shaft must lie horizontally on its full-length D-flat"
+            )
+            bed_area = 0
+            for face in faces:
+                a, b, c = (Vector(exported[i]) for i in face)
+                if max(abs(p.z) for p in (a, b, c)) < 0.001:
+                    bed_area += (b - a).cross(c - a).length / 2
+            assert 75 < bed_area < 77, "Pinion flat does not fully contact the bed"
         # Compare both ways so a missing thread or a stale tooth cannot pass
         # merely because the other mesh contains the surviving vertices.
         for source, target in ((expected, exported), (exported, expected)):
@@ -538,6 +552,23 @@ def check_drive_exports(hardware):
             assert all(index.find(point)[2] < 0.0005 for point in source), (
                 f"{name} export differs from the checked drive geometry"
             )
+
+
+def check_project_overwrite(parts):
+    """Rebuilding over slicer saves replaces both projects without backup clutter."""
+    with TemporaryDirectory() as temporary:
+        directory = Path(temporary)
+        for name in ("hockeymon_sports_camera.3mf", "purchased_drive_fit_references.3mf"):
+            with zipfile.ZipFile(directory / name, "w") as archive:
+                archive.writestr("Metadata/project_settings.config", '{"slicer_save": true}')
+        m.export_project(parts, directory)
+        expected = {f"{name}.stl" for name in m.PARTS}
+        expected.update(f"{name}.stl" for name, _, _ in m.DRIVE_REFERENCES)
+        expected.update(("hockeymon_sports_camera.3mf", "purchased_drive_fit_references.3mf"))
+        assert {p.name for p in directory.iterdir()} == expected, "Unexpected export backups"
+        for project in directory.glob("*.3mf"):
+            with zipfile.ZipFile(project) as archive:
+                assert "Metadata/print_manifest.json" in archive.namelist()
 
 
 def check_scene_drive_hardware(parts):
@@ -1216,6 +1247,7 @@ def main():
                 assert types[slot - 1] == (
                     "TPU" if name.endswith("tpu_boot") else "PETG"
                 )
+    check_project_overwrite(parts)
     # Reproduce Run Script after selecting the hardware collection for inspection.
     # Its replacement must not orphan freshly built parts or invalidate context.collection.
     bpy.context.view_layer.active_layer_collection = (
