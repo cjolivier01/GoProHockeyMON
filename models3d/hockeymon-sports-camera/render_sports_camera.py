@@ -404,7 +404,7 @@ def render_spindle_section(parts, drive):
         label("LEFT CAMERA DRIVE", -51, 30, 3.1)
         label("Section through the brass wheel on its spindle", -51, 26.5, 1.8)
         for body, u, v, elbow, target in (
-            ("4 mm steel spindle", -51, 17, -24, (x, y - 1, model.SPINDLE_TOP - 1)),
+            ("PETG-HF pinion shaft", -51, 17, -24, (x, y - 1, model.SPINDLE_TOP - 1)),
             ("30T brass wheel", -51, 3, -26, (x - 6, y, model.WORM_Z)),
             (
                 "Set screw on shaft flat",
@@ -499,6 +499,8 @@ def main():
             if name in ("worm", "wheel")
             else DARK
             if name == "shaft_seal"
+            else TEAL
+            if name == "idler_spindle"
             else METAL,
         )
     show_hardware()

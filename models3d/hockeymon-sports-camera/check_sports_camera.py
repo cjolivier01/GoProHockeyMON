@@ -516,9 +516,9 @@ def check_electronics(parts, shell):
             raise ValueError(f"{name} face is recessed or proud by over 0.16 mm")
 
 
-def check_drive_reference_exports(hardware):
-    """Exported fit surrogates must match the meshes used by the motion checks."""
-    for name, key, angle in m.DRIVE_REFERENCES:
+def check_drive_exports(hardware):
+    """Printed shaft and fit references must match the checked installed meshes."""
+    for name, key, angle in (*m.DRIVE_REFERENCES, ("pinion_shaft", "idler_spindle", 0)):
         orientation = Matrix.Rotation(angle, 4, "X")
         expected = [orientation @ v.co for v in hardware[key].data.vertices]
         shift = Vector((
@@ -547,6 +547,7 @@ def check_scene_drive_hardware(parts):
         "front_thrust", "rear_thrust", "shaft_seal",
     }, "Incomplete purchased drive in the saved Blender assembly"
     assert hardware["input_shaft"] == parts["worm_shaft_reference"], "Duplicate input shaft"
+    assert hardware["idler_spindle"] == parts["pinion_shaft"], "Duplicate pinion shaft"
     tagged = [obj for obj in bpy.context.scene.objects if "sports_drive_key" in obj]
     assert len(tagged) == len(hardware), "Duplicate drive references in the scene"
     for key, obj in hardware.items():
@@ -556,7 +557,7 @@ def check_scene_drive_hardware(parts):
 
 def check_worm_drive(parts, shell):
     hardware = check_scene_drive_hardware(parts)
-    check_drive_reference_exports(hardware)
+    check_drive_exports(hardware)
     shell_and_cap = {**shell, "idler cap": tree(parts["idler_cap"])}
     for name, obj in hardware.items():
         if name != "shaft_seal":
@@ -627,8 +628,8 @@ def check_worm_drive(parts, shell):
     spindle = tree(hardware["idler_spindle"])
     screw = hardware["wheel_screw"]
     clear(screw, {"brass hub": tree(wheel)}, "wheel screw seating")
-    # If the tightened hub screw tries to rotate independently of the steel
-    # spindle, its drive face must hit the filed flat.
+    # If the tightened hub screw tries to rotate independently of the printed
+    # spindle, its drive face must hit the modeled flat.
     home = screw.matrix_world.copy()
     for angle in (-10, 10):
         screw.matrix_world = home @ Matrix.Rotation(math.radians(angle), 4, "Z")
@@ -1203,9 +1204,13 @@ def main():
         assert project["filament_diameter"] == ["1.75", "1.75"]
         types = project["filament_type"]
         for obj, name in zip(settings.findall("object"), m.PARTS, strict=True):
-            if name == "yaw_retainer":
+            if name in ("yaw_retainer", "pinion_shaft"):
                 assert obj.find("metadata[@key='wall_loops']").get("value") == "4"
                 assert obj.find("metadata[@key='sparse_infill_density']").get("value") == "100%"
+            if name == "pinion_shaft":
+                assert obj.find("metadata[@key='brim_type']").get("value") == "outer_only"
+                assert obj.find("metadata[@key='brim_width']").get("value") == "6"
+                assert obj.find("metadata[@key='enable_support']").get("value") == "0"
             for node in (obj, obj.find("part")):
                 slot = int(node.find("metadata[@key='extruder']").get("value"))
                 assert types[slot - 1] == (
@@ -1219,7 +1224,7 @@ def main():
     parts["lid"].hide_set(True)
     rebuilt = m.build_assembly()
     hardware = check_scene_drive_hardware(rebuilt)
-    assert len(bpy.context.scene.objects) == len(m.PARTS) + len(hardware) - 1
+    assert len(bpy.context.scene.objects) == len(set(rebuilt.values()) | set(hardware.values()))
     assert all(obj.name in bpy.context.scene.objects for obj in rebuilt.values())
     print("Verified Run Script rebuild with Purchased Drive Hardware active and lid hidden")
     print(
