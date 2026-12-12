@@ -324,9 +324,9 @@ STL_FILES := \
 	fan-case-dim-pdf check-fan-case-dim-pdf-sync \
 	mission1-field-case-dim-pdf check-mission1-field-case-dim-pdf-sync \
 	flat-fan-cover wrapping-fan-cover horn horn-renderings mission1-dummy mission1-field-case mission1-field-case-plate-overview dual-fan fan-silencer \
-	fan-silencer-cross-section fan-silencer-mounted-view fan-case hockeymon-camera-case hockeymon-camera-case-plate-overview hockeymom-cam-case \
+	fan-silencer-cross-section fan-silencer-mounted-view fan-case hockeymon-camera-case hockeymon-camera-case-open hockeymon-camera-case-plate-overview hockeymom-cam-case \
 	hockeymon-sports-camera hockeymon-sports-camera-renderings check-hockeymon-sports-camera clean-hockeymon-sports-camera \
-	hockeymom-keystone-test-coupon check-hockeymon-battery-slot check-hockeymon-fan-cover check-hockeymon-eye-closures check-mission1-field-case-scene check-print-3mf \
+	hockeymom-keystone-test-coupon check-hockeymon-battery-slot check-hockeymon-fan-cover check-hockeymon-eye-closures check-hockeymon-booleans check-mission1-field-case-scene check-print-3mf \
 	clean clean-flat-fan-cover clean-wrapping-fan-cover clean-horn \
 	clean-mission1-dummy clean-mission1-field-case clean-dual-fan clean-fan-silencer clean-fan-case clean-hockeymom-cam-case \
 	clean-dim-pdf clean-dual-fan-dim-pdf clean-fan-case-dim-pdf \
@@ -359,6 +359,7 @@ print_targets:
 		'fan-silencer              Build a fan silencer; set FAN_SILENCER_SIZE=40/60/80/120.' \
 		'fan-case                  Build the case, optional rear-fan horn, baffle, buttons, gate, and keeper STLs.' \
 		'hockeymon-camera-case     Build all HockeyMON camera-case component STLs.' \
+		'hockeymon-camera-case-open  Build the scene in the GUI using the same Blender executable.' \
 		'hockeymon-sports-camera   Build and check the dual-IMX477 case STLs and 3MF.' \
 		'hockeymom-cam-case        Backward-compatible alias for hockeymon-camera-case.' \
 		'hockeymom-keystone-test-coupon  Build a small standalone keystone socket fit-test STL.' \
@@ -570,6 +571,12 @@ $(HOCKEYMOM_CAM_CASE_STLS) $(HOCKEYMOM_CAM_CASE_3MF) &: $(HOCKEYMON_CAMERA_CASE_
 	$(PDF_PYTHON) -c "from pathlib import Path; paths=[Path(name) for name in '$(HOCKEYMOM_CAM_CASE_STLS) $(HOCKEYMOM_CAM_CASE_3MF)'.split()]; missing=[str(path) for path in paths if not path.is_file() or path.stat().st_size == 0]; assert not missing, f'Missing Blender outputs: {missing}'"
 
 hockeymon-camera-case: $(HOCKEYMOM_CAM_CASE_STLS) $(HOCKEYMOM_CAM_CASE_3MF)
+
+# Launch the on-disk source with the same executable as the print build.
+# BLENDER_FLAGS intentionally does not apply: it defaults to --background.
+hockeymon-camera-case-open:
+	"$(MODEL_BLENDER)" --factory-startup --python-exit-code 1 --python "$(abspath $(HOCKEYMON_CAMERA_CASE_SOURCE))"
+
 hockeymon-camera-case-plate-overview: $(HOCKEYMOM_CAM_CASE_PLATE_RENDER)
 hockeymom-cam-case: hockeymon-camera-case
 
@@ -615,6 +622,10 @@ $(HOCKEYMON_SPORTS_PLATE_OVERVIEW) &: $(HOCKEYMON_SPORTS_DIR)/render_3mf_plate_o
 
 clean-hockeymon-sports-camera:
 	$(RM) $(HOCKEYMON_SPORTS_PRINTS) $(HOCKEYMON_SPORTS_ASSEMBLY_RENDERS) $(HOCKEYMON_SPORTS_PLATE_OVERVIEW)
+
+check-hockeymon-booleans:
+	$(RUN_BLENDER) \
+		--python $(HOCKEYMON_CAMERA_CASE_DIR)/check_boolean_solvers.py
 
 check-hockeymon-eye-closures:
 	$(RUN_BLENDER) \

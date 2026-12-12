@@ -10,8 +10,31 @@ make -C models3d check-dim-pdf-sync
 make -C models3d check-hockeymon-battery-slot
 make -C models3d check-hockeymon-fan-cover
 make -C models3d check-hockeymon-eye-closures
+make -C models3d check-hockeymon-booleans
 make -C models3d check-print-3mf
 ```
+
+## Open in Blender
+
+```sh
+make -C models3d hockeymon-camera-case-open
+```
+
+This opens a new Blender window with factory startup settings and builds the
+scene from the current on-disk script using the same executable selection as
+the print target. It avoids running an older copy of the script stored in a
+`.blend` Text Editor block. To choose a specific
+installation for either target, pass `BLENDER=/absolute/path/to/blender`.
+
+If Make succeeds but the Text Editor reports `solver=MANIFOLD result={'FINISHED'}`,
+check `bpy.app.binary_path` and `bpy.app.version_string` in Blender's Python Console
+against the executable printed by Make. Some builds expose the Manifold solver
+but leave its modifier unapplied. This was reproduced with `/usr/bin/blender`
+5.0.1, while `/home/colivier/Apps/Blender/blender` 5.2.0 applies it successfully.
+Use a build with working Manifold support. An automatic Exact fallback is not
+used because it can leave disconnected geometry in the rotating camera carrier.
+To keep working in an existing `.blend`, open that file with the working
+executable and reload the script from disk before running it.
 
 ## Printable 3MF
 
