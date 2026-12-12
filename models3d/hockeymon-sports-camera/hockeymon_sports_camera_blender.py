@@ -183,6 +183,7 @@ PARTS = (
     "fixed_tpu_boot",
     "adjustable_tpu_boot",
     "worm_shaft_reference",
+    "pinion_shaft",
 )
 
 PRINT_PLATES = (
@@ -196,7 +197,7 @@ PRINT_PLATES = (
             ("fixed_camera_carrier", "adjustable_camera_carrier",
              "fixed_lens_housing", "adjustable_lens_housing"),
             ("yaw_turntable", "idler_cap", "front_knob", "yaw_retainer",
-             "worm_shaft_reference"),
+             "worm_shaft_reference", "pinion_shaft"),
         ),
         13,
     ),
@@ -1036,7 +1037,7 @@ WORM_BLOCKS = ((WORM_Y - 17.6, WORM_Y - 13.1), (WORM_Y + 8.1, WORM_Y + 12.6))
 CAP_BOTTOM = WHEEL_Z + 12.30
 SPINDLE_BOTTOM = 1.15
 SPINDLE_TOP = SPINDLE_BOTTOM + 29
-SPINDLE_FLAT_X = 1.50  # 0.50 mm filed off a 4 mm rod
+SPINDLE_FLAT_X = 1.50  # 0.50 mm deep printed flat on the 4 mm pinion shaft
 SPINDLE_FLAT_START = STAGE_Z - 0.25
 WHEEL_SCREW_Z = WHEEL_Z + 9  # middle of the purchased wheel's upper hub
 IDLER_POSTS = [(IDLER_XY[0], WORM_Y + offset) for offset in (-15, 15)]
@@ -1190,8 +1191,22 @@ def build_idler_cap():
     return cap
 
 
+def build_pinion_shaft():
+    """PETG-HF idler shaft, retaining the existing wheel and journal fit."""
+    spindle = cylinder("Pinion shaft", IDLER_XY, 2, SPINDLE_BOTTOM, SPINDLE_TOP)
+    # Keep the bottom 2.55 mm round for the lower journal. The flat reaches
+    # the upper end so the wheel and its loosened set screw can slide on.
+    x, y = IDLER_XY
+    cut(
+        spindle,
+        box("Wheel set screw flat", x + SPINDLE_FLAT_X, x + 3,
+            y - 3, y + 3, SPINDLE_FLAT_START, SPINDLE_TOP + 0.2),
+    )
+    return spindle
+
+
 def drive_hardware():
-    """Nominal purchased parts for checks, illustrations and fit references."""
+    """Installed drive geometry for checks, illustrations and fit references."""
     mechanism = {
         "worm_center": Vector((WORM_X, WORM_Y - 2.5, 0)),
         "idler_center": Vector((*IDLER_XY, 0)),
@@ -1217,22 +1232,7 @@ def drive_hardware():
     )
     wheel = worm_wheel_reference()
     shaft = worm_axis_cylinder("Input shaft", 2, SHAFT_FRONT, SHAFT_BACK)
-    spindle = cylinder("Idler spindle", IDLER_XY, 2, SPINDLE_BOTTOM, SPINDLE_TOP)
-    # The wheel screw seats on a filed flat. The journal is long enough now
-    # that only the rod's bottom 2.55 mm stays round, which still locates it.
-    x, y = IDLER_XY
-    cut(
-        spindle,
-        box(
-            "Wheel set screw flat",
-            x + SPINDLE_FLAT_X,
-            x + 3,
-            y - 3,
-            y + 3,
-            SPINDLE_FLAT_START,
-            SPINDLE_TOP + 0.2,
-        ),
-    )
+    spindle = build_pinion_shaft()
     # Schematic hub screw without threads. Its inner face bears on the flat.
     screw = wheel_radial_cylinder("Wheel set screw", 1.25, SPINDLE_FLAT_X, 4.75)
     cut(screw, wheel_radial_cylinder("Hex socket", 0.72, 3.65, 4.95, sides=6))
@@ -1255,21 +1255,21 @@ def drive_hardware():
 
 
 def add_scene_drive_hardware(parts):
-    """Keep purchased hardware in the assembled scene, outside the print list."""
+    """Keep the installed drive visible, reusing its printable shaft objects."""
     previous = bpy.data.collections.get(DRIVE_COLLECTION)
     if previous is not None:
         bpy.data.collections.remove(previous)
     collection = bpy.data.collections.new(DRIVE_COLLECTION)
     bpy.context.scene.collection.children.link(collection)
     hardware = drive_hardware()
-    # The printable shaft surrogate already occupies the input-shaft pose.
-    # Reuse it so the assembled scene contains one shaft, not coincident copies.
-    bpy.data.objects.remove(hardware["input_shaft"], do_unlink=True)
-    hardware["input_shaft"] = parts["worm_shaft_reference"]
+    # Reuse both printable objects so each axis has only one installed shaft.
+    for key, name in (("input_shaft", "worm_shaft_reference"),
+                      ("idler_spindle", "pinion_shaft")):
+        bpy.data.objects.remove(hardware[key], do_unlink=True)
+        hardware[key] = parts[name]
     names = {
         "worm": "Purchased Worm - Reference",
         "wheel": "Purchased Worm Wheel (Pinion) - Reference",
-        "idler_spindle": "Idler Shaft - 4 x 29 mm Steel Reference",
         "wheel_screw": "Wheel Set Screw - Reference",
         "front_thrust": "Front Thrust Washer - Reference",
         "rear_thrust": "Rear Thrust Washer - Reference",
@@ -1280,6 +1280,7 @@ def add_scene_drive_hardware(parts):
             obj.name = names[key]
         obj["sports_drive_key"] = key
         obj.color = ((0.78, 0.55, 0.22, 1) if key in ("worm", "wheel")
+                     else (0.08, 0.40, 0.44, 1) if key == "idler_spindle"
                      else (0.12, 0.14, 0.16, 1) if key == "shaft_seal"
                      else (0.55, 0.60, 0.65, 1))
         for parent in tuple(obj.users_collection):
@@ -1572,6 +1573,7 @@ def build_assembly():
         build_boot(0),
         build_boot(1),
         worm_axis_cylinder("REFERENCE ONLY - replace with steel shaft", 2, SHAFT_FRONT, SHAFT_BACK),
+        build_pinion_shaft(),
     )
     for obj, name in zip(parts, PARTS):
         obj.name = name.replace("_", " ").title()
@@ -1643,8 +1645,13 @@ def configure_print_project(project):
     members["Metadata/project_settings.config"] = json.dumps(profile).encode()
     settings = ET.fromstring(members["Metadata/model_settings.config"])
     for obj in settings.findall("object"):
-        if obj.find("metadata[@key='name']").get("value") == "yaw retainer":
+        name = obj.find("metadata[@key='name']").get("value")
+        if name in ("yaw retainer", "pinion shaft"):
             for key, value in (("wall_loops", "4"), ("sparse_infill_density", "100%")):
+                ET.SubElement(obj, "metadata", {"key": key, "value": value})
+        if name == "pinion shaft":
+            for key, value in (("brim_type", "outer_only"), ("brim_width", "6"),
+                               ("enable_support", "0")):
                 ET.SubElement(obj, "metadata", {"key": key, "value": value})
     members["Metadata/model_settings.config"] = ET.tostring(settings, encoding="utf-8")
     with zipfile.ZipFile(project, "w", compression=zipfile.ZIP_DEFLATED) as archive:
