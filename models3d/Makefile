@@ -32,8 +32,9 @@ HOCKEYMON_SPORTS_GENERATED := $(HOCKEYMON_SPORTS_DIR)/generated
 HOCKEYMON_SPORTS_SOURCE := $(HOCKEYMON_SPORTS_DIR)/hockeymon_sports_camera_blender.py
 HOCKEYMON_SPORTS_PARTS := base middle_band lid access_hatch io_plate yaw_turntable yaw_retainer idler_cap front_knob fixed_camera_carrier adjustable_camera_carrier fixed_lens_housing adjustable_lens_housing fixed_tpu_boot adjustable_tpu_boot worm_shaft_reference
 HOCKEYMON_SPORTS_3MF := $(HOCKEYMON_SPORTS_GENERATED)/hockeymon_sports_camera.3mf
+HOCKEYMON_SPORTS_SCENE := $(HOCKEYMON_SPORTS_GENERATED)/hockeymon_sports_camera.blend
 HOCKEYMON_SPORTS_DRIVE_REFS := $(addprefix $(HOCKEYMON_SPORTS_GENERATED)/,purchased_worm_reference.stl purchased_worm_wheel_reference.stl purchased_drive_fit_references.3mf)
-HOCKEYMON_SPORTS_PRINTS := $(addprefix $(HOCKEYMON_SPORTS_GENERATED)/,$(addsuffix .stl,$(HOCKEYMON_SPORTS_PARTS))) $(HOCKEYMON_SPORTS_3MF) $(HOCKEYMON_SPORTS_DRIVE_REFS)
+HOCKEYMON_SPORTS_PRINTS := $(addprefix $(HOCKEYMON_SPORTS_GENERATED)/,$(addsuffix .stl,$(HOCKEYMON_SPORTS_PARTS))) $(HOCKEYMON_SPORTS_3MF) $(HOCKEYMON_SPORTS_DRIVE_REFS) $(HOCKEYMON_SPORTS_SCENE)
 HOCKEYMON_SPORTS_ASSEMBLY_RENDERS := $(addprefix $(HOCKEYMON_SPORTS_GENERATED)/,assembly_closed.png assembly_open.png rear_io.png left_cartridge.png drive_spindle.png drive_mesh.png lens_boot.png bottom_intake.png band_vents.png carrier_access.png yaw_retention.png shell_channels.png)
 HOCKEYMON_SPORTS_PLATE_OVERVIEW := $(addprefix $(HOCKEYMON_SPORTS_GENERATED)/,plate_overview.png drive_reference_plate.png)
 HORN_DIR := horn
@@ -594,7 +595,7 @@ endif
 # existing peers, and a slicer's save, when GNU Make handles a failed or
 # interrupted grouped recipe.
 .PRECIOUS: $(HOCKEYMON_SPORTS_PRINTS)
-$(HOCKEYMON_SPORTS_PRINTS) &: $(HOCKEYMON_SPORTS_SOURCE) $(HOCKEYMON_SPORTS_DIR)/p3768_rear_io.py $(HOCKEYMON_CAMERA_CASE_SOURCE) common/print_3mf.py
+$(HOCKEYMON_SPORTS_PRINTS) &: $(HOCKEYMON_SPORTS_SOURCE) $(HOCKEYMON_SPORTS_DIR)/p3768_rear_io.py $(HOCKEYMON_SPORTS_DIR)/bambu_p1s_petg_hf.json $(HOCKEYMON_CAMERA_CASE_SOURCE) common/print_3mf.py
 	$(RUN_BLENDER) --python $<
 
 hockeymon-sports-camera: check-hockeymon-sports-camera

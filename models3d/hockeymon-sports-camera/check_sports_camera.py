@@ -540,8 +540,22 @@ def check_drive_reference_exports(hardware):
             )
 
 
+def check_scene_drive_hardware(parts):
+    hardware = m.scene_drive_hardware()
+    assert set(hardware) == {
+        "worm", "wheel", "wheel_screw", "input_shaft", "idler_spindle",
+        "front_thrust", "rear_thrust", "shaft_seal",
+    }, "Incomplete purchased drive in the saved Blender assembly"
+    assert hardware["input_shaft"] == parts["worm_shaft_reference"], "Duplicate input shaft"
+    tagged = [obj for obj in bpy.context.scene.objects if "sports_drive_key" in obj]
+    assert len(tagged) == len(hardware), "Duplicate drive references in the scene"
+    for key, obj in hardware.items():
+        assert obj.visible_get() and not obj.hide_render, f"Hidden drive reference: {key}"
+    return hardware
+
+
 def check_worm_drive(parts, shell):
-    hardware = m.drive_hardware()
+    hardware = check_scene_drive_hardware(parts)
     check_drive_reference_exports(hardware)
     shell_and_cap = {**shell, "idler cap": tree(parts["idler_cap"])}
     for name, obj in hardware.items():
@@ -1136,7 +1150,10 @@ def main():
     for name in ("base", "middle_band", "lid"):
         plate = next(p for p in m.PRINT_PLATES if any(name in row for row in p.rows))
         assert plate.rows == ((name,),), f"{name} must have its own plate"
-    parts = m.build_assembly()
+    # Inspect the artifact left by Run Script, including post-export visibility
+    # and installed transforms, rather than reconstructing missing hardware here.
+    bpy.ops.wm.open_mainfile(filepath=str(m.GENERATED / "hockeymon_sports_camera.blend"))
+    parts = {name: bpy.data.objects[name.replace("_", " ").title()] for name in m.PARTS}
     shell = {
         name: tree(parts[name])
         for name in ("base", "middle_band", "lid", "access_hatch")
@@ -1170,7 +1187,19 @@ def main():
         assert project["printer_variant"] == "0.4" and project["nozzle_diameter"] == ["0.4"]
         assert project["printable_area"] == ["0x0", "256x0", "256x256", "0x256"]
         assert project["bed_exclude_area"] == ["0x0", "18x0", "18x28", "0x28"]
-        assert project["filament_settings_id"] == ["Generic PETG", "Generic TPU"]
+        assert project["filament_settings_id"] == ["Bambu PETG HF @BBL P1S 0.4 nozzle", "Generic TPU"]
+        assert project["print_settings_id"] == "0.20mm Standard @BBL X1C"
+        assert project["layer_height"] == "0.2" and project["wall_loops"] == "2"
+        assert project["sparse_infill_density"] == "15%"
+        assert project["filament_max_volumetric_speed"][0] == "21"
+        assert project["slow_down_layer_time"][0] == "10"
+        assert project["filament_density"] == ["1.28", "1.24"]
+        assert project["nozzle_temperature"][0] == "245"
+        assert project["enable_support"] == "1" and project["support_type"] == "normal(auto)"
+        assert project["support_filament"] == project["support_interface_filament"] == "0"
+        assert "machine: P1S-0.4" in project["machine_start_gcode"]
+        with zipfile.ZipFile(m.GENERATED / "purchased_drive_fit_references.3mf") as references:
+            assert json.loads(references.read("Metadata/project_settings.config")) == project
         assert project["filament_diameter"] == ["1.75", "1.75"]
         types = project["filament_type"]
         for obj, name in zip(settings.findall("object"), m.PARTS, strict=True):
@@ -1182,8 +1211,19 @@ def main():
                 assert types[slot - 1] == (
                     "TPU" if name.endswith("tpu_boot") else "PETG"
                 )
+    # Reproduce Run Script after selecting the hardware collection for inspection.
+    # Its replacement must not orphan freshly built parts or invalidate context.collection.
+    bpy.context.view_layer.active_layer_collection = (
+        bpy.context.view_layer.layer_collection.children[m.DRIVE_COLLECTION]
+    )
+    parts["lid"].hide_set(True)
+    rebuilt = m.build_assembly()
+    hardware = check_scene_drive_hardware(rebuilt)
+    assert len(bpy.context.scene.objects) == len(m.PARTS) + len(hardware) - 1
+    assert all(obj.name in bpy.context.scene.objects for obj in rebuilt.values())
+    print("Verified Run Script rebuild with Purchased Drive Hardware active and lid hidden")
     print(
-        f"Verified {len(m.PARTS)} parts on five material-specific plates, dedicated base/sleeve/lid plates, two separately packaged purchased-drive reference exports, standard-length screws, stepped yaw retention and 5 mm board inserts, front worm drive and keyed spindle installation, bottom fan inlet and side exhaust, support-free band bores, mixed materials, TPU flange seating, focus and field clearance, populated board installation, camera and foot bolt access, both intact camera removal paths, direct brass-wheel sector engagement and travel stops, "
+        f"Verified saved Blender assembly with visible purchased worm, wheel and both shafts, {len(m.PARTS)} parts on five material-specific plates, dedicated base/sleeve/lid plates, two separately packaged purchased-drive reference exports, standard-length screws, stepped yaw retention and 5 mm board inserts, front worm drive and keyed spindle installation, bottom fan inlet and side exhaust, support-free band bores, mixed materials, TPU flange seating, focus and field clearance, populated board installation, camera and foot bolt access, both intact camera removal paths, direct brass-wheel sector engagement and travel stops, "
         "insert pockets, boss walls and screw depth at every M3 pilot, P3768 connectors and underboard airflow, reinforced backplate tracks, tray and lid locating channels and six 40 mm through screws"
     )
 
