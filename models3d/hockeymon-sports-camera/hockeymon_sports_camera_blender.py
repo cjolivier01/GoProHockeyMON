@@ -50,7 +50,7 @@ from hockeymom_cam_case_blender import (
     polygon_prism_z,
 )
 from p3768_rear_io import PORT_PROFILES
-from print_3mf import PrintPlate, export_print_project, set_aside_slicer_save, stl_payload
+from print_3mf import PrintPlate, export_print_project, stl_payload
 
 FLOOR = 3.4
 WALL = 3.2
@@ -1038,7 +1038,6 @@ CAP_BOTTOM = WHEEL_Z + 12.30
 SPINDLE_BOTTOM = 1.15
 SPINDLE_TOP = SPINDLE_BOTTOM + 29
 SPINDLE_FLAT_X = 1.50  # 0.50 mm deep printed flat on the 4 mm pinion shaft
-SPINDLE_FLAT_START = STAGE_Z - 0.25
 WHEEL_SCREW_Z = WHEEL_Z + 9  # middle of the purchased wheel's upper hub
 IDLER_POSTS = [(IDLER_XY[0], WORM_Y + offset) for offset in (-15, 15)]
 # The sector teeth ride a rim that reaches the brass tooth band 14.5 mm up.
@@ -1194,13 +1193,13 @@ def build_idler_cap():
 def build_pinion_shaft():
     """PETG-HF idler shaft, retaining the existing wheel and journal fit."""
     spindle = cylinder("Pinion shaft", IDLER_XY, 2, SPINDLE_BOTTOM, SPINDLE_TOP)
-    # Keep the bottom 2.55 mm round for the lower journal. The flat reaches
-    # the upper end so the wheel and its loosened set screw can slide on.
+    # A continuous D-flat seats the hub screw and supports the full length
+    # on the print bed. The remaining round surface runs in both journals.
     x, y = IDLER_XY
     cut(
         spindle,
         box("Wheel set screw flat", x + SPINDLE_FLAT_X, x + 3,
-            y - 3, y + 3, SPINDLE_FLAT_START, SPINDLE_TOP + 0.2),
+            y - 3, y + 3, SPINDLE_BOTTOM - 0.2, SPINDLE_TOP + 0.2),
     )
     return spindle
 
@@ -1667,7 +1666,7 @@ def export_project(parts, directory=GENERATED):
         for name, obj in parts.items():
             angle = (
                 math.pi / 2
-                if name.endswith("camera_carrier") or name in ("front_knob", "worm_shaft_reference")
+                if name.endswith("camera_carrier") or name in ("front_knob", "worm_shaft_reference", "pinion_shaft")
                 else -math.pi / 2
                 if name == "io_plate" or name.endswith(("tpu_boot", "lens_housing"))
                 else math.pi
@@ -1675,7 +1674,9 @@ def export_project(parts, directory=GENERATED):
                 else 0
             )
             path = stage / f"{name}.stl"
-            export_stl(obj, path, Matrix.Rotation(angle, 4, "X"))
+            # Pinion flat faces +X in the assembly; rotate it onto the bed.
+            axis = "Y" if name == "pinion_shaft" else "X"
+            export_stl(obj, path, Matrix.Rotation(angle, 4, axis))
             validate_printable(obj, path)
             stls.append(path)
         project = export_print_project(
@@ -1706,8 +1707,6 @@ def export_project(parts, directory=GENERATED):
             plates=DRIVE_REFERENCE_PLATES,
         )
         configure_print_project(reference_project)
-        set_aside_slicer_save(directory / project.name)
-        set_aside_slicer_save(directory / reference_project.name)
         for path in (*stls, project, *reference_stls, reference_project):
             path.replace(directory / path.name)
         (directory / "battery_bar.stl").unlink(missing_ok=True)

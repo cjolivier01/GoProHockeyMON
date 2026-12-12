@@ -583,7 +583,7 @@ $(HOCKEYMOM_CAM_CASE_PLATE_RENDER): $(HOCKEYMOM_CAM_CASE_3MF) \
 # A slicer that saves in place leaves a project newer than its sources that the
 # generator did not write, so it lacks the manifest named in common/print_3mf.py.
 # ZIP member names are stored uncompressed, which keeps this check cheap enough
-# to run for every goal. Rebuild such a project; the generator sets the save aside.
+# to run for every goal. Rebuild such a project and overwrite the slicer save.
 ifneq ($(shell LC_ALL=C grep -qsF Metadata/print_manifest.json $(HOCKEYMON_SPORTS_3MF) || echo rebuild),)
 .PHONY: $(HOCKEYMON_SPORTS_3MF)
 endif
@@ -592,8 +592,8 @@ ifneq ($(shell LC_ALL=C grep -qsF Metadata/print_manifest.json $(HOCKEYMON_SPORT
 endif
 
 # These outputs are staged and validated before they are moved into place. Keep
-# existing peers, and a slicer's save, when GNU Make handles a failed or
-# interrupted grouped recipe.
+# existing outputs when GNU Make handles a failed or interrupted grouped
+# recipe; successful builds replace the fixed filenames without backups.
 .PRECIOUS: $(HOCKEYMON_SPORTS_PRINTS)
 $(HOCKEYMON_SPORTS_PRINTS) &: $(HOCKEYMON_SPORTS_SOURCE) $(HOCKEYMON_SPORTS_DIR)/p3768_rear_io.py $(HOCKEYMON_SPORTS_DIR)/bambu_p1s_petg_hf.json $(HOCKEYMON_CAMERA_CASE_SOURCE) common/print_3mf.py
 	$(RUN_BLENDER) --python $<

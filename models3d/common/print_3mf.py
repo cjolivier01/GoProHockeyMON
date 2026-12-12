@@ -10,7 +10,6 @@ import json
 import math
 import struct
 import tempfile
-import time
 import xml.etree.ElementTree as ET
 import zipfile
 
@@ -97,22 +96,6 @@ def is_slicer_save(path):
         return False
     except zipfile.BadZipFile:
         return True
-
-
-def set_aside_slicer_save(path):
-    """Rename a slicer's save so that regenerating the project keeps its settings."""
-    path = Path(path)
-    if not is_slicer_save(path):
-        return None
-    saved = time.strftime('%Y%m%d-%H%M%S', time.localtime(path.stat().st_mtime))
-    kept = path.with_name(f'{path.stem}.slicer-{saved}{path.suffix}')
-    copy = 1
-    while kept.exists():
-        copy += 1
-        kept = path.with_name(f'{path.stem}.slicer-{saved}-{copy}{path.suffix}')
-    path.replace(kept)
-    print(f'SET_ASIDE_SLICER_3MF {kept}')
-    return kept
 
 
 def export_print_project(path, stl_paths, bed_size=(250.0, 255.0), *,
