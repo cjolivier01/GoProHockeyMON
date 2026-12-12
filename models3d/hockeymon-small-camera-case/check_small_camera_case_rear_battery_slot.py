@@ -13,6 +13,10 @@ import bpy
 source = Path(__file__).with_name("hockeymon_small_camera_case_blender.py")
 model = {"__name__": "battery_regression", "__file__": str(source)}
 exec(compile(source.read_bytes(), str(source), "exec"), model)
+# Legacy internal-battery configuration remains opt-in.
+model["REAR_BATTERY_SLOT_ENABLED"] = True
+model["FAN_MOUNT_MODE"] = "lid_single"
+model["REAR_CABLE_ENTRIES_ENABLED"] = False
 
 
 def expect_error(error_type, callback, message):
