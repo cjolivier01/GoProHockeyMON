@@ -26,6 +26,9 @@ def color(obj, rgba):
 
 
 def show_hardware():
+    for obj in pivot_hardware():
+        obj.matrix_world = model.camera_transform(1)
+        obj["yaw_hardware"] = True
     for index in range(2):
         previous = set(bpy.context.scene.objects)
         pose = model.camera_transform(index)
@@ -169,19 +172,115 @@ def show_hardware():
                     ),
                     GLASS,
                 )
-    color(model.box("P62-E1 power bank", *model.PACK), (0.34, 0.36, 0.39, 1))
-    x0, x1, _, y1, _, z1 = model.PACK
-    color(
-        model.box(
-            "Power bank display", x0 + 7, x0 + 26, y1 - 26, y1 - 5, z1, z1 + 0.03
-        ),
-        DARK,
-    )
-    for x in (x0 + 15, x0 + 35, x1 - 15):
-        color(
-            model.box("Power bank USB socket", x - 3.8, x + 3.8, y1, y1 + 0.03, 16, 19),
-            DARK,
-        )
+
+
+def pivot_hardware():
+    """Purchased pivot hardware, in the camera's local coordinates."""
+    seat = model.PIVOT_RETAINER_TOP + model.PIVOT_WASHER_THICKNESS
+    screw = model.cylinder("M3 x 8 pivot screw", (0, 0), 1.5, seat - 8, seat + 0.1)
+    model.fuse(screw, model.cylinder("Socket head", (0, 0), 2.75, seat, seat + 3))
+    model.cut(screw, model.cylinder("Hex key socket", (0, 0), 1.44, seat + 1.3,
+                                   seat + 3.2, sides=6))
+    washer = model.cylinder("M3 flat washer", (0, 0), model.PIVOT_WASHER_RADIUS,
+                            model.PIVOT_RETAINER_TOP, seat)
+    model.cut(washer, model.cylinder("Washer bore", (0, 0), model.PIVOT_WASHER_BORE / 2,
+                                    model.PIVOT_RETAINER_TOP - 0.1, seat + 0.1))
+    insert = model.cylinder("5 mm heat-set insert", (0, 0), 2.0,
+                            model.PIVOT_POST_TOP - 5, model.PIVOT_POST_TOP)
+    model.cut(insert, model.cylinder("Insert thread", (0, 0), 1.5,
+                                    model.PIVOT_POST_TOP - 5.1, model.PIVOT_POST_TOP + 0.1))
+    color(screw, METAL)
+    color(washer, METAL)
+    color(insert, (0.78, 0.55, 0.22, 1))
+    return screw, washer, insert
+
+
+def render_yaw_retention(parts):
+    """Cut the exported geometry through the pivot to show the load path."""
+    for obj in bpy.context.scene.objects:
+        obj.hide_render = True
+    selected = []
+    inverse = model.camera_transform(1).inverted()
+    for name, shade in (("base", SHELL), ("yaw_turntable", ACCENT), ("yaw_retainer", TEAL)):
+        source = parts[name]
+        obj = bpy.data.objects.new(name + " section", source.data.copy())
+        bpy.context.collection.objects.link(obj)
+        obj.data.transform(inverse @ source.matrix_world)
+        color(obj, shade)
+        selected.append(obj)
+    selected.extend(pivot_hardware())
+    for obj in selected:
+        tool = model.box("Pivot section boundary", -8, 8, 0, 7, -0.1, 17)
+        model.apply_boolean(obj, tool, "INTERSECT", "Pivot section", solver="EXACT")
+
+    def labels(camera):
+        ink = (0.93, 0.96, 1.0, 1)
+        def text(body, x, y, size):
+            font = bpy.data.curves.new(body, "FONT")
+            font.body, font.size = body, size
+            obj = bpy.data.objects.new(body, font)
+            bpy.context.collection.objects.link(obj)
+            obj.matrix_world = camera.matrix_world @ Matrix.Translation((x, y, -20))
+            color(obj, ink)
+        text("YAW TURNTABLE HOLD-DOWN", -30, 20, 2.2)
+        text("Section through the actual parts; camera carrier omitted", -30, 17.5, 1.1)
+        for body, x, y, target in (
+            ("M3 x 8 screw", 11, 12, (0, 0, 12)),
+            ("Normal M3 washer", 11, 8, (2.4, 0, 9.85)),
+            ("Stepped retaining cap", 11, 4, (4.8, 0, 8.0)),
+            ("Rotating turntable", -30, -3, (-6.5, 0, 5.7)),
+            ("5 mm M3 insert", -30, -7, (-1.8, 0, 4.5)),
+            ("Fixed tray / pivot post", 11, -9, (3.0, 0, 3.0)),
+        ):
+            text(body, x, y, 1.2)
+            tip = camera.matrix_world.inverted() @ Vector(target)
+            line = bpy.data.curves.new(body + " leader", "CURVE")
+            line.dimensions, line.bevel_depth = "3D", 0.055
+            spline = line.splines.new("POLY")
+            spline.points.add(2)
+            elbow = -11 if x < 0 else 9
+            for point, (u, v) in zip(spline.points, ((x, y - 0.35), (elbow, y - 0.35), tip.xy)):
+                point.co = (u, v, -20, 1)
+            obj = bpy.data.objects.new(line.name, line)
+            bpy.context.collection.objects.link(obj)
+            obj.matrix_world = camera.matrix_world.copy()
+            color(obj, ink)
+        text("Cap seats on fixed post. Lip overlaps turntable with 0.10 mm running gap.",
+             -30, -17, 1.15)
+        text("Tighten the screw against the cap; do not leave it loose to permit rotation.",
+             -30, -19, 1.15)
+    render(model.GENERATED / "yaw_retention.png", (15, -75, 25), (0, 0, 7), 64, labels)
+
+
+def render_shell_channels(parts):
+    """Actual mating faces, laid out so the perimeter channels are visible."""
+    for obj in bpy.context.scene.objects:
+        obj.hide_render = True
+    for name, x, shade in (("base", -225, SHELL), ("middle_band", 0, TEAL), ("lid", 225, SHELL)):
+        source = parts[name]
+        obj = bpy.data.objects.new(name + " mating face", source.data.copy())
+        bpy.context.collection.objects.link(obj)
+        obj.matrix_world = Matrix.Translation((x, 0, 0)) @ source.matrix_world
+        if name == "lid":
+            obj.matrix_world = Matrix.Translation((x, 0, model.TOP)) @ Matrix.Rotation(math.pi, 4, "X") @ source.matrix_world
+        color(obj, shade)
+
+    def labels(camera):
+        def text(body, x, y, size):
+            font = bpy.data.curves.new(body, "FONT")
+            font.body, font.size, font.align_x = body, size, "CENTER"
+            obj = bpy.data.objects.new(body, font)
+            bpy.context.collection.objects.link(obj)
+            obj.matrix_world = camera.matrix_world @ Matrix.Translation((x, y, -20))
+            color(obj, (0.93, 0.96, 1.0, 1))
+        text("CONCEALED PERIMETER CHANNELS", 0, 165, 17)
+        for x, title, detail in ((-225, "BASE", "Recessed channel behind outer rim"),
+                                  (0, "MIDDLE SLEEVE", "Tapered tongues on both edges"),
+                                  (225, "LID - UNDERSIDE", "Matching recessed channel")):
+            text(title, x, 125, 12)
+            text(detail, x, -130, 8)
+        text("Actual printable geometry / no exposed locating ridges / original case envelope", 0, -170, 9)
+    render(model.GENERATED / "shell_channels.png", (0, -480, 820), (0, 0, 18), 690, labels)
 
 
 def render(path, eye, focus, scale, annotate=None, *, clip_end=1000, background=0.14):
@@ -222,6 +321,56 @@ def render(path, eye, focus, scale, annotate=None, *, clip_end=1000, background=
         annotate(camera)
     bpy.ops.render.render(write_still=True)
     bpy.data.objects.remove(camera, do_unlink=True)
+
+
+def render_drive_mesh(parts, drive):
+    """Unobstructed installed pose of both mating gear pairs."""
+    visible = {parts["yaw_turntable"], drive["worm"], drive["wheel"]}
+    for obj in bpy.context.scene.objects:
+        obj.hide_render = obj not in visible
+    x, y = model.IDLER_XY
+
+    def labels(camera):
+        ink = (0.93, 0.96, 1.0, 1)
+
+        def text(body, u, v, size, align="LEFT"):
+            font = bpy.data.curves.new(body, "FONT")
+            font.body, font.size, font.align_x = body, size, align
+            obj = bpy.data.objects.new(body, font)
+            bpy.context.collection.objects.link(obj)
+            obj.matrix_world = camera.matrix_world @ Matrix.Translation((u, v, -20))
+            color(obj, ink)
+
+        text("PURCHASED WORM / WHEEL / PRINTED SECTOR", -44, 29, 2.3)
+        text("Installed positions; housing and shafts hidden to show both meshes", -44, 25.5, 1.4)
+        for body, u, v, target in (
+            ("Single-start worm / 10 x 20 mm", -44, 15,
+             (model.WORM_X, model.WORM_Y - 4, model.WORM_Z + 4)),
+            ("30-tooth wheel / 16 x 12 mm", -44, -17,
+             (x - 3, y, model.WHEEL_Z + 8)),
+            ("Turntable sector", 44, 15,
+             (x + 10, y + 3, model.SECTOR_TOP)),
+        ):
+            text(body, u, v, 1.6, "LEFT" if u < 0 else "RIGHT")
+            tip = camera.matrix_world.inverted() @ Vector(target)
+            line = bpy.data.curves.new(body + " leader", "CURVE")
+            line.dimensions, line.bevel_depth = "3D", 0.07
+            spline = line.splines.new("POLY")
+            spline.points.add(2)
+            elbow = -19 if u < 0 else 24
+            for p, (px, py) in zip(spline.points, ((u, v - 0.5), (elbow, v - 0.5), tip.xy)):
+                p.co = (px, py, -20, 1)
+            obj = bpy.data.objects.new(line.name, line)
+            bpy.context.collection.objects.link(obj)
+            obj.matrix_world = camera.matrix_world.copy()
+            color(obj, ink)
+        text("1 knob turn = 12 deg wheel = 3.27 deg camera yaw", -44, -25, 1.7)
+        text("Nominal fit references: verify the purchased tooth form on the actual metal pair.",
+             -44, -29, 1.35)
+
+    focus = Vector((x + 9, y, 12))
+    render(model.GENERATED / "drive_mesh.png", focus + Vector((-40, -95, 130)),
+           focus, 94, labels)
 
 
 def render_spindle_section(parts, drive):
@@ -334,7 +483,6 @@ def main():
         "front_knob": TEAL,
         "idler_cap": DARK,
         "fixed_camera_carrier": DARK,
-        "battery_bar": DARK,
         "fixed_lens_housing": DARK,
         "adjustable_lens_housing": DARK,
         "fixed_tpu_boot": (0.17, 0.21, 0.24, 1),
@@ -370,11 +518,13 @@ def main():
             "adjustable_lens_housing",
             "adjustable_tpu_boot",
             "yaw_turntable",
+            "yaw_retainer",
             "front_knob",
             "idler_cap",
         )
     }
     visible.update(drive.values())
+    visible.update(obj for obj in bpy.context.scene.objects if obj.get("yaw_hardware"))
     parts["idler_cap"].location.z += 7
     for obj in bpy.context.scene.objects:
         camera = obj.get("camera_station") == 1
@@ -425,8 +575,11 @@ def main():
     focus = pose @ Vector((0, -33, 27))
     eye = focus + pose.to_3x3() @ Vector((120, -61, 66))
     render(model.GENERATED / "lens_boot.png", eye, focus, 114)
+    render_drive_mesh(parts, drive)
     render_spindle_section(parts, drive)
     render_print_details(parts)
+    render_yaw_retention(parts)
+    render_shell_channels(parts)
 
 
 if __name__ == "__main__":
