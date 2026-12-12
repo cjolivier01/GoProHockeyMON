@@ -15857,7 +15857,14 @@ def apply_boolean(
     ):
         raise RuntimeError(
             f"Boolean {label} did not apply: operation={operation} "
-            f"solver={solver or BOOLEAN_SOLVER} result={result}"
+            f"solver={solver or BOOLEAN_SOLVER} result={result}. "
+            f"Running Blender {bpy.app.version_string} "
+            f"at {bpy.app.binary_path!r}. "
+            "Use the same Blender executable as the Make build; "
+            "from the repository root, run "
+            "'make -C models3d hockeymon-camera-case-open'. "
+            "MANIFOLD operations require a build with working Manifold support; "
+            "switching to EXACT can change the resulting geometry."
         )
     bpy.data.objects.remove(tool, do_unlink=True)
     cleanup_mesh(base)
