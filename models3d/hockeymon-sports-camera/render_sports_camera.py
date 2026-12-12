@@ -491,8 +491,7 @@ def main():
     }
     for name, obj in parts.items():
         color(obj, shades.get(name, ACCENT))
-    parts["worm_shaft_reference"].hide_render = True
-    drive = model.drive_hardware()
+    drive = model.scene_drive_hardware()
     for name, obj in drive.items():
         color(
             obj,

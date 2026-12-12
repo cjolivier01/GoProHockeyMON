@@ -540,8 +540,22 @@ def check_drive_reference_exports(hardware):
             )
 
 
+def check_scene_drive_hardware(parts):
+    hardware = m.scene_drive_hardware()
+    assert set(hardware) == {
+        "worm", "wheel", "wheel_screw", "input_shaft", "idler_spindle",
+        "front_thrust", "rear_thrust", "shaft_seal",
+    }, "Incomplete purchased drive in the saved Blender assembly"
+    assert hardware["input_shaft"] == parts["worm_shaft_reference"], "Duplicate input shaft"
+    tagged = [obj for obj in bpy.context.scene.objects if "sports_drive_key" in obj]
+    assert len(tagged) == len(hardware), "Duplicate drive references in the scene"
+    for key, obj in hardware.items():
+        assert obj.visible_get() and not obj.hide_render, f"Hidden drive reference: {key}"
+    return hardware
+
+
 def check_worm_drive(parts, shell):
-    hardware = m.drive_hardware()
+    hardware = check_scene_drive_hardware(parts)
     check_drive_reference_exports(hardware)
     shell_and_cap = {**shell, "idler cap": tree(parts["idler_cap"])}
     for name, obj in hardware.items():
@@ -1136,7 +1150,10 @@ def main():
     for name in ("base", "middle_band", "lid"):
         plate = next(p for p in m.PRINT_PLATES if any(name in row for row in p.rows))
         assert plate.rows == ((name,),), f"{name} must have its own plate"
-    parts = m.build_assembly()
+    # Inspect the artifact left by Run Script, including post-export visibility
+    # and installed transforms, rather than reconstructing missing hardware here.
+    bpy.ops.wm.open_mainfile(filepath=str(m.GENERATED / "hockeymon_sports_camera.blend"))
+    parts = {name: bpy.data.objects[name.replace("_", " ").title()] for name in m.PARTS}
     shell = {
         name: tree(parts[name])
         for name in ("base", "middle_band", "lid", "access_hatch")
@@ -1183,7 +1200,7 @@ def main():
                     "TPU" if name.endswith("tpu_boot") else "PETG"
                 )
     print(
-        f"Verified {len(m.PARTS)} parts on five material-specific plates, dedicated base/sleeve/lid plates, two separately packaged purchased-drive reference exports, standard-length screws, stepped yaw retention and 5 mm board inserts, front worm drive and keyed spindle installation, bottom fan inlet and side exhaust, support-free band bores, mixed materials, TPU flange seating, focus and field clearance, populated board installation, camera and foot bolt access, both intact camera removal paths, direct brass-wheel sector engagement and travel stops, "
+        f"Verified saved Blender assembly with visible purchased worm, wheel and both shafts, {len(m.PARTS)} parts on five material-specific plates, dedicated base/sleeve/lid plates, two separately packaged purchased-drive reference exports, standard-length screws, stepped yaw retention and 5 mm board inserts, front worm drive and keyed spindle installation, bottom fan inlet and side exhaust, support-free band bores, mixed materials, TPU flange seating, focus and field clearance, populated board installation, camera and foot bolt access, both intact camera removal paths, direct brass-wheel sector engagement and travel stops, "
         "insert pockets, boss walls and screw depth at every M3 pilot, P3768 connectors and underboard airflow, reinforced backplate tracks, tray and lid locating channels and six 40 mm through screws"
     )
 

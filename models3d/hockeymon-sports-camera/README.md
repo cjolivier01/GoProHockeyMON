@@ -44,7 +44,9 @@ Two additional watertight STLs, `purchased_worm_reference.stl` and `purchased_wo
 
 A slicer such as Bambu Studio saves over the project it opened. The next build keeps such a save beside the project as `hockeymon_sports_camera.slicer-<date>-<time>.3mf`, with its printer, filament and support settings, and writes the generated project again. Use **Save Project As** to choose the name yourself; `make clean-hockeymon-sports-camera` deletes a save that is still at the project path.
 
-In Blender, open `hockeymon_sports_camera_blender.py` in the Text Editor of a scratch scene and choose **Run Script**. It replaces the scene objects and writes the same print files.
+In Blender, open `hockeymon_sports_camera_blender.py` in the Text Editor of a scratch scene and choose **Run Script**. It replaces the scene objects and writes the same print files, plus a ready-to-open assembled `generated/hockeymon_sports_camera.blend`. Saving this copy does not change your current Blender file's path.
+
+The assembled scene retains a **Purchased Drive Hardware** collection containing the worm, 30-tooth wheel (the pinion in this direct-drive arrangement), **Ø4 × 29 mm idler shaft**, input shaft, set screw, thrust washers and rotary seal in their installed positions. There is no separate coaxial printed pinion in this design. Hide `Lid` and `Access Hatch` in the Outliner to inspect the mechanism, or select the hardware collection's objects and use **Numpad /** for Local View. Exporting restores every reference to its installed pose and leaves it visible. The worm, wheel and idler shaft stay out of the main case print plates; the existing input-shaft print surrogate also serves as the scene's input shaft.
 
 | Plate | Material | Parts | Minimum footprint gap |
 | --- | --- | --- | --- |

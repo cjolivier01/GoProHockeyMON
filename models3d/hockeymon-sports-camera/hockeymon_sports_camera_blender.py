@@ -213,6 +213,7 @@ DRIVE_REFERENCE_PLATES = (
         tuple(name for name, _, _ in DRIVE_REFERENCES),
     ), 20),
 )
+DRIVE_COLLECTION = "Purchased Drive Hardware"
 
 
 def box(name, x0, x1, y0, y1, z0, z1):
@@ -1252,6 +1253,48 @@ def drive_hardware():
     return parts
 
 
+def add_scene_drive_hardware(parts):
+    """Keep purchased hardware in the assembled scene, outside the print list."""
+    previous = bpy.data.collections.get(DRIVE_COLLECTION)
+    if previous is not None:
+        bpy.data.collections.remove(previous)
+    collection = bpy.data.collections.new(DRIVE_COLLECTION)
+    bpy.context.scene.collection.children.link(collection)
+    hardware = drive_hardware()
+    # The printable shaft surrogate already occupies the input-shaft pose.
+    # Reuse it so the assembled scene contains one shaft, not coincident copies.
+    bpy.data.objects.remove(hardware["input_shaft"], do_unlink=True)
+    hardware["input_shaft"] = parts["worm_shaft_reference"]
+    names = {
+        "worm": "Purchased Worm - Reference",
+        "wheel": "Purchased Worm Wheel (Pinion) - Reference",
+        "idler_spindle": "Idler Shaft - 4 x 29 mm Steel Reference",
+        "wheel_screw": "Wheel Set Screw - Reference",
+        "front_thrust": "Front Thrust Washer - Reference",
+        "rear_thrust": "Rear Thrust Washer - Reference",
+        "shaft_seal": "Rotary Shaft Seal - Reference",
+    }
+    for key, obj in hardware.items():
+        if key in names:
+            obj.name = names[key]
+        obj["sports_drive_key"] = key
+        obj.color = ((0.78, 0.55, 0.22, 1) if key in ("worm", "wheel")
+                     else (0.12, 0.14, 0.16, 1) if key == "shaft_seal"
+                     else (0.55, 0.60, 0.65, 1))
+        for parent in tuple(obj.users_collection):
+            parent.objects.unlink(obj)
+        collection.objects.link(obj)
+        obj.hide_viewport = obj.hide_render = False
+        obj.hide_set(False)
+    return hardware
+
+
+def scene_drive_hardware():
+    """Return the same installed objects used by the viewport and fit checks."""
+    collection = bpy.data.collections[DRIVE_COLLECTION]
+    return {obj["sports_drive_key"]: obj for obj in collection.objects}
+
+
 def teeth(count, centers, module=MODULE):
     pitch = module * count / 2
     pressure = math.radians(20)
@@ -1505,8 +1548,9 @@ def build_carrier(index):
 
 
 def build_assembly():
-    bpy.ops.object.select_all(action="SELECT")
-    bpy.ops.object.delete(use_global=False)
+    # Run Script must also replace objects hidden during an earlier inspection.
+    for obj in tuple(bpy.context.scene.objects):
+        bpy.data.objects.remove(obj, do_unlink=True)
     parts = (
         build_base(),
         build_band(),
@@ -1527,7 +1571,9 @@ def build_assembly():
     )
     for obj, name in zip(parts, PARTS):
         obj.name = name.replace("_", " ").title()
-    return dict(zip(PARTS, parts))
+    parts = dict(zip(PARTS, parts))
+    add_scene_drive_hardware(parts)
+    return parts
 
 
 def export_stl(obj, path, orientation):
@@ -1626,26 +1672,22 @@ def export_project(parts, directory=GENERATED):
         with zipfile.ZipFile(project, "w", compression=zipfile.ZIP_DEFLATED) as archive:
             for name, data in members.items():
                 archive.writestr(name, data)
-        hardware = drive_hardware()
+        hardware = scene_drive_hardware()
         reference_stls = []
-        try:
-            for name, key, angle in DRIVE_REFERENCES:
-                path = stage / f"{name}.stl"
-                export_stl(hardware[key], path, Matrix.Rotation(angle, 4, "X"))
-                validate_printable(hardware[key], path)
-                reference_stls.append(path)
-            reference_project = export_print_project(
-                stage / "purchased_drive_fit_references.3mf",
-                reference_stls,
-                bed_size=(256, 256),
-                bambu_printer_model="Bambu Lab P1S",
-                excluded_corner=(18, 28),
-                title="REFERENCE ONLY - nominal purchased worm and wheel fit models",
-                plates=DRIVE_REFERENCE_PLATES,
-            )
-        finally:
-            for obj in hardware.values():
-                bpy.data.objects.remove(obj, do_unlink=True)
+        for name, key, angle in DRIVE_REFERENCES:
+            path = stage / f"{name}.stl"
+            export_stl(hardware[key], path, Matrix.Rotation(angle, 4, "X"))
+            validate_printable(hardware[key], path)
+            reference_stls.append(path)
+        reference_project = export_print_project(
+            stage / "purchased_drive_fit_references.3mf",
+            reference_stls,
+            bed_size=(256, 256),
+            bambu_printer_model="Bambu Lab P1S",
+            excluded_corner=(18, 28),
+            title="REFERENCE ONLY - nominal purchased worm and wheel fit models",
+            plates=DRIVE_REFERENCE_PLATES,
+        )
         set_aside_slicer_save(directory / project.name)
         set_aside_slicer_save(directory / reference_project.name)
         for path in (*stls, project, *reference_stls, reference_project):
@@ -1653,5 +1695,16 @@ def export_project(parts, directory=GENERATED):
         (directory / "battery_bar.stl").unlink(missing_ok=True)
 
 
+def main(directory=GENERATED):
+    parts = build_assembly()
+    export_project(parts, directory)
+    bpy.ops.object.select_all(action="DESELECT")
+    # Save a ready-to-open assembly without changing the user's current file.
+    bpy.ops.wm.save_as_mainfile(
+        filepath=str(directory / "hockeymon_sports_camera.blend"), copy=True,
+    )
+    return parts
+
+
 if __name__ == "__main__":
-    export_project(build_assembly())
+    main()
