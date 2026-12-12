@@ -247,6 +247,12 @@ class DocumentSection:
 
 FEATURE_RULES = (
     FeatureRule(
+        "rear_cables",
+        "External power and compact rear wall",
+        "Two lid-captured cable entries, jacket clearance and rear enclosure cutoff.",
+        (r"^REAR_CABLE_", r"^COMPACT_REAR_WALL_"),
+    ),
+    FeatureRule(
         "rear_battery",
         "Internal rear battery bay",
         "Flat battery fit, USB clearance, low end stops, rounded rear corners and two-screw retaining bar.",
@@ -2024,6 +2030,21 @@ def _catalog_scene_manufacturing(ax, entry):
     )
 
 
+def _catalog_scene_rear_cables(ax, entry):
+    ax.add_patch(Rectangle((30, 10), 165, 28, facecolor=LIGHT, edgecolor=BLUE))
+    for x in (92, 125):
+        ax.add_patch(Circle((x, 31), 5, facecolor=WHITE, edgecolor=ORANGE))
+        ax.add_patch(Rectangle((x-5,31),10,7,facecolor=WHITE,edgecolor="none"))
+    ax.plot((30,195),(39,39),color=PURPLE,lw=3)
+    ax.text(48,24,"REAR",fontsize=7,color=BLUE)
+    return _catalog_scene(
+        "TWO DROP-IN CABLE ENTRIES / CLOSED LID (NTS)",
+        h=(92,125,5,10), v=(10,38,205,195),
+        gap=((92,31),(97,31)), diameter=(92,31,5),
+        position=((30,10),(92,31)), preferred=None,
+    )
+
+
 def _catalog_scene_rear_battery(ax, entry):
     ax.add_patch(Rectangle((35, 13), 135, 26, facecolor="#e1e5e8", edgecolor=INK))
     for y in (10,42):
@@ -2045,6 +2066,7 @@ def _catalog_scene_rear_battery(ax, entry):
 
 
 CATALOG_SCENE_DRAWERS = {
+    "rear_cables": _catalog_scene_rear_cables,
     "rear_battery": _catalog_scene_rear_battery,
     "mission1": _catalog_scene_mission1,
     "rear_taper": _catalog_scene_rear_taper,
@@ -2467,7 +2489,65 @@ def page_body(pdf):
     plt.close(fig)
 
 
+def configured_rear_fan_centers():
+    """Resolve the same explicit, symmetric or automatic stations as the model."""
+    centers = C["REAR_FAN_CENTER_TANGENTS"]
+    if centers is not None:
+        return tuple(float(center) for center in centers)
+    offset = C["REAR_FAN_CENTERLINE_OFFSET"]
+    if offset is None:
+        offset = (C["REAR_FAN_PAD_SIZE"] + C["REAR_FAN_PAD_GAP"])/2
+    return (-float(offset), float(offset))
+
+
+def page_external_power(pdf):
+    fig = new_sheet(None, "EXTERNAL BATTERY / TWO REAR CABLE ENTRIES",
+                    "Default compact configuration: continuous USB-C cables; remove lid to lay in the jackets")
+    ax = panel(fig, [0.065,0.43,0.56,0.43], "REAR WALL WITH LID SEATED", "REAR (+X), NTS")
+    height = C["BASE_HEIGHT"]
+    radius = C["REAR_CABLE_DIAMETER"]/2 + C["REAR_CABLE_RADIAL_CLEARANCE"]
+    spacing = C["REAR_CABLE_CENTER_SPACING"]
+    ax.add_patch(Rectangle((-85,0),170,height,facecolor=LIGHT,edgecolor=BLUE,lw=2))
+    ax.add_patch(Rectangle((-85,height),170,C["LID_THICKNESS"],facecolor="#e8def0",edgecolor=PURPLE))
+    for sign in (-1,1):
+        y = sign*spacing/2
+        ax.add_patch(Circle((y,height-radius),radius,facecolor=WHITE,edgecolor=ORANGE))
+        ax.add_patch(Rectangle((y-radius,height-radius),2*radius,radius,facecolor=WHITE,edgecolor="none"))
+    for fan_y in configured_rear_fan_centers():
+        ax.add_patch(Circle((fan_y,C["REAR_FAN_CENTER_Z"]),
+                            C["REAR_FAN_AIR_OPENING_DIAMETER"]/2,facecolor=WHITE,edgecolor=GREEN))
+    dim_h(ax,-spacing/2,spacing/2,height+16,height,"REAR_CABLE_CENTER_SPACING",ORANGE)
+    setup(ax,-100,100,-12,height+30)
+    ax2 = panel(fig,[0.65,0.43,0.285,0.43],"CABLE TIE LEDGE","SECTION, NTS")
+    ax2.add_patch(Rectangle((30,0),C["BODY_WALL_THICKNESS"],height,facecolor=LIGHT,edgecolor=BLUE))
+    ax2.add_patch(Rectangle((-8,height),43,C["LID_THICKNESS"],facecolor="#e8def0",edgecolor=PURPLE))
+    ax2.plot((0,48),(height-radius,height-radius),color=ORANGE,lw=5)
+    ax2.add_patch(Polygon(((17,height-10),(30,height-23),(30,height-8),(17,height-8)),
+                           facecolor=LIGHT,edgecolor=BLUE))
+    ax2.text(4,height-28,"Cable tie through\ntwo internal slots",fontsize=7,color=BLUE)
+    ax2.text(36,20,"OUTSIDE",fontsize=6,rotation=90,color=GRAY)
+    setup(ax2,-12,55,0,height+18)
+    note_box(fig,[0.065,0.16,0.42,0.20],"POWER AND SERVICE",[
+        "Battery is external; no battery cradle or retaining bar is printed.",
+        f"Two jacket entries: {2*radius:g} mm wide for cables up to {C['REAR_CABLE_DIAMETER']:g} mm diameter.",
+        f"Centers {spacing:g} mm apart; internal straight lead allowance {C['REAR_CABLE_STRAIGHT_RUN']:g} mm.",
+        "Open lid, connect cameras, lay jackets in the slots and secure with cable ties.",
+        "Leave a service loop for the adjustable camera; keep leads clear of fans and gears.",
+        "Fan wiring and any splitters need a hardware-specific fit check; no third cable entry is modeled.",
+    ],ORANGE)
+    note_box(fig,[0.515,0.16,0.42,0.20],"COMPACT ENCLOSURE",[
+        f"Rear shell is trimmed at X={C['COMPACT_REAR_WALL_X']:g} mm.",
+        f"Base height {height:g} mm; closed body height {C['BODY_HEIGHT']:g} mm.",
+        "Camera-side shell, cartridge, gears and worm shaft exit retain their datums.",
+        "Bottom bolt seat and captive nut remain integrated in the base.",
+        "Reprint the matching base and lid. Other configuration catalog pages include optional legacy parts.",
+    ],BLUE)
+    pdf.savefig(fig); plt.close(fig)
+
+
 def page_rear_battery(pdf):
+    if not C["REAR_BATTERY_SLOT_ENABLED"]:
+        return page_external_power(pdf)
     fig = new_sheet(None, "INTERNAL REAR BATTERY BAY",
                     f"{C['REAR_BATTERY_THICKNESS']:g} x {C['REAR_BATTERY_WIDTH']:g} x "
                     f"{C['REAR_BATTERY_LENGTH']:g} mm pack lying flat inside the case; two-screw bar crosses X")
@@ -3210,6 +3290,8 @@ def page_carrier_guard(pdf):
 
 
 def page_fans(pdf):
+    if C["FAN_MOUNT_MODE"] == "rear_wall_pair":
+        return page_rear_fans(pdf)
     fan_mode=str(val("FAN_MOUNT_MODE","lid_single"))
     grille_lock_enabled=bool(val("LID_FAN_GRILLE_POSITIVE_RETENTION_ENABLED",True))
     fairing_retention_enabled=bool(val("LID_FAN_FAIRING_POSITIVE_RETENTION_ENABLED",True))
@@ -3330,6 +3412,48 @@ def page_fans(pdf):
               "Fairing: supports under tail; grille: flat, no supports.",
               "Pass loose PWM plugs through airflow openings before fan placement.",
               f"Rear tail length {mm('LID_FAN_FAIRING_TAIL_LENGTH',52)}; tip radius {mm('LID_FAN_FAIRING_TAIL_TIP_RADIUS',8)}."],ORANGE)
+    pdf.savefig(fig); plt.close(fig)
+
+
+def page_rear_fans(pdf):
+    fig=new_sheet(None,"TWO REAR 40 MM INTAKE FANS / CLOSED ROOF",
+                  "Air enters at the rear, passes over the camera bodies, and exits around both lens housings")
+    ax=panel(fig,[0.065,0.40,0.56,0.47],"FAN MOUNTING PATTERN","REAR (+X), NTS")
+    frame=C["REAR_FAN_FRAME_SIZE"]
+    spacing=C["REAR_FAN_MOUNT_SPACING"]
+    z=C["REAR_FAN_CENTER_Z"]
+    centers = configured_rear_fan_centers()
+    for y in centers:
+        ax.add_patch(Rectangle((y-frame/2,z-frame/2),frame,frame,facecolor=LIGHT,edgecolor=GREEN))
+        ax.add_patch(Circle((y,z),C["REAR_FAN_AIR_OPENING_DIAMETER"]/2,facecolor=WHITE,edgecolor=GREEN))
+        for sy in (-1,1):
+            for sz in (-1,1):
+                ax.add_patch(Circle((y+sy*spacing/2,z+sz*spacing/2),C["REAR_FAN_MOUNT_HOLE_DIAMETER"]/2,
+                                    facecolor=WHITE,edgecolor=PURPLE))
+    dim_h(ax,centers[-1]-spacing/2,centers[-1]+spacing/2,8,z-spacing/2,"REAR_FAN_MOUNT_SPACING",PURPLE)
+    setup(ax,min(centers)-frame/2-10,max(centers)+frame/2+10,0,80)
+    ax2=panel(fig,[0.65,0.40,0.285,0.47],"INTERNAL FAN AND AIRFLOW","SIDE, NTS")
+    ax2.add_patch(Rectangle((35,10),4,55,facecolor=LIGHT,edgecolor=BLUE))
+    ax2.add_patch(Rectangle((25,18),10,40,facecolor="#e5e8e9",edgecolor=GREEN))
+    ax2.add_patch(Rectangle((-20,15),15,43,facecolor=LIGHT,edgecolor=INK))
+    ax2.add_patch(FancyArrowPatch((52,37),(-5,37),arrowstyle="-|>",mutation_scale=16,color=GREEN))
+    ax2.text(-18,63,"CAMERA",fontsize=7)
+    dim_h(ax2,25,35,6,18,"REAR_FAN_DEPTH",GREEN)
+    setup(ax2,-26,60,0,80)
+    note_box(fig,[0.065,0.16,0.42,0.19],"INSTALLATION",[
+        f"Two {frame:g} x {frame:g} x {C['REAR_FAN_DEPTH']:g} mm fans, mounted inside.",
+        f"Four {C['REAR_FAN_MOUNT_HOLE_DIAMETER']:g} mm holes per fan on {spacing:g} mm centers.",
+        f"Opening diameter {C['REAR_FAN_AIR_OPENING_DIAMETER']:g} mm; centers at Z={z:g} mm.",
+        "Both fans blow into the case. The top has no fan or fan opening.",
+        "Select fasteners for the purchased fan and measured mounting pad stack.",
+    ],GREEN)
+    note_box(fig,[0.515,0.16,0.42,0.19],"COOLING LIMITS",[
+        f"Under-camera air gap remains {C['CAMERA_FLOOR_CLEARANCE']:g} mm.",
+        "Final mesh checks fan fit and unobstructed camera-face rays through the yaw range.",
+        "These are geometric checks, not CFD or a measured cooling rating.",
+        "Verify temperatures and audio noise during sustained recording with the actual fans.",
+        "Optional acoustic cassette is disabled to minimize the case.",
+    ],BLUE)
     pdf.savefig(fig); plt.close(fig)
 
 

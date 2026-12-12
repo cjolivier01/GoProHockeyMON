@@ -21,14 +21,14 @@ overview.PLATE_STRIDE_X = 300.0
 overview.PLATE_STRIDE_Y = 306.0
 overview.BED_EXCLUDE_SIZE = None
 overview.PROJECT_TITLE = "HOCKEYMON SMALL CAMERA CASE"
-overview.PROJECT_NOTICE = "ONE PRINTABLE PART PER PLATE  •  FLAT INTERNAL BATTERY BAY"
+overview.PROJECT_NOTICE = "ONE PRINTABLE PART PER PLATE  •  EXTERNAL POWER / TWO REAR 40 MM FANS"
 overview.MATERIAL_LEGEND = "LIGHT = PRINTABLE PART  •  SET YOUR PRINTER AND MATERIAL PROFILE BEFORE SLICING"
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input", type=Path, default=HERE / "hockeymon_small_camera_case.3mf")
-    parser.add_argument("--output", type=Path, default=HERE / "docs/images/flat_battery_print_plates.png")
+    parser.add_argument("--output", type=Path, default=HERE / "docs/images/external_power_print_plates.png")
     parser.add_argument("--width", type=int, default=2400)
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [])
     if args.width < 800:

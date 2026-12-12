@@ -302,7 +302,7 @@ HOCKEYMON_SMALL_CAMERA_CASE_PRINT_STLS := \
 		$(HOCKEYMON_SMALL_CAMERA_CASE_DIR)/hockeymon_small_camera_case_lid.stl,\
 		$(HOCKEYMON_SMALL_CAMERA_CASE_CORE_STLS))
 HOCKEYMON_SMALL_CAMERA_CASE_3MF := $(HOCKEYMON_SMALL_CAMERA_CASE_DIR)/hockeymon_small_camera_case.3mf
-HOCKEYMON_SMALL_CAMERA_CASE_PLATE_RENDER := $(HOCKEYMON_SMALL_CAMERA_CASE_DIR)/docs/images/flat_battery_print_plates.png
+HOCKEYMON_SMALL_CAMERA_CASE_PLATE_RENDER := $(HOCKEYMON_SMALL_CAMERA_CASE_DIR)/docs/images/external_power_print_plates.png
 HOCKEYMON_SMALL_CAMERA_CASE_PLATE_RENDER_SOURCE := $(HOCKEYMON_SMALL_CAMERA_CASE_DIR)/render_small_camera_case_3mf_plate_overview.py
 
 # These are emitted only when their corresponding reference/service export
@@ -648,6 +648,14 @@ $(HOCKEYMON_SMALL_CAMERA_CASE_STLS) $(HOCKEYMON_SMALL_CAMERA_CASE_3MF) &: $(HOCK
 hockeymon-small-camera-case: $(HOCKEYMON_SMALL_CAMERA_CASE_STLS) $(HOCKEYMON_SMALL_CAMERA_CASE_3MF)
 hockeymon-small-camera-case-plate-overview: $(HOCKEYMON_SMALL_CAMERA_CASE_PLATE_RENDER)
 
+HOCKEYMON_SMALL_EXTERNAL_POWER_RENDERS := $(addprefix $(HOCKEYMON_SMALL_CAMERA_CASE_DIR)/docs/images/,external_power_open.png external_power_rear.png external_power_bottom.png)
+.PHONY: hockeymon-small-camera-case-renderings
+hockeymon-small-camera-case-renderings: $(HOCKEYMON_SMALL_EXTERNAL_POWER_RENDERS) $(HOCKEYMON_SMALL_CAMERA_CASE_PLATE_RENDER)
+
+$(HOCKEYMON_SMALL_EXTERNAL_POWER_RENDERS) &: $(HOCKEYMON_SMALL_CAMERA_CASE_SOURCE) \
+	$(HOCKEYMON_SMALL_CAMERA_CASE_DIR)/render_small_camera_case_external_power.py $(MISSION1_DUMMY_SOURCE) $(FAN_PRESET_SOURCE)
+	$(RUN_BLENDER) --python $(HOCKEYMON_SMALL_CAMERA_CASE_DIR)/render_small_camera_case_external_power.py
+
 $(HOCKEYMON_SMALL_CAMERA_CASE_PLATE_RENDER): $(HOCKEYMON_SMALL_CAMERA_CASE_3MF) \
 	$(HOCKEYMON_SMALL_CAMERA_CASE_PLATE_RENDER_SOURCE) $(MISSION1_FIELD_CASE_PLATE_RENDER_SOURCE)
 	$(RUN_BLENDER) --python $(HOCKEYMON_SMALL_CAMERA_CASE_PLATE_RENDER_SOURCE) -- \
@@ -702,6 +710,8 @@ check-hockeymon-eye-closures:
 		--python $(HOCKEYMON_CAMERA_CASE_DIR)/check_lid_eye_closures.py
 
 check-hockeymon-small-camera-case: hockeymon-small-camera-case
+	$(PDF_PYTHON) $(HOCKEYMON_SMALL_CAMERA_CASE_DIR)/check_small_camera_case_dimension_pdf.py
+	$(RUN_BLENDER) --python $(HOCKEYMON_SMALL_CAMERA_CASE_DIR)/check_small_camera_case_external_power.py
 	$(RUN_BLENDER) --python $(HOCKEYMON_SMALL_CAMERA_CASE_DIR)/check_small_camera_case_lid_eye_closures.py
 	$(RUN_BLENDER) --python $(HOCKEYMON_SMALL_CAMERA_CASE_DIR)/check_small_camera_case_rear_battery_slot.py
 	$(RUN_BLENDER) --python $(HOCKEYMON_SMALL_CAMERA_CASE_DIR)/check_small_camera_case_streamlined_fan_cover.py

@@ -2,8 +2,7 @@
 
 This builds a printable two-part HockeyMON Small camera case with:
 
-* the same approximate 215 x 234 x 71 mm baseline envelope, expanded at the
-  camera-side nose only when the configured camera angle requires it,
+* a compact camera-driven envelope with external battery power,
 * a broad rounded-triangular body with a closed bottom,
 * a flat removable lid retained by four socket-head screws,
 * Material-aware M3 receiver posts automatically kept clear of both cameras,
@@ -12,9 +11,8 @@ This builds a printable two-part HockeyMON Small camera case with:
 * removable, button-relieved camera clamps using M3 heat-set inserts,
 * two camera openings on the same side with the lens faces projecting through,
 * camera axes angled apart in plan,
-* either two locally wall-aligned 40 mm fan stations or one large lid fan,
-* three complete bottom keystone-module snap housings, and
-* an internal rear battery slot with USB space and a two-screw hold-down bar,
+* two 40 mm rear intake fans and a closed lid,
+* two rear cable entries and the retained bottom mounting bolt assembly,
 * an optional projecting eyelid/visor directly above each camera opening.
 
 Run inside Blender::
@@ -240,16 +238,13 @@ PREVIEW_EXPLODED = True
 PREVIEW_LID_LIFT = 25.0
 PREVIEW_SHOW_CAMERA_MOCKUPS = True
 
-# Source STL envelope: 215.167 x 233.661 x 70.653 mm.
-# BODY_WIDTH = 215.167
-# BODY_WIDTH = 180
-BODY_WIDTH = 160
+# The seed outline is expanded around the unchanged cameras and drivetrain.
+# Battery and overhead fan volume are omitted. The bracket stack, lid lip,
+# camera loading paths and rear fan clearances set the lower size limit.
+BODY_WIDTH = 160.0
 BODY_DEPTH = 233.661
-# BODY_DEPTH = 210
-# The flat battery and screw-on bar fit below the lid while each printed part
-# stays within a 250 × 255 mm plate.
-BODY_HEIGHT = 81.653
-BASE_HEIGHT = 77.0
+BODY_HEIGHT = 74.653
+BASE_HEIGHT = 70.0
 LID_THICKNESS = BODY_HEIGHT - BASE_HEIGHT
 BOTTOM_THICKNESS = 3.2
 BODY_WALL_THICKNESS = 3.2
@@ -259,10 +254,8 @@ BODY_WALL_THICKNESS = 3.2
 # own thread in the flexible post.  Removable parts retain their independently
 # configured hardware because they are not necessarily printed in case TPU.
 CASE_BODY_MATERIAL_MODE = "RIGID"  # "RIGID" or "TPU"
-# TPU is also the normal lid material: its damping helps keep either the
-# 120 mm fan or a 40/60 mm pair from turning the broad roof into a sounding
-# board.  It remains independent so a rigid base/TPU lid combination can be
-# generated intentionally.
+# Lid material remains independent from the rigid base. TPU is retained as
+# the default; the legacy lid-mounted fan options can use its damping too.
 LID_MATERIAL_MODE = "TPU"  # "RIGID" or "TPU"
 CASE_BODY_TPU_M3_PILOT_DIAMETER = 1.8
 CASE_BODY_TPU_M3_PILOT_MAX_DEPTH = 12.0
@@ -332,11 +325,18 @@ REAR_WALL_LABEL_MAX_WRAP_ANGLE_DEG = 45.0
 REAR_WALL_LABEL_MAX_SURFACE_SEGMENT = 2.0
 REAR_WALL_LABEL_MIN_REMAINING_WALL = 1.8
 
-# Internal rear (+X) slot: stand the pack upright, with thickness in X,
-# length in Y and width in Z. This keeps the base/lid within a 250 mm bed.
-# The USB face points toward +Y. A flat bar and two M3 screws hold the pack
-# down; its screw posts sit alongside the pack, clear of the USB end.
-REAR_BATTERY_SLOT_ENABLED = True
+# Two continuous cables drop into the rear rim with the lid removed. The
+# connectors stay inside; only the flexible jackets cross the closed shell.
+REAR_CABLE_ENTRIES_ENABLED = True
+REAR_CABLE_DIAMETER = 6.0
+REAR_CABLE_RADIAL_CLEARANCE = 0.5
+REAR_CABLE_CENTER_SPACING = 24.0
+REAR_CABLE_STRAIGHT_RUN = 24.0
+# Trim only the empty tail, preserving the camera-side outline and mechanism.
+COMPACT_REAR_WALL_X = 40.0
+# Optional legacy flat internal battery bay, for lid-fan configurations.
+# Thickness runs in Z, length in Y, and width in X; USB ports face +Y.
+REAR_BATTERY_SLOT_ENABLED = False
 REAR_BATTERY_THICKNESS = 26.3
 REAR_BATTERY_LENGTH = 138.0
 REAR_BATTERY_WIDTH = 70.0
@@ -1402,23 +1402,16 @@ CAMERA_BRACKET_THUMBSCREW_SEAT_MIN_DROP_Z = 3.0
 
 # Select exactly one purchased-fan arrangement.  "rear_wall_pair" preserves
 # the two 40 mm rear-wall stations and their optional acoustic cartridge.
-# "lid_single" replaces them with one external fan on the rear half of the
-# lid.  "lid_pair" uses two equal 40 or 60 mm fans side-by-side beneath one
-# shared curved pod.  The default remains one Noctua NF-A12x25-sized 120 mm
-# exhaust; for example, select the compact pair with:
-#
-#     FAN_MOUNT_MODE = "lid_pair"
-#     LID_FAN_SIZE_MM = 60
-#
-# FAN_MOUNT_MODE = "rear_wall_pair"  # or "lid_single" / "lid_pair"
-FAN_MOUNT_MODE = "lid_single"
+# The compact default uses rear intake fans. Legacy "lid_single" and
+# "lid_pair" modes remain available and disable the compact rear trim.
+FAN_MOUNT_MODE = "rear_wall_pair"
 
-# Two 40 mm fan stations on the rounded rear (+X) wall.  Each fan
+# Two 40 mm fan stations on the rear (+X) wall. Each fan
 # seats against an exact 45 x 45 mm flat plane.  Standard 40 mm fan mounting
 # centers are 32 mm apart in both axes.  By default the two centers sit at the
-# configurable +/- centerline offset and each pad follows the rear wall's local
-# tangent.  Set REAR_FAN_CENTER_TANGENTS to two signed global-Y offsets for an
-# asymmetric layout.
+# configurable +/- centerline offset with parallel inward flow through the
+# compact flat rear. Local-wall alignment remains optional for legacy shells.
+# Set REAR_FAN_CENTER_TANGENTS to two signed global-Y offsets for an asymmetric layout.
 REAR_FAN_PAD_SIZE = 45.0
 REAR_FAN_PAD_GAP = 4.0
 # Signed centers default to +/- this global-Y distance.  Set it to None to
@@ -1426,7 +1419,7 @@ REAR_FAN_PAD_GAP = 4.0
 REAR_FAN_CENTERLINE_OFFSET = 50.0
 REAR_FAN_CENTER_TANGENTS = None
 REAR_FAN_CENTER_Z = 35.0
-REAR_FAN_ALIGN_TO_LOCAL_WALL = True
+REAR_FAN_ALIGN_TO_LOCAL_WALL = False
 REAR_FAN_WALL_ANGLE_SAMPLE_DISTANCE = 1.0
 # True puts the flat fan seating planes inside the cavity (the default).  False
 # restores external pads.  FACE_OUTSET is measured inward or outward from the
@@ -1663,7 +1656,7 @@ AIR_GUIDE_MIN_DISJOINT_CORE_PATHS = 8
 # while keeping the acoustic target clear of the rounded body edge.  The point
 # is converted from physical-camera coordinates and therefore follows the
 # optional upside-down camera orientation correctly.
-FAN_ACOUSTIC_ATTENUATOR_ENABLED = True
+FAN_ACOUSTIC_ATTENUATOR_ENABLED = False
 FAN_VIBRATION_ISOLATION_ENABLED = False
 CAMERA_REAR_MIC_BACK_PANEL_EDGE_INSET = 5.0
 _rear_mic_bounds = mission1.canonical_feature_bounds(
@@ -1939,6 +1932,10 @@ _RESOLVED_REAR_BATTERY_LAYOUT = None
 
 def rear_wall_fans_enabled() -> bool:
     return FAN_MOUNT_MODE == "rear_wall_pair"
+
+
+def rear_cable_entries_enabled() -> bool:
+    return REAR_CABLE_ENTRIES_ENABLED and rear_wall_fans_enabled()
 
 
 def lid_fan_enabled() -> bool:
@@ -3624,6 +3621,14 @@ def validate_final_forced_air_camera_wash(
                     *fixed_record_names,
                     *pose_record_names,
                 )
+                # The fan origin is far outside the small threaded worm.
+                # A nearest face normal at a concave thread root can classify
+                # such an exterior point as inside. Use three-ray parity once
+                # per obstacle/pose, then ray-test each camera-face sample.
+                origin_inside = tuple(
+                    point_inside_bvh_parity(tree, inverse @ origin)
+                    for tree, inverse, _bm in records
+                )
                 occlusion_counts = [0] * len(records)
                 washed = 0
                 geometrically_washed = 0
@@ -3657,10 +3662,7 @@ def validate_final_forced_air_camera_wash(
                             for obstacle_index, (tree, inverse, bm) in enumerate(
                                 records
                             ):
-                                if point_inside_closed_bvh(
-                                    tree,
-                                    inverse @ origin,
-                                ) or segment_intersects_bvh_record(
+                                if origin_inside[obstacle_index] or segment_intersects_bvh_record(
                                     origin,
                                     point,
                                     (tree, inverse, bm),
@@ -4016,6 +4018,22 @@ def bottom_keystone_socket_module_bottom_z() -> float:
 
 def validate_config() -> None:
     validate_rear_battery_config()
+    if rear_cable_entries_enabled():
+        for name in ("REAR_CABLE_DIAMETER", "REAR_CABLE_RADIAL_CLEARANCE",
+                     "REAR_CABLE_CENTER_SPACING", "REAR_CABLE_STRAIGHT_RUN",
+                     "COMPACT_REAR_WALL_X"):
+            value = globals()[name]
+            if not math.isfinite(value) or value <= 0:
+                raise ValueError(f"{name} must be finite and positive")
+        if REAR_HEIGHT_REDUCTION != 0 or fan_acoustic_attenuator_enabled():
+            raise ValueError("Compact rear cable entries require a flat lid and direct rear fans")
+        if REAR_CABLE_CENTER_SPACING < REAR_CABLE_DIAMETER + 14:
+            raise ValueError("Rear cable entries need space for separate strain-relief anchors")
+        lip_reach = (LID_LIP_CLEARANCE + LID_LIP_MESH_APPROXIMATION_ALLOWANCE
+                     + LID_LIP_THICKNESS) if LID_LIP_ENABLED else 0.0
+        minimum_run = BODY_WALL_THICKNESS + lip_reach + BOOLEAN_OVERLAP
+        if REAR_CABLE_STRAIGHT_RUN < minimum_run:
+            raise ValueError(f"Rear cable straight run must cross the wall and lid lip: >= {minimum_run:.2f} mm")
     positive = {
         "BODY_WIDTH": BODY_WIDTH,
         "BODY_DEPTH": BODY_DEPTH,
@@ -9184,6 +9202,24 @@ def resolve_rear_envelope_converged(untapered_footprint, cameras):
                 "REAR_TAPER_SOLVE_CONVERGED "
                 f"iterations={iteration} protected_max_x={final_protected:.2f}"
             )
+            if rear_cable_entries_enabled():
+                minimum_rear_x = (final_protected + REAR_FAN_DEPTH
+                                  + BODY_WALL_THICKNESS + REAR_FAN_PAD_FACE_OUTSET
+                                  + REAR_FAN_BODY_CLEARANCE + 4.0)
+                if COMPACT_REAR_WALL_X < minimum_rear_x:
+                    raise ValueError(f"Compact rear wall needs X >= {minimum_rear_x:.2f} mm")
+                resolved = clip_convex_polygon_halfplane(
+                    resolved, (1.0, 0.0), COMPACT_REAR_WALL_X)
+                compact_mechanism = adjustable_mechanism_layout(cameras, resolved)
+                if final_mechanism is not None and (
+                    compact_mechanism["wall_point"] - final_mechanism["wall_point"]
+                ).length > REAR_TAPER_SOLVE_TOLERANCE:
+                    raise ValueError("Compact rear wall would move the existing worm shaft exit")
+                _RESOLVED_REAR_ENVELOPE["footprint"] = tuple(resolved)
+                _RESOLVED_REAR_ENVELOPE["rear_x"] = max(x for x, _ in resolved)
+                print(f"COMPACT_REAR_ENVELOPE x={COMPACT_REAR_WALL_X:.2f} "
+                      "camera_and_worm_datums=preserved")
+                final_mechanism = compact_mechanism
             return resolved, final_mechanism
         candidate = resolved
         previous_wall_point = (
@@ -16678,6 +16714,101 @@ def add_rear_fan_mounts(base, footprint, post_keepouts=()):
             f"air_diameter={REAR_FAN_AIR_OPENING_DIAMETER:.2f}"
         )
     return base
+
+
+def rear_cable_entry_records(footprint):
+    """Resolve two cable-only rim slots and their internal tie-down ledges."""
+    if not rear_cable_entries_enabled():
+        return ()
+    radius = REAR_CABLE_DIAMETER / 2.0 + REAR_CABLE_RADIAL_CLEARANCE
+    records = []
+    for sign in (-1, 1):
+        y = sign * REAR_CABLE_CENTER_SPACING / 2.0
+        x = radial_surface_distance(0.0, y, footprint)
+        z = local_base_seam_z(x, y) - radius
+        # Tie slots sit either side of the jacket; a 45-degree web supports
+        # the short inward ledge without a separate printed part.
+        ledge_top = z - radius - 0.25
+        records.append(dict(x=x, y=y, z=z, radius=radius,
+                            x0=x-REAR_CABLE_STRAIGHT_RUN, x1=x+2.0,
+                            ledge_front=x-BODY_WALL_THICKNESS-10.0,
+                            ledge_back=x-1.0, ledge_top=ledge_top))
+    return tuple(records)
+
+
+def rear_cable_slot_tool(record, name):
+    r = record["radius"]
+    # Full round bottom plus an open vertical throat lets the jacket drop in.
+    round_part = cylinder_prism_axis(name+"_Round", 0, record["x0"],
+                                    record["x1"], r, record["y"], record["z"])
+    top = BASE_HEIGHT + LID_THICKNESS + 1.0
+    throat = add_beveled_box(name+"_Loading", (record["x1"]-record["x0"],
+                            2*r, top-record["z"]),
+                            ((record["x0"]+record["x1"])/2, record["y"],
+                             (top+record["z"])/2), bevel=0)
+    boolean_union(round_part, throat, name+"_Union", solver="MANIFOLD")
+    return round_part
+
+
+def add_rear_cable_entries(base, lid, footprint):
+    records = rear_cable_entry_records(footprint)
+    for index, record in enumerate(records, 1):
+        x0, x1 = record["ledge_front"], record["ledge_back"]
+        y, top = record["y"], record["ledge_top"]
+        half_width = record["radius"] + 5.0
+        profile = ((x0, top-3), (x1, top-3-(x1-x0)), (x1, top), (x0, top))
+        vertices = [(x, yy, z) for yy in (y-half_width, y+half_width) for x,z in profile]
+        ledge = create_mesh_object(f"Rear_Cable_{index}_Tie_Ledge", vertices,
+                    ((3,2,1,0), (4,5,6,7), (0,1,5,4), (1,2,6,5), (2,3,7,6), (3,0,4,7)))
+        boolean_union(base, ledge, f"Rear_Cable_{index}_Ledge")
+        for side in (-1,1):
+            tie_slot = add_beveled_box(f"Rear_Cable_{index}_Tie_Slot", (4.0,2.5,24.0),
+                (x0+4.0,y+side*(record["radius"]+1.5),top-10), bevel=0)
+            boolean_difference(base, [tie_slot], f"Rear_Cable_{index}_Tie_Clearance")
+        tool = rear_cable_slot_tool(record, f"Rear_Cable_{index}_Entry")
+        boolean_difference(base, [tool], f"Rear_Cable_{index}_Base_Entry")
+        # Remove only the descending lip, retaining the lid's roof over the
+        # slot. An intact roof captures both cables when the lid is seated.
+        lip_tool = rear_cable_slot_tool(record, f"Rear_Cable_{index}_Lip")
+        roof_limit = add_beveled_box("Rear_Cable_Lip_Clip", (500,500,BASE_HEIGHT),
+                                   (0,0,BASE_HEIGHT/2), bevel=0)
+        apply_boolean(lip_tool, roof_limit, "INTERSECT", "Rear_Cable_Below_Seam")
+        boolean_difference(lid, [lip_tool], f"Rear_Cable_{index}_Lid_Lip_Entry")
+    return records
+
+
+def validate_rear_cable_entries(base, lid, footprint, obstacles=()):
+    records = rear_cable_entry_records(footprint)
+    if not records:
+        return
+    fans = create_rear_fan_body_keepouts(footprint, force=True, preserve_contact_face=True)
+    lip_reach = (LID_LIP_CLEARANCE + LID_LIP_MESH_APPROXIMATION_ALLOWANCE
+                 + LID_LIP_THICKNESS) if LID_LIP_ENABLED else 0.0
+    inner_loop = inset_footprint_loop(footprint, BODY_WALL_THICKNESS + lip_reach)
+    try:
+        for index, record in enumerate(records, 1):
+            # Cross the actual inner wall/lip independently of cutter length;
+            # a too-short cutter must not turn this into a blind-recess check.
+            cavity_x = radial_surface_distance(0.0, record["y"], inner_loop)
+            witness_start = min(record["x0"], cavity_x - REAR_CABLE_DIAMETER)
+            witness = cylinder_prism_axis(f"Rear_Cable_{index}_Jacket_Witness", 0,
+                witness_start,record["x1"],REAR_CABLE_DIAMETER/2,
+                record["y"],record["z"])
+            try:
+                for obstacle in (base,lid,*obstacles,*fans):
+                    volume = intersection_metrics(witness,obstacle,"rear_cable_jacket")[2]
+                    if volume > CAMERA_USB_ACCESS_INTERSECTION_VOLUME_TOLERANCE:
+                        raise RuntimeError(f"Rear cable {index} blocked by {obstacle.name}: {volume:.6f} mm^3")
+            finally:
+                bpy.data.objects.remove(witness, do_unlink=True)
+        for fan in fans:
+            if intersection_metrics(base,fan,"rear_cable_anchor_fan")[2] > CAMERA_USB_ACCESS_INTERSECTION_VOLUME_TOLERANCE:
+                raise RuntimeError("Rear cable anchors or shell intersect a fan envelope")
+    finally:
+        for fan in fans:
+            bpy.data.objects.remove(fan,do_unlink=True)
+    print(f"REAR_CABLE_ENTRIES PASS count=2 jacket={REAR_CABLE_DIAMETER:g}mm "
+          f"entry={2*records[0]['radius']:g}mm straight_run={REAR_CABLE_STRAIGHT_RUN:g}mm")
 
 
 def create_rear_fan_body_keepouts(
@@ -28706,6 +28837,13 @@ def create_adjustable_camera_hold_down(camera, post_positions):
 
 
 def create_camera_bracket(camera, post_positions):
+    def bracket_union(base, part, label, solver=None):
+        # Keep the small overlapping locator/rail joins in one kernel. Mixed
+        # Exact/Manifold joins can leave an open sliver at the USB gusset.
+        triangulate_mesh(base)
+        triangulate_mesh(part)
+        return boolean_union(base, part, label, solver="MANIFOLD")
+
     body_radial, body_tangent, body_vertical = mission1.canonical_body_bounds(
         CAMERA_UPSIDE_DOWN
     )
@@ -28988,7 +29126,7 @@ def create_camera_bracket(camera, post_positions):
             x,
             y,
         )
-        boolean_union(
+        bracket_union(
             bracket,
             boss,
             f"Camera_Bracket_{camera['index']}_Thumbscrew_Seat_{post_index}_Union",
@@ -29040,7 +29178,7 @@ def create_camera_bracket(camera, post_positions):
                 CAMERA_BRACKET_ARM_PLATE_OVERLAP,
                 CAMERA_BRACKET_ARM_PLATE_OVERLAP,
             )
-            boolean_union(
+            bracket_union(
                 bracket,
                 arm,
                 f"Camera_Bracket_{camera['index']}_Downramp_{post_index}_Union",
@@ -29119,7 +29257,7 @@ def create_camera_bracket(camera, post_positions):
             rotation_z=angle,
             bevel=0.8,
         )
-        boolean_union(
+        bracket_union(
             bracket,
             lip,
             f"Camera_Bracket_{camera['index']}_Rear_Stop_{lip_index}",
@@ -29165,7 +29303,7 @@ def create_camera_bracket(camera, post_positions):
             rotation_z=angle,
             bevel=0.6,
         )
-        boolean_union(
+        bracket_union(
             bracket,
             rail,
             f"Camera_Bracket_{camera['index']}_Body_Rail_{rail_index}_Union",
@@ -29221,7 +29359,7 @@ def create_camera_bracket(camera, post_positions):
             rotation_z=angle,
             bevel=CAMERA_BRACKET_FRONT_LOCATOR_EDGE_RADIUS,
         )
-        boolean_union(
+        bracket_union(
             bracket,
             front_locator,
             f"Camera_Bracket_{camera['index']}_Upper_Front_Locator_Union",
@@ -29253,7 +29391,7 @@ def create_camera_bracket(camera, post_positions):
             rotation_z=angle,
             bevel=min(1.0, CAMERA_BRACKET_FRONT_LOCATOR_EDGE_RADIUS),
         )
-        boolean_union(
+        bracket_union(
             bracket,
             front_beam,
             f"Camera_Bracket_{camera['index']}_Front_Locator_Beam_Union",
@@ -29318,7 +29456,7 @@ def create_camera_bracket(camera, post_positions):
             rotation_z=angle,
             bevel=0.6,
         )
-        boolean_union(
+        bracket_union(
             bracket,
             locator,
             f"Camera_Bracket_{camera['index']}_USB_Side_Locator_Union",
@@ -29346,7 +29484,7 @@ def create_camera_bracket(camera, post_positions):
                 usb_side_sign,
                 gusset_z_top,
             )
-            boolean_union(
+            bracket_union(
                 bracket,
                 gusset,
                 f"Camera_Bracket_{camera['index']}_USB_Locator_Gusset_Union",
@@ -29401,7 +29539,7 @@ def create_camera_bracket(camera, post_positions):
             rotation_z=angle,
             bevel=0.6,
         )
-        boolean_union(
+        bracket_union(
             bracket,
             non_usb_locator,
             f"Camera_Bracket_{camera['index']}_Non_USB_Side_Locator_Union",
@@ -29429,7 +29567,7 @@ def create_camera_bracket(camera, post_positions):
                 non_usb_side_sign,
                 non_usb_gusset_z_top,
             )
-            boolean_union(
+            bracket_union(
                 bracket,
                 non_usb_gusset,
                 f"Camera_Bracket_{camera['index']}_Non_USB_Locator_Gusset_Union",
@@ -39989,6 +40127,7 @@ def build_hockeymon_small_camera_case():
         )
         if part is not None
     )
+    add_rear_cable_entries(base, lid, footprint)
     validate_camera_bracket_containment(camera_brackets, footprint)
     assign_material(
         base,
@@ -40409,6 +40548,12 @@ def build_hockeymon_small_camera_case():
         worm_bearing_caps,
         base,
         idler_stationary_hardware,
+    )
+    validate_rear_cable_entries(
+        base, lid, footprint,
+        tuple(part for part in (*camera_brackets, *camera_mockups,
+              camera_carrier, camera_worm, *worm_bearing_caps,
+              *idler_stationary_hardware) if part is not None),
     )
     close_validation_bvh_cache()
     if EXPORT_STL:
