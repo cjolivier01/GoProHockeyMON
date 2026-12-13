@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="500" viewBox="0 0 1100 500">
+<rect width="1100" height="500" fill="#12212b"/>
+<text x="48" y="45" fill="#e7eef3" font-size="27" text-anchor="start" font-family="sans-serif">B0251 + LN056 / TWO-CAMERA PANORAMA</text>
+<text x="48" y="78" fill="#e7eef3" font-size="18" text-anchor="start" font-family="sans-serif">Design crop: 110° horizontal × 60° vertical per camera. Stock 75° lens must be replaced.</text>
+<path d="M109.99999999999994 115V325" stroke="#3a4b57"/>
+<text x="109.99999999999994" y="348" fill="#e7eef3" font-size="16" text-anchor="middle" font-family="sans-serif">-100°</text>
+<path d="M198.0 115V325" stroke="#3a4b57"/>
+<text x="198.0" y="348" fill="#e7eef3" font-size="16" text-anchor="middle" font-family="sans-serif">-80°</text>
+<path d="M286.0 115V325" stroke="#3a4b57"/>
+<text x="286.0" y="348" fill="#e7eef3" font-size="16" text-anchor="middle" font-family="sans-serif">-60°</text>
+<path d="M374.0 115V325" stroke="#3a4b57"/>
+<text x="374.0" y="348" fill="#e7eef3" font-size="16" text-anchor="middle" font-family="sans-serif">-40°</text>
+<path d="M462.0 115V325" stroke="#3a4b57"/>
+<text x="462.0" y="348" fill="#e7eef3" font-size="16" text-anchor="middle" font-family="sans-serif">-20°</text>
+<path d="M550.0 115V325" stroke="#3a4b57"/>
+<text x="550.0" y="348" fill="#e7eef3" font-size="16" text-anchor="middle" font-family="sans-serif">0°</text>
+<path d="M638.0 115V325" stroke="#3a4b57"/>
+<text x="638.0" y="348" fill="#e7eef3" font-size="16" text-anchor="middle" font-family="sans-serif">20°</text>
+<path d="M726.0 115V325" stroke="#3a4b57"/>
+<text x="726.0" y="348" fill="#e7eef3" font-size="16" text-anchor="middle" font-family="sans-serif">40°</text>
+<path d="M814.0 115V325" stroke="#3a4b57"/>
+<text x="814.0" y="348" fill="#e7eef3" font-size="16" text-anchor="middle" font-family="sans-serif">60°</text>
+<path d="M902.0 115V325" stroke="#3a4b57"/>
+<text x="902.0" y="348" fill="#e7eef3" font-size="16" text-anchor="middle" font-family="sans-serif">80°</text>
+<path d="M990.0 115V325" stroke="#3a4b57"/>
+<text x="990.0" y="348" fill="#e7eef3" font-size="16" text-anchor="middle" font-family="sans-serif">100°</text>
+<rect x="153.99999999999994" y="130" width="484.00000000000006" height="50" rx="5" fill="#e59b38"/>
+<text x="396.0" y="162" fill="#101820" font-size="20" text-anchor="middle" font-family="sans-serif">Fixed / axis -35°</text>
+<rect x="462.0" y="205" width="484.00000000000006" height="50" rx="5" fill="#538cdc"/>
+<text x="704.0" y="237" fill="#101820" font-size="20" text-anchor="middle" font-family="sans-serif">Adjustable / axis 35°</text>
+<rect x="462.0" y="280" width="176.0" height="35" rx="4" fill="#5fc2a1"/>
+<text x="550" y="304" fill="#101820" font-size="17" text-anchor="middle" font-family="sans-serif">40° shared</text>
+<text x="48" y="390" fill="#e7eef3" font-size="20" text-anchor="start" font-family="sans-serif">Combined span: 180°  •  Overlap: 36.4% of each camera view (minimum requested: 25%).</text>
+<text x="48" y="428" fill="#e7eef3" font-size="16" text-anchor="start" font-family="sans-serif">Ray-check assumptions: pupil ≤4 mm behind lens front; radius ≤1.5 mm; focus ±0.5 mm.</text>
+<text x="48" y="456" fill="#ffd99b" font-size="17" text-anchor="start" font-family="sans-serif">Actual usable FOV after capture cropping and distortion correction requires a real-camera calibration.</text>
+<text x="48" y="481" fill="#e7eef3" font-size="15" text-anchor="start" font-family="sans-serif">Angles are relative to the case centerline; distant-scene coverage only. Near subjects introduce parallax.</text>
+</svg>

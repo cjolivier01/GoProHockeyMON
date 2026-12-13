@@ -14,7 +14,7 @@ reference geometry live in [`common/`](common/).
 | [`fan-case/`](fan-case/) | Cooled GoPro shell with removable insert, controls, retainers, and optional acoustic cartridge | `fan-case` |
 | [`fan-silencer/`](fan-silencer/) | Four-hole fan silencers for 40, 60, 80, and 120 mm fans | `fan-silencer` |
 | [`hockeymon-camera-case/`](hockeymon-camera-case/) | Multi-camera HockeyMON enclosure with configurable mounts, fans, and service panels | `hockeymon-camera-case` |
-| [`hockeymon-sports-camera/`](hockeymon-sports-camera/) | Low-profile dual IMX477 enclosure with adjustable yaw, Jetson Orin NX and a removable battery | `hockeymon-sports-camera` |
+| [`hockeymon-sports-camera/`](hockeymon-sports-camera/) | Dual B0251 IMX477 enclosure with LN056 wide-angle lenses, adjustable yaw, Jetson Orin NX and external power | `hockeymon-sports-camera` |
 | [`mission1-field-case/`](mission1-field-case/) | [Shared expanded transport case](mission1-field-case/mission1_expanded_case_printing.md) for dual-fan or paired fan-case contents, with reusable cord/five-remote organizer and multicolor lid project | `mission1-field-case` |
 | [`mission1-dummy/`](mission1-dummy/) | Printable MISSION 1 reference body used for fit checks and by other generators | `mission1-dummy` |
 | [`horn/`](horn/) | Parametric airflow horn | `horn` |

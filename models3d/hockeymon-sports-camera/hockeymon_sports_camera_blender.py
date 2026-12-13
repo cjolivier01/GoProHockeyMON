@@ -51,8 +51,11 @@ from hockeymom_cam_case_blender import (
     polygon_prism_z,
 )
 from p3768_rear_io import PORT_PROFILES
+from panorama import write_diagram
 from print_3mf import PrintPlate, export_print_project, stl_payload, validate_print_project
 from lid_branding import build_lid_inlay, INLAY_DEPTH
+from camera_modules import (add_camera_modules, scene_camera_modules, PCB_THICKNESS,
+                            PCB_BOUNDS, PCB_HOLES, LENS_FRONT_FROM_PCB)
 
 FLOOR = 3.4
 WALL = 3.2
@@ -109,23 +112,35 @@ HATCH_SCREWS = ((-16, -60), (44, -60))
 HATCH_THICKNESS = 2.3
 HATCH_INSERT_FLOOR = 43.3
 
-# Arducam B0273. Local +Y points toward the rear of each module.
+# Arducam B0251 + LN056. Local +Y points toward the rear of each module.
 CAMERA_PIVOTS = ((-41.5, -65), (41.5, -65))
 CAMERA_YAWS = (-35, 35)
 YAW_TRAVEL = 12
 CAMERA_Z = 28.0
-CAMERA_BOARD_Y = -5.6
-CAMERA_PITCH = 34.0
-LENS_KEEP_OUT_RADIUS = 7.4
-LENS_FACE_Y = -28.0
+LENS_FACE_Y = -32.8
+CAMERA_BOARD_Y = LENS_FACE_Y + LENS_FRONT_FROM_PCB
+CAMERA_BOARD_BACK = CAMERA_BOARD_Y + PCB_THICKNESS
+CAMERA_MOUNT_BACK = -3.8
+CAMERA_PITCH = 34.0  # Separate weather-housing fasteners; preserve the old flange.
+LENS_KEEP_OUT_RADIUS = 8.9
+LENS_FOCUS_ALLOWANCE = 0.5
+# Design crop, not a calibrated camera FOV. LN056 is advertised at 140° H.
+PANORAMA_HFOV = 110.0
+PANORAMA_VFOV = 60.0
+PANORAMA_OVERLAP_MIN = 0.25
+# Explicit optical assumption: pupil <=4 mm behind the front, radius <=1.5 mm.
+# Verify with real footage after focusing; no vendor pupil location is given.
+PUPIL_RECESS_MAX = 4.0
+PUPIL_RADIUS = 1.5
 FOOT_BOTTOM = 7.0
 CLAMP_RADIUS = 14.0
 # Local Y increases toward the electronics. Each boot flange slides down a
 # groove split between the middle band and lid. The glass and collar yaw.
 GROOVE_FRONT = -20.6
 GROOVE_BACK = -18.55
-HOOD_RADIUS = 13.2
-GLASS_RADIUS = 12.5
+HOOD_RADIUS = 15.7
+GLASS_RADIUS = 15.0
+WINDOW_CLEAR_RADIUS = 14.1
 GLASS_BACK = -33.6
 GLASS_FRONT = GLASS_BACK - 2.0
 
@@ -461,16 +476,18 @@ def build_lens_housing(index):
             (14.15, -12.15, 6),
             (14.15, -17.7, 6),
             (13.4, -20.2, 3),
-            (HOOD_RADIUS, -24, 2),
+            (14.4, -24, 2),
+            (HOOD_RADIUS, -31.7, 2),
             (HOOD_RADIUS, GLASS_BACK, 2),
-            (11.4, GLASS_BACK, 2),
+            (WINDOW_CLEAR_RADIUS, GLASS_BACK, 2),
+            (WINDOW_CLEAR_RADIUS, -31.7, 2),
             (11.4, -23.4, 2),
             (11.8, -20.2, 3),
             (12.6, -17.6, 8),
             (12.6, -12.15, 8),
         )
     ]
-    hood = ring_mesh("Motor-focus lens housing", rings)
+    hood = ring_mesh("LN056 wide-angle window housing", rings)
     corners = [
         (-17, 7.8),
         (17, 7.8),
@@ -482,11 +499,11 @@ def build_lens_housing(index):
         (-20.2, 11),
     ]
     flange = cross_section("Housing mounting flange", corners, -12.45, -10.8)
-    motor_opening = section(12.6, 0, 8)
+    mount_opening = section(12.6, 0, 8)
     cut(
         flange,
         cross_section(
-            "Actuator clearance", [(x, z) for x, _, z in motor_opening], -13, -10
+            "M12 holder clearance", [(x, z) for x, _, z in mount_opening], -13, -10
         ),
     )
     for x in (-CAMERA_PITCH / 2, CAMERA_PITCH / 2):
@@ -504,6 +521,12 @@ def build_lens_housing(index):
             )
             cut(flange, bpy.context.object)
     fuse(hood, flange)
+    # B0251 nuts are on the lens-facing PCB surface. Relief is confined to
+    # the rear of the weather flange; the 34 mm housing screws stay separate.
+    for x, dz in PCB_HOLES:
+        pocket = cylinder("B0251 nut clearance", (x, CAMERA_Z + dz), 2.7, 10.5, 11.4)
+        pocket.data.transform(Matrix.Rotation(math.pi / 2, 4, "X"))
+        cut(hood, pocket)
     hood.matrix_world = camera_transform(index)
     return hood
 
@@ -549,11 +572,11 @@ def boot_loops(yaw=0, installed=False):
     # the boot emerges from the rigid eye. Fractions interpolate its bend.
     folds = [
         (22.1, 16.6, -20.65, 0),
-        (18.4, 15.2, -23.1, 0.42),
+        (19.2, 16.2, -23.1, 0.42),
         (20.4, 17.1, -25.4, 0.56),
-        (17.8, 15.6, -28.35, 0.71),
-        (19.6, 17.0, -30.8, 0.83),
-        (15.0, 14.8, -35.65, 1),
+        (19.8, 17.0, -28.35, 0.71),
+        (21.2, 18.5, -30.8, 0.83),
+        (17.5, 17.3, -35.65, 1),
     ]
 
     def circle(rx, rz, y, f):
@@ -569,20 +592,21 @@ def boot_loops(yaw=0, installed=False):
 
     loops += [circle(*r) for r in folds]
     for r, y in (
-        (14.3, -36.35),
-        (11.75, -36.35),
-        (11.75, GLASS_FRONT),
+        (16.8, -36.35),
+        (WINDOW_CLEAR_RADIUS, -36.35),
+        (WINDOW_CLEAR_RADIUS, GLASS_FRONT),
         (glass, GLASS_FRONT),
         (glass, GLASS_BACK),
         (cuff, GLASS_BACK),
         (cuff, -31.7),
+        (cuff + 0.25, -31.45),
     ):
         loops.append(circle(r, r, y, 1))
     # Constant printable wall along the corrugations; the flange web closes
     # the space between the shaped case perimeter and the first fold.
     # The glass cuff grows continuously from the inner fold in print order.
     # This tapered backing keeps its first perimeter attached on every layer.
-    loops.append(circle(16.2, 15.05, -28.95, 0.76))
+    loops.append(circle(18.1, 15.8, -28.95, 0.76))
     for rx, rz, y, f in reversed(folds[:-2]):
         loops.append(circle(rx - 1.15, rz - 1.15, y, f))
     loops.append(circle(folds[0][0] - 1.15, folds[0][1] - 1.15, back, 0))
@@ -1065,7 +1089,14 @@ WORM_BLOCKS = ((WORM_Y - 17.6, WORM_Y - 13.1), (WORM_Y + 8.1, WORM_Y + 12.6))
 CAP_BOTTOM = WHEEL_Z + 12.30
 SPINDLE_BOTTOM = 1.15
 SPINDLE_TOP = SPINDLE_BOTTOM + 29
-SPINDLE_FLAT_X = 1.50  # 0.50 mm deep printed flat on the 4 mm pinion shaft
+# The owner's wheel accepts a roughly 3.75 mm rod; the previous nominal
+# 4 mm print would enter neither that wheel nor the printed base journal.
+# Correct the replaceable shaft without resizing either existing journal.
+SPINDLE_DIAMETER = 3.70
+SPINDLE_FLAT_DEPTH = 0.50
+SPINDLE_FLAT_X = SPINDLE_DIAMETER / 2 - SPINDLE_FLAT_DEPTH
+SPINDLE_LEAD_IN = 0.25  # 45-degree relief at both ends, within the 29 mm length
+WHEEL_BORE_DIAMETER = 3.75  # Owner's fit reference; input worm retains its 4 mm bore.
 WHEEL_SCREW_Z = WHEEL_Z + 9  # middle of the purchased wheel's upper hub
 IDLER_POSTS = [(IDLER_XY[0], WORM_Y + offset) for offset in (-15, 15)]
 # The sector teeth ride a rim that reaches the brass tooth band 14.5 mm up.
@@ -1094,9 +1125,8 @@ SECTOR_RIM_INNER = MODULE * STAGE_TEETH / 2 - 6.0
 # mesh. Use the fattened trapezoidal tooth hockeymon-camera-case drives with
 # this same brass wheel: fixed fractions of the circular pitch at root and
 # tip, less the backlash allowance.
-# A standard 1-module addendum only reaches 0.40 mm into the brass wheel,
-# less than the 0.40 mm the two journals and the stage tilt can open up
-# between the centers. Narrow the tip so the tooth can stand 0.70 mm proud
+# A standard 1-module addendum only reaches 0.40 mm into the brass wheel.
+# Narrow the tip so the tooth can stand 0.70 mm proud
 # and still fit the wheel's tooth space, which buys 0.60 mm of engagement
 # and keeps the tip a printable 0.51 mm, 0.76 mm where the brass reaches.
 SECTOR_ADDENDUM = 0.70
@@ -1219,8 +1249,14 @@ def build_idler_cap():
 
 
 def build_pinion_shaft():
-    """PETG-HF idler shaft, retaining the existing wheel and journal fit."""
-    spindle = cylinder("Pinion shaft", IDLER_XY, 2, SPINDLE_BOTTOM, SPINDLE_TOP)
+    """Replacement PETG-HF shaft for the measured wheel and existing case."""
+    radius = SPINDLE_DIAMETER / 2
+    spindle = loft("Pinion shaft", [
+        (ring(IDLER_XY, radius - SPINDLE_LEAD_IN), SPINDLE_BOTTOM),
+        (ring(IDLER_XY, radius), SPINDLE_BOTTOM + SPINDLE_LEAD_IN),
+        (ring(IDLER_XY, radius), SPINDLE_TOP - SPINDLE_LEAD_IN),
+        (ring(IDLER_XY, radius - SPINDLE_LEAD_IN), SPINDLE_TOP),
+    ])
     # A continuous D-flat seats the hub screw and supports the full length
     # on the print bed. The remaining round surface runs in both journals.
     x, y = IDLER_XY
@@ -1364,7 +1400,8 @@ def worm_wheel_reference():
         rings.append((contour, WORM_Z + h))
     wheel = loft("Purchased 30-tooth worm wheel", rings)
     fuse(wheel, cylinder("Wheel hub", (0, 0), 5, WORM_Z + 2.9, WHEEL_Z + 12))
-    cut(wheel, cylinder("4 mm wheel bore", (0, 0), 2, WHEEL_Z - 0.1, WHEEL_Z + 12.1))
+    cut(wheel, cylinder("Measured wheel bore", (0, 0), WHEEL_BORE_DIAMETER / 2,
+                        WHEEL_Z - 0.1, WHEEL_Z + 12.1))
     cut(wheel, wheel_radial_cylinder("Set screw bore", 1.27, 0, 5.2))
     wheel.matrix_world = Matrix.Translation((*IDLER_XY, 0))
     return wheel
@@ -1506,15 +1543,47 @@ def build_carrier(index):
     cut(carrier, box("PCB lower edge", -20, 20, -6.05, -3.35, 8.55, 13))
     cut(carrier, lens_cylinder("Motor body clearance", 17.8, -13, -5.1))
     # Insert the populated board just above the foot, then lower it onto its seats.
-    cut(carrier, box("Raised actuator clearance", -11.6, 11.6, -13, -5.1, 28, 43.1))
+    cut(carrier, box("M12 holder clearance", -11.6, 11.6, -13, -5.1, 28, 43.1))
+    cut(carrier, box("B0251 board edge clearance", -12.8, 12.8, -13,
+                     CAMERA_BOARD_BACK + 0.2, CAMERA_Z - 7.25, CAMERA_Z + 17.9))
     for x in (-CAMERA_PITCH / 2, CAMERA_PITCH / 2):
         for z in (CAMERA_Z - CAMERA_PITCH / 2, CAMERA_Z + CAMERA_PITCH / 2):
-            post = cylinder("PCB seat", (x, z), 2.65, -CAMERA_BOARD_Y, 8.35)
+            post = cylinder("Housing nut seat", (x, z), 2.65, 5.6, 8.35)
             post.data.transform(Matrix.Rotation(math.pi / 2, 4, "X"))
             fuse(carrier, post)
             bore = cylinder("M2 PCB screw", (x, z), 1.15, 4.5, 13)
             bore.data.transform(Matrix.Rotation(math.pi / 2, 4, "X"))
             cut(carrier, bore)
+    # Separate B0251 board mounting from the weather-housing screws. The
+    # rear bridge clears the source CAD's electronics; four seats support
+    # the PCB's back face on its 21 x 12.5 mm mounting pattern.
+    for sign in (-1, 1):
+        x0, x1 = sorted((sign * 13.8, sign * 21))
+        fuse(carrier, box("Board bridge side", x0, x1, -10.7, CAMERA_MOUNT_BACK,
+                          CAMERA_Z - 7.5, CAMERA_Z + 10.1))
+    for dz in (-4.98, 7.52):
+        z = CAMERA_Z + dz
+        fuse(carrier, box("Rear PCB bridge", -20, 20, -5.5, CAMERA_MOUNT_BACK, z - 2.5, z + 2.5))
+    for x, dz in PCB_HOLES:
+        z = CAMERA_Z + dz
+        seat = loft("B0251 PCB seat", [
+            (ring((x, z), 2.4), 5.0),
+            (ring((x, z), 2.4), 5.1),
+            (ring((x, z), 1.65), 5.9),
+            (ring((x, z), 1.65), -CAMERA_BOARD_BACK),
+        ])
+        seat.data.transform(Matrix.Rotation(math.pi / 2, 4, "X"))
+        fuse(carrier, seat)
+        bore = cylinder("B0251 M2 clearance", (x, z), 1.15, -CAMERA_MOUNT_BACK - 0.5,
+                        -CAMERA_BOARD_Y + 0.5)
+        bore.data.transform(Matrix.Rotation(math.pi / 2, 4, "X"))
+        cut(carrier, bore)
+        # Rear-inserted M2 x 8 flat heads leave the vertical M3 carrier tool
+        # paths clear. Nuts go on the lens side before the weather housing.
+        bpy.ops.mesh.primitive_cone_add(vertices=48, radius1=1.12, radius2=2.1,
+            depth=0.98, rotation=(-math.pi / 2, 0, 0),
+            location=(x, CAMERA_MOUNT_BACK - 0.49, z))
+        cut(carrier, bpy.context.object)
     if index == 1:
         # Clear the stage pivot and travel stop, leaving two mounting toes.
         cut(
@@ -1614,6 +1683,8 @@ def build_assembly():
         obj.color = rgba
     parts = dict(zip(PARTS, parts))
     add_scene_drive_hardware(parts)
+    add_camera_modules(parts, board_y=CAMERA_BOARD_Y, center_z=CAMERA_Z,
+                       create_mesh=create_mesh_object)
     return parts
 
 
@@ -1688,6 +1759,8 @@ def configure_print_project(project):
         if name in ("yaw retainer", "pinion shaft"):
             for key, value in (("wall_loops", "4"), ("sparse_infill_density", "100%")):
                 ET.SubElement(obj, "metadata", {"key": key, "value": value})
+        if name in ("fixed camera carrier", "adjustable camera carrier"):
+            ET.SubElement(obj, "metadata", {"key": "wall_loops", "value": "4"})
         if name == "pinion shaft":
             for key, value in (("brim_type", "outer_only"), ("brim_width", "6"),
                                ("enable_support", "0")):
@@ -1759,6 +1832,8 @@ def export_project(parts, directory=GENERATED):
 def main(directory=GENERATED):
     parts = build_assembly()
     export_project(parts, directory)
+    write_diagram(directory / "camera_coverage.svg", PANORAMA_HFOV, CAMERA_YAWS,
+                  PANORAMA_VFOV, PUPIL_RECESS_MAX, PUPIL_RADIUS, LENS_FOCUS_ALLOWANCE)
     bpy.ops.object.select_all(action="DESELECT")
     # Save a ready-to-open assembly without changing the user's current file.
     bpy.ops.wm.save_as_mainfile(

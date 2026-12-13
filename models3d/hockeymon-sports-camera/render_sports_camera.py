@@ -32,27 +32,6 @@ def show_hardware():
     for index in range(2):
         previous = set(bpy.context.scene.objects)
         pose = model.camera_transform(index)
-        pcb = model.box(
-            "B0273 camera PCB",
-            -19,
-            19,
-            model.CAMERA_BOARD_Y,
-            model.CAMERA_BOARD_Y + 1.6,
-            9,
-            47,
-        )
-        color(pcb, PCB).matrix_world = pose
-        color(
-            model.box(
-                "Motor focus actuator", -11, 11, -17.4, model.CAMERA_BOARD_Y, 17, 39
-            ),
-            DARK,
-        ).matrix_world = pose
-        for name, radius, lo, hi, shade in (
-            ("M12 focus barrel", 7.0, model.LENS_FACE_Y, -15.9, DARK),
-            ("Front lens", 5.4, model.LENS_FACE_Y - 0.05, model.LENS_FACE_Y, GLASS),
-        ):
-            color(model.lens_cylinder(name, radius, lo, hi), shade).matrix_world = pose
         # Leave the center of the clear pane transparent in the assembly view.
         pane = model.lens_cylinder(
             "Window glass edge", model.GLASS_RADIUS, model.GLASS_FRONT, model.GLASS_BACK
@@ -60,7 +39,7 @@ def show_hardware():
         model.cut(
             pane,
             model.lens_cylinder(
-                "Clear optic", 12.05, model.GLASS_FRONT - 0.3, model.GLASS_BACK + 0.3
+                "Clear optic", model.GLASS_RADIUS - 0.45, model.GLASS_FRONT - 0.3, model.GLASS_BACK + 0.3
             ),
         )
         color(pane, GLASS).matrix_world = pose
@@ -70,6 +49,12 @@ def show_hardware():
                 head = model.cylinder("Camera screw head", (x, z), 1.85, 12.45, 12.48)
                 head.data.transform(Matrix.Rotation(math.pi / 2, 4, "X"))
                 color(head, METAL).matrix_world = pose
+        for x, dz in model.PCB_HOLES:
+            z = model.CAMERA_Z + dz
+            head = model.cylinder("B0251 M2 x 8 countersunk head", (x, z), 1.9,
+                                  -model.CAMERA_MOUNT_BACK - 0.01, -model.CAMERA_MOUNT_BACK + 0.01)
+            head.data.transform(Matrix.Rotation(math.pi / 2, 4, "X"))
+            color(head, METAL).matrix_world = pose
         mounts = ((-10, 1), (10, 1)) if index else ((0, 0), (0, model.CLAMP_RADIUS))
         for x, y in mounts:
             head = model.cylinder("Carrier screw head", (x, y), 2.5, 11.8, 13.7)
@@ -301,7 +286,7 @@ def render(path, eye, focus, scale, annotate=None, *, clip_end=1000, background=
     shading.light = "STUDIO"
     shading.studiolight_rotate_z = 0.35
     shading.color_type = "OBJECT"
-    shading.show_shadows = True
+    shading.show_shadows = not path.name.startswith("camera_")
     shading.show_cavity = True
     shading.cavity_type = "BOTH"
     shading.curvature_ridge_factor = 1.15
@@ -474,6 +459,81 @@ def render_print_details(parts):
     )
 
 
+def render_camera_assembly(parts):
+    """Show the real board, lens swap, fastening sequence and upward FFC."""
+    for obj in bpy.context.scene.objects:
+        obj.hide_render = True
+    references = model.scene_camera_modules()
+    # Work on independent copies; later drive renders retain installed poses.
+    copies = []
+    for role in ("pcb", "mount", "sensor", "electronics", "connector", "barrel", "glass", "ribbon"):
+        src = references[0, role]
+        obj = bpy.data.objects.new("Assembly guide " + role, src.data.copy())
+        bpy.context.collection.objects.link(obj)
+        color(obj, src.color)
+        obj.location.y = -18
+        copies.append(obj)
+    for name, shift in (("fixed_camera_carrier", 0), ("fixed_lens_housing", -40),
+                        ("fixed_tpu_boot", -64)):
+        src = parts[name]
+        obj = bpy.data.objects.new("Assembly guide " + name, src.data.copy())
+        bpy.context.collection.objects.link(obj)
+        color(obj, src.color if name.endswith("tpu_boot") else (0.35, 0.38, 0.42, 1))
+        obj.location.y = shift
+        copies.append(obj)
+    pane = model.lens_cylinder("30 x 2 mm optical window", model.GLASS_RADIUS,
+                                model.GLASS_FRONT - 84, model.GLASS_BACK - 84)
+    color(pane, GLASS)
+    copies.append(pane)
+
+    def labels(camera):
+        def text(body, x, y, size):
+            font = bpy.data.curves.new(body, "FONT")
+            font.body, font.size = body, size
+            obj = bpy.data.objects.new(body, font)
+            bpy.context.collection.objects.link(obj)
+            obj.matrix_world = camera.matrix_world @ Matrix.Translation((x, y, -20))
+            color(obj, (0.93, 0.96, 1, 1))
+        text("B0251 + LN056 CAMERA CARTRIDGE", -86, 60, 4.4)
+        text("Assembly references only: purchase the camera, lens and optical window.", -86, 53, 2.2)
+        text("1  Replace stock 75-degree lens with LN056. Focus before closing.", -86, -44, 2.6)
+        text("2  FFC exits UP. Seat PCB on four rear pads; use rear M2 x 8 flat heads / front nuts.", -86, -49, 2.6)
+        text("3  Fit printed housing using four M2 x 12 flat-head screws + nuts.", -86, -54, 2.6)
+        text("4  Stretch boot cuff over housing. Seat 30 x 2 mm window under front lip.", -86, -59, 2.6)
+    render(model.GENERATED / "camera_assembly.png", (155, -122, 110), (0, -57, 26), 182, labels)
+    for obj in bpy.context.scene.objects:
+        obj.hide_render = True
+    # Installed rear view makes the PCB holes, bridge, FFC and nuts legible.
+    src = parts["fixed_camera_carrier"]
+    carrier = bpy.data.objects.new("B0251 carrier rear guide", src.data.copy())
+    bpy.context.collection.objects.link(carrier)
+    color(carrier, (0.35, 0.38, 0.42, 1))
+    for role in ("pcb", "mount", "sensor", "electronics", "connector", "barrel", "glass", "ribbon"):
+        src = references[0, role]
+        obj = bpy.data.objects.new("Rear guide " + role, src.data.copy())
+        bpy.context.collection.objects.link(obj)
+        color(obj, src.color)
+    for x, dz in model.PCB_HOLES:
+        z = model.CAMERA_Z + dz
+        nut = model.cylinder("M2 rear flat head", (x, z), 1.9,
+                             -model.CAMERA_MOUNT_BACK - 0.01, -model.CAMERA_MOUNT_BACK + 0.01)
+        nut.data.transform(Matrix.Rotation(math.pi / 2, 4, "X"))
+        color(nut, METAL)
+    def rear_labels(camera):
+        for body, y, size in (
+            ("B0251 REAR / FFC UP", 31, 2.6),
+            ("Rear M2 x 8 flat heads / front nuts / 21 x 12.5 mm pattern", -30, 1.6),
+            ("Keep ribbon bend above PCB; leave slack for yaw and removal.", -33, 1.6),
+        ):
+            font = bpy.data.curves.new(body, "FONT")
+            font.body, font.size, font.align_x = body, size, "CENTER"
+            obj = bpy.data.objects.new(body, font)
+            bpy.context.collection.objects.link(obj)
+            obj.matrix_world = camera.matrix_world @ Matrix.Translation((0, y, -20))
+            color(obj, (0.93, 0.96, 1, 1))
+    render(model.GENERATED / "camera_rear.png", (36, 150, 64), (0, -6, 27), 100, rear_labels)
+
+
 def main():
     parts = model.build_assembly()
     # The assembly uses the same per-part colors as the print project.
@@ -529,7 +589,7 @@ def main():
                 )
             }
             or camera
-        ):
+        ) and obj.parent is None:
             obj.location.z += 16
     render(model.GENERATED / "left_cartridge.png", (-90, -204, 113), (19, -76, 33), 148)
     # Pull the boot forward off the rigid housing and show its window pocket.
@@ -544,7 +604,7 @@ def main():
             )
         }
         obj.hide_render = not selected
-        if selected:
+        if selected and obj.parent is None:
             obj.location.z -= 16
             distance = (
                 20
@@ -564,6 +624,7 @@ def main():
     focus = pose @ Vector((0, -33, 27))
     eye = focus + pose.to_3x3() @ Vector((120, -61, 66))
     render(model.GENERATED / "lens_boot.png", eye, focus, 114)
+    render_camera_assembly(parts)
     render_drive_mesh(parts, drive)
     render_spindle_section(parts, drive)
     render_print_details(parts)
