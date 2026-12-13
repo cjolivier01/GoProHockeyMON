@@ -35,8 +35,8 @@ HOCKEYMON_SPORTS_PARTS := base middle_band lid lid_logo_inlay access_hatch io_pl
 HOCKEYMON_SPORTS_3MF := $(HOCKEYMON_SPORTS_GENERATED)/hockeymon_sports_camera.3mf
 HOCKEYMON_SPORTS_SCENE := $(HOCKEYMON_SPORTS_GENERATED)/hockeymon_sports_camera.blend
 HOCKEYMON_SPORTS_DRIVE_REFS := $(addprefix $(HOCKEYMON_SPORTS_GENERATED)/,purchased_worm_reference.stl purchased_worm_wheel_reference.stl purchased_drive_fit_references.3mf)
-HOCKEYMON_SPORTS_PRINTS := $(addprefix $(HOCKEYMON_SPORTS_GENERATED)/,$(addsuffix .stl,$(HOCKEYMON_SPORTS_PARTS))) $(HOCKEYMON_SPORTS_3MF) $(HOCKEYMON_SPORTS_DRIVE_REFS) $(HOCKEYMON_SPORTS_SCENE)
-HOCKEYMON_SPORTS_ASSEMBLY_RENDERS := $(addprefix $(HOCKEYMON_SPORTS_GENERATED)/,assembly_closed.png lid_branding.png assembly_open.png rear_io.png left_cartridge.png drive_spindle.png drive_mesh.png lens_boot.png bottom_intake.png band_vents.png carrier_access.png yaw_retention.png shell_channels.png)
+HOCKEYMON_SPORTS_PRINTS := $(addprefix $(HOCKEYMON_SPORTS_GENERATED)/,$(addsuffix .stl,$(HOCKEYMON_SPORTS_PARTS))) $(HOCKEYMON_SPORTS_3MF) $(HOCKEYMON_SPORTS_DRIVE_REFS) $(HOCKEYMON_SPORTS_SCENE) $(HOCKEYMON_SPORTS_GENERATED)/camera_coverage.svg
+HOCKEYMON_SPORTS_ASSEMBLY_RENDERS := $(addprefix $(HOCKEYMON_SPORTS_GENERATED)/,camera_assembly.png camera_rear.png assembly_closed.png lid_branding.png assembly_open.png rear_io.png left_cartridge.png drive_spindle.png drive_mesh.png lens_boot.png bottom_intake.png band_vents.png carrier_access.png yaw_retention.png shell_channels.png)
 HOCKEYMON_SPORTS_PLATE_OVERVIEW := $(addprefix $(HOCKEYMON_SPORTS_GENERATED)/,plate_overview.png drive_reference_plate.png)
 HORN_DIR := horn
 MISSION1_DUMMY_DIR := mission1-dummy
@@ -696,7 +696,7 @@ endif
 # existing outputs when GNU Make handles a failed or interrupted grouped
 # recipe; successful builds replace the fixed filenames without backups.
 .PRECIOUS: $(HOCKEYMON_SPORTS_PRINTS)
-$(HOCKEYMON_SPORTS_PRINTS) &: $(HOCKEYMON_SPORTS_SOURCE) $(HOCKEYMON_SPORTS_DIR)/p3768_rear_io.py $(HOCKEYMON_SPORTS_DIR)/bambu_p1s_petg_hf.json $(HOCKEYMON_CAMERA_CASE_SOURCE) common/print_3mf.py common/lid_branding.py $(MISSION1_FIELD_CASE_SOURCE)
+$(HOCKEYMON_SPORTS_PRINTS) &: $(HOCKEYMON_SPORTS_SOURCE) $(HOCKEYMON_SPORTS_DIR)/camera_modules.py $(HOCKEYMON_SPORTS_DIR)/panorama.py $(HOCKEYMON_SPORTS_DIR)/b0251_reference.json.gz $(HOCKEYMON_SPORTS_DIR)/p3768_rear_io.py $(HOCKEYMON_SPORTS_DIR)/bambu_p1s_petg_hf.json $(HOCKEYMON_CAMERA_CASE_SOURCE) common/print_3mf.py common/lid_branding.py $(MISSION1_FIELD_CASE_SOURCE)
 	$(RUN_BLENDER) --python $<
 
 hockeymon-sports-camera: check-hockeymon-sports-camera

@@ -217,156 +217,180 @@ def check_band_prints_unsupported(band):
         raise ValueError(f"Middle band needs supports under {area:.1f} mm² of overhang")
 
 
-def check_camera_mount_access(index, parts, pcb):
+def check_camera_mount_access(index, parts, references):
     label = "adjustable" if index else "fixed"
     pose = m.camera_transform(index)
-    frame = {label + " carrier": tree(parts[label + "_camera_carrier"])}
-    stack = {**frame, "lens housing": tree(parts[label + "_lens_housing"])}
+    carrier = parts[label + "_camera_carrier"]
+    frame = {label + " carrier": tree(carrier)}
+    housing = parts[label + "_lens_housing"]
+    stack = {**frame, "lens housing": tree(housing)}
 
-    def check_gauge(gauge, obstacles, context):
-        gauge.matrix_world = pose
-        clear(gauge, obstacles, context)
-        bpy.data.objects.remove(gauge, do_unlink=True)
+    def gauge(obj, obstacles, context):
+        obj.matrix_world = pose
+        clear(obj, obstacles, context)
+        bpy.data.objects.remove(obj, do_unlink=True)
 
-    # On the bench, slide the board forward 3.4 mm above its final height,
-    # then lower it between the four seats and the foot. Check the entire
-    # swept volumes with 0.025 mm between the PCB and its mating seats.
-    front = m.CAMERA_BOARD_Y + 0.025
-    for y_end, low, high in ((35, 12.3, 50.5), (front + 1.8, 8.9, 50.5)):
-        check_gauge(
-            m.box("PCB sweep", -19.1, 19.1, front, y_end, low, high),
-            frame,
-            "board installation",
-        )
-    for y_end, low in ((35, 20.1), (front, 16.7)):
-        check_gauge(
-            m.box("Lens and actuator sweep", -11.3, 11.3, -31, y_end, low, 42.7),
-            frame,
-            "populated board installation",
-        )
-
+    # Install the populated B0251 straight from the front before the housing.
+    # Rear seats support only the four board holes. Check source geometry,
+    # including its real asymmetric outline and lens-holder mounting ears.
+    for distance in [0.025, *range(1, 36)]:
+        shift = pose.to_3x3() @ Vector((0, -distance, 0))
+        for role in ("pcb", "mount", "sensor", "electronics", "connector", "barrel", "glass"):
+            obj = references[(index, role)]
+            assert not tree(obj, shift).overlap(frame[label + " carrier"]), (
+                f"B0251 {role} blocked during front installation by {distance} mm")
+    for x, dz in m.PCB_HOLES:
+        z = m.CAMERA_Z + dz
+        for name, radius, y0, y1 in (
+            ("B0251 M2 x 8 shank", 1.0, m.CAMERA_MOUNT_BACK - 8, m.CAMERA_MOUNT_BACK),
+            ("B0251 front nut driver", 3.0, -55, m.CAMERA_BOARD_Y - 0.025),
+            ("B0251 rear screwdriver", 2.0, m.CAMERA_MOUNT_BACK + 0.025, 35),
+        ):
+            obj = m.cylinder(name, (x, z), radius, -y1, -y0)
+            obj.data.transform(Matrix.Rotation(math.pi / 2, 4, "X"))
+            obstacles = frame if "front nut driver" in name else stack
+            obstacles = {**obstacles, "M12 holder": tree(references[(index, "mount")])}
+            gauge(obj, obstacles, "B0251 screw access")
+        # Lens-side washer/nut stack clears the housing and M12 holder.
+        obj = m.cylinder("B0251 washer and nut", (x, z), 2.5,
+                         -m.CAMERA_BOARD_Y + 0.025, -m.CAMERA_BOARD_Y + 1.9)
+        obj.data.transform(Matrix.Rotation(math.pi / 2, 4, "X"))
+        gauge(obj, {**stack, "M12 holder": tree(references[(index, "mount")])},
+              "B0251 installed nut")
     for x in (-17, 17):
         for z in (11, 45):
-            # The rear driver envelope includes the M2 washer and nut.
             for name, radius, y0, y1 in (
-                ("M2 shank", 1.0, -14, 0),
-                ("Front screwdriver", 2.0, -55, -12.48),
-                ("Rear nut driver", 3.0, front + 1.6, 40),
+                ("Housing M2 shank", 1.0, -12.45, -0.45),
+                ("Housing front screwdriver", 2.0, -55, -12.48),
+                ("Housing rear nut driver", 3.0, -5.575, 35),
             ):
-                gauge = m.cylinder(name, (x, z), radius, -y1, -y0)
-                gauge.data.transform(Matrix.Rotation(math.pi / 2, 4, "X"))
-                check_gauge(gauge, stack, label + " camera fastener access")
-
-    # The populated cartridge bolts to the printed tray or turntable from above.
-    pcb.matrix_world = pose
-    installed = {**stack, "PCB": tree(pcb)}
+                obj = m.cylinder(name, (x, z), radius, -y1, -y0)
+                obj.data.transform(Matrix.Rotation(math.pi / 2, 4, "X"))
+                gauge(obj, stack, "weather housing fastener access")
+    # Tighten the carrier bolts before plugging in the flexible camera end.
+    installed = {**stack, **{role: tree(obj) for (i, role), obj in references.items()
+                             if i == index and role != "ribbon"}}
     mounts = m.CARTRIDGE_BOLTS if index else ((0, 0), (0, m.CLAMP_RADIUS))
     for xy in mounts:
-        check_gauge(
-            m.cylinder("M3 shank", xy, 1.5, m.FOOT_BOTTOM - 0.1, 15),
-            installed,
-            "case mounting bolt",
-        )
-        check_gauge(
-            m.cylinder("M3 washer and driver", xy, 3.5, m.FOOT_BOTTOM + 4.825, 55),
-            installed,
-            "case mounting tool access",
-        )
+        gauge(m.cylinder("M3 shank", xy, 1.5, m.FOOT_BOTTOM - 0.1, 15),
+              installed, "case mounting bolt")
+        gauge(m.cylinder("M3 washer and driver", xy, 3.5, m.FOOT_BOTTOM + 4.825, 55),
+              installed, "case mounting tool access")
 
 
 def camera_field_rays(pose):
-    # Check both possible alignments of the rectangular sensor in the case.
-    for half_width, half_height in ((37.5, 28.1), (28.1, 37.5)):
-        for h in (-half_width, 0, half_width):
-            for v in (-half_height, 0, half_height):
-                local = Vector(
-                    (math.tan(math.radians(h)), -1, math.tan(math.radians(v)))
-                )
-                yield h, v, pose.to_3x3() @ local.normalized()
+    # Sampling describes a 110 x 60-degree design crop, not a lens calibration.
+    for h in [i * m.PANORAMA_HFOV / 22 for i in range(-11, 12)]:
+        for v in [i * m.PANORAMA_VFOV / 6 for i in range(-3, 4)]:
+            local = Vector((math.tan(math.radians(h)), -1, math.tan(math.radians(v))))
+            yield h, v, pose.to_3x3() @ local.normalized()
+
+
+def check_camera_references(parts):
+    from camera_modules import reference_data
+    references = m.scene_camera_modules()
+    roles = {"pcb", "mount", "sensor", "electronics", "connector", "barrel", "glass", "ribbon"}
+    assert set(references) == {(i, role) for i in (0, 1) for role in roles}
+    assert reference_data()["source_sha256"] == "5c44c99c7fb7c8072af3aa38842ec6e5bd488ea85291d8d42575f7667fd2ff0f"
+    for (index, role), obj in references.items():
+        label = "adjustable" if index else "fixed"
+        assert obj.parent == parts[label + "_camera_carrier"]
+        assert obj.visible_get() and not obj.hide_render and obj["reference_only"]
+        assert obj not in parts.values(), "Purchased camera leaked into print parts"
+    # Independently check source PCB dimensions, roll and real hole centers.
+    for index in (0, 1):
+        pcb = references[index, "pcb"]
+        points = [v.co for v in pcb.data.vertices]
+        extents = tuple(max(p[i] for p in points) - min(p[i] for p in points) for i in range(3))
+        assert all(abs(a - b) < 0.001 for a, b in zip(extents, (25, 2.38231934, 23.862)))
+        assert abs(max(p.z for p in points) - (m.CAMERA_Z + 16.882)) < 0.001
+        carrier = tree(parts[("fixed" if index == 0 else "adjustable") + "_camera_carrier"])
+        for x in (-10.5, 10.5):
+            for z in (m.CAMERA_Z - 4.98, m.CAMERA_Z + 7.52):
+                start = m.camera_transform(index) @ Vector((x, m.CAMERA_BOARD_Y - 1, z))
+                ray = m.camera_transform(index).to_3x3() @ Vector((0, 1, 0))
+                assert tree(pcb).ray_cast(start, ray, 5)[0] is None, "Board hole misaligned"
+                assert carrier.ray_cast(start, ray, 12)[0] is None, "Seat hole misaligned"
+                # The annular seat reaches the back of the actual PCB.
+                start = m.camera_transform(index) @ Vector((x + 1.5, m.CAMERA_BOARD_Y - 1, z))
+                hit = surface(carrier, start, ray)
+                local = m.camera_transform(index).inverted() @ hit
+                assert abs(local.y - m.CAMERA_BOARD_BACK) < 0.01
+    return references
 
 
 def check_cameras(parts, shell):
-    pcb = m.box(
-        "IMX477 PCB", -19.1, 19.1, m.CAMERA_BOARD_Y, m.CAMERA_BOARD_Y + 1.8, 8.9, 47.1
-    )
-    lens = m.lens_cylinder(
-        "Lens keepout", m.LENS_KEEP_OUT_RADIUS, m.LENS_FACE_Y - 3, m.CAMERA_BOARD_Y
-    )
-    stage = parts["yaw_turntable"]
-    washer = m.cylinder(
-        "M3 pivot washer",
-        m.CAMERA_PIVOTS[1],
-        m.PIVOT_WASHER_RADIUS,
-        m.PIVOT_RETAINER_TOP + 0.015,
-        m.PIVOT_RETAINER_TOP + m.PIVOT_WASHER_THICKNESS,
-    )
-    retainer = parts["yaw_retainer"]
-    pcb.matrix_world = m.camera_transform(1)
-    clear(washer, {"PCB": tree(pcb)}, "pivot washer under the board")
+    references = check_camera_references(parts)
+    stage, retainer = parts["yaw_turntable"], parts["yaw_retainer"]
     lower = {name: shell[name] for name in ("base", "middle_band")}
-    for index, name in enumerate(("fixed_camera_carrier", "adjustable_camera_carrier")):
-        carrier = parts[name]
-        check_camera_mount_access(index, parts, pcb)
-        # Allow the side-exiting ribbon to run 1 mm past the edge, bend back
-        # on a 3.5 mm radius, and return inboard along the rear of the PCB.
-        x0, x1 = (7, 23.8) if index else (-23.8, -7)
-        ribbon = m.box("CSI side exit and return bend", x0, x1, -3.95, 3.8, 21.5, 34.5)
+    for index, label in enumerate(("fixed", "adjustable")):
+        carrier, housing = parts[label + "_camera_carrier"], parts[label + "_lens_housing"]
+        check_camera_mount_access(index, parts, references)
+        modules = {role: obj for (i, role), obj in references.items() if i == index}
         for step in range(-24, 25) if index else (0,):
             angle = step / 2
             pose = m.camera_transform(index, angle)
-            for obj in (carrier, pcb, lens, ribbon):
-                obj.matrix_world = pose
-                clear(obj, shell, f"yaw {angle}", 0.025)
-            clear(lens, {"carrier": tree(carrier)}, "lens fit")
-            clear(ribbon, {"carrier": tree(carrier)}, "ribbon fit")
+            carrier.matrix_world = housing.matrix_world = pose
             if index:
                 stage.matrix_world = pose
+            bpy.context.view_layer.update()
+            clear(carrier, shell, f"carrier yaw {angle}", 0.025)
+            # The PCB touches its four supports. Offset its mesh 0.025 mm
+            # toward the lens for intersection testing of the seated assembly.
+            seats = tree(carrier)
+            hood = tree(housing)
+            for role, obj in modules.items():
+                clear(obj, shell, f"B0251 {role} yaw {angle}")
+                volume = tree(obj, pose.to_3x3() @ Vector((0, -0.025, 0)) if role == "pcb" else (0, 0, 0))
+                assert not volume.overlap(seats), f"B0251 {role} hits carrier"
+                assert not volume.overlap(hood), f"B0251 {role} hits housing"
+            if index:
                 clear(stage, shell, "gear travel", 0.025)
-                clear(
-                    stage,
-                    {"PCB": tree(pcb), "lens": tree(lens), "ribbon": tree(ribbon)},
-                    "stage under the camera",
-                    0.025,
-                )
-                clear(
-                    carrier,
-                    {"stage": tree(stage), "pivot washer": tree(washer),
-                     "pivot retainer": tree(retainer)},
-                    "carrier on stage",
-                    0.025,
-                )
-                clear(retainer, {"PCB": tree(pcb), "stage": tree(stage)},
-                      "stationary retainer clears the rotating assembly")
-            origin = pose @ Vector((0, m.LENS_FACE_Y + 3, m.CAMERA_Z))
-            for h, v, ray in camera_field_rays(pose):
-                if any(
-                    b.ray_cast(origin, ray, 120)[0] is not None for b in shell.values()
-                ):
-                    raise ValueError(
-                        f"Blocked field of view at yaw {angle}, field {h}, {v}"
-                    )
+                clear(stage, {role: tree(obj) for role, obj in modules.items()}, "stage under B0251", 0.025)
+                clear(carrier, {"stage": tree(stage), "pivot retainer": tree(retainer)}, "carrier on stage", 0.025)
+                clear(retainer, {**{role: tree(obj) for role, obj in modules.items()}, "stage": tree(stage)},
+                      "retainer clears populated camera")
             if step in (-24, 0, 24):
                 for lift in range(1, 56):
-                    for obj in (carrier, pcb, lens):
-                        clear(obj, lower, "populated mount removal", lift)
-        carrier.matrix_world = m.camera_transform(index)
+                    for obj in (carrier, *modules.values()):
+                        clear(obj, lower, "populated B0251 removal", lift)
+        carrier.matrix_world = housing.matrix_world = m.camera_transform(index)
+        bpy.context.view_layer.update()
     for angle in (-13, 13):
         stage.matrix_world = m.camera_transform(1, angle)
-        if not tree(stage, (0, 0, 0.025)).overlap(shell["base"]):
-            raise ValueError("Missing mechanical travel stop")
+        assert tree(stage, (0, 0, 0.025)).overlap(shell["base"]), "Missing mechanical travel stop"
     stage.matrix_world = m.camera_transform(1)
 
 
+def check_panorama(parts):
+    intervals = []
+    for label in ("fixed", "adjustable"):
+        pose = parts[label + "_camera_carrier"].matrix_world
+        rays = [pose.to_3x3() @ Vector((math.tan(math.radians(h)), -1, 0))
+                for h in (-m.PANORAMA_HFOV / 2, m.PANORAMA_HFOV / 2)]
+        intervals.append(tuple(math.degrees(math.atan2(v.x, -v.y)) for v in rays))
+    left, right = sorted(intervals)
+    overlap = left[1] - right[0]
+    coverage = right[1] - left[0]
+    assert coverage >= 180 - 1e-6, "Nominal crop does not span 180 degrees"
+    assert overlap / m.PANORAMA_HFOV >= 0.25, "Insufficient overlap for panorama"
+    assert m.PANORAMA_HFOV <= 140, "Crop exceeds rated LN056 field"
+    required = 180 / 1.75
+    separation = required * 0.75
+    adjustment = separation - (m.CAMERA_YAWS[1] - m.CAMERA_YAWS[0])
+    assert abs(adjustment) < m.YAW_TRAVEL
+    assert m.GLASS_BACK < m.LENS_FACE_Y - m.LENS_FOCUS_ALLOWANCE - 0.29
+    print(f"Panorama DESIGN: {coverage:.2f} degrees, {overlap:.2f} degrees overlap "
+          f"({100 * overlap / m.PANORAMA_HFOV:.2f}% of each {m.PANORAMA_HFOV:.1f}-degree crop). "
+          f"Exact 25% alternative: {required:.3f}-degree crops, {separation:.3f}-degree axes. "
+          "Actual lens coverage, pupil, focus and capture crop require calibration.")
+
+
 def check_lens_seals(parts, shell):
-    # Arducam does not specify actuator housing dimensions or focus stroke.
-    # Check the documented optical envelope with extra travel and separately
-    # check a square motor-body allowance inside the printed weather housing.
-    actuator = m.box(
-        "Actuator allowance", -11.3, 11.3, -17.4, m.CAMERA_BOARD_Y, 16.7, 39.3
-    )
-    travel = m.lens_cylinder(
-        "Moving focus allowance", m.LENS_KEEP_OUT_RADIUS, -30.5, -15.9
-    )
+    # Conservative cylindrical allowance for the manual-focus LN056. The
+    # real mount and connector are checked from vendor CAD in check_cameras.
+    travel = m.lens_cylinder("LN056 focus allowance", m.LENS_KEEP_OUT_RADIUS,
+                            m.LENS_FACE_Y - m.LENS_FOCUS_ALLOWANCE, -20.5)
     for index, label in enumerate(("fixed", "adjustable")):
         neutral = m.camera_transform(index)
         housing = parts[label + "_lens_housing"]
@@ -395,11 +419,10 @@ def check_lens_seals(parts, shell):
                         )
         for yaw in range(-12, 13, 2) if index else (0,):
             pose = m.camera_transform(index, yaw)
-            for obj in (housing, dry, actuator, travel):
+            for obj in (housing, dry, travel):
                 obj.matrix_world = pose
             clear(housing, shell, "rigid lens housing sweep")
-            clear(actuator, {"housing": tree(housing)}, "stationary motor envelope")
-            clear(travel, {"housing": tree(housing)}, "motor focus clearance")
+            clear(travel, {"housing": tree(housing)}, "LN056 manual focus clearance")
             loops = m.boot_loops(yaw, True)
             # Move the contacting faces 0.03 mm into the compressed TPU for
             # mesh intersection tests. The pressure lands are checked above.
@@ -421,7 +444,7 @@ def check_lens_seals(parts, shell):
             boot = m.ring_mesh("Deflected boot", loops)
             boot.matrix_world = neutral
             clear(boot, shell, "bellows at yaw " + str(yaw))
-            clear(boot, {"housing": tree(dry)}, "dry side of lens housing")
+            clear(boot, {"housing": tree(dry)}, f"dry side of lens housing at yaw {yaw}")
             boot_surface = tree(boot)
             triangles = [set(face.vertices) for face in boot.data.loop_triangles]
             if any(
@@ -430,8 +453,12 @@ def check_lens_seals(parts, shell):
             ):
                 raise ValueError(f"Bellows folds intersect at yaw {yaw}")
             optical = [boot_surface, tree(housing), *shell.values()]
-            for px, pz in ((0, 0), (-1, 0), (1, 0), (0, 1), (0, -1)):
-                origin = pose @ Vector((px, -25.0, m.CAMERA_Z + pz))
+            pupil_samples = [(0, 0)] + [
+                (m.PUPIL_RADIUS * math.cos(a), m.PUPIL_RADIUS * math.sin(a))
+                for a in [i * math.tau / 16 for i in range(16)]]
+            for px, pz in pupil_samples:
+                origin = pose @ Vector((px, m.LENS_FACE_Y + m.PUPIL_RECESS_MAX
+                                        + m.LENS_FOCUS_ALLOWANCE, m.CAMERA_Z + pz))
                 for h, v, ray in camera_field_rays(pose):
                     if any(
                         t.ray_cast(origin, ray, 110)[0] is not None for t in optical
@@ -447,6 +474,7 @@ def check_lens_seals(parts, shell):
             bpy.data.objects.remove(boot, do_unlink=True)
         housing.matrix_world = neutral
         bpy.data.objects.remove(dry, do_unlink=True)
+    bpy.data.objects.remove(travel, do_unlink=True)
 
 
 def check_electronics(parts, shell):
@@ -1290,6 +1318,7 @@ def main():
     check_shell_walls(parts)
     check_cameras(parts, shell)
     check_lens_seals(parts, shell)
+    check_panorama(parts)
     check_electronics(parts, shell)
     check_worm_drive(parts, shell)
     with zipfile.ZipFile(m.GENERATED / "hockeymon_sports_camera.3mf") as archive:
@@ -1320,6 +1349,8 @@ def main():
         assert len(project["flush_volumes_matrix"]) == 16
         types = project["filament_type"]
         for obj, name in zip(settings.findall("object"), m.PRINT_PARTS, strict=True):
+            if name.endswith("camera_carrier"):
+                assert obj.find("metadata[@key='wall_loops']").get("value") == "4"
             if name in ("yaw_retainer", "pinion_shaft"):
                 assert obj.find("metadata[@key='wall_loops']").get("value") == "4"
                 assert obj.find("metadata[@key='sparse_infill_density']").get("value") == "100%"
@@ -1344,11 +1375,12 @@ def main():
     parts["lid"].hide_set(True)
     rebuilt = m.build_assembly()
     hardware = check_scene_drive_hardware(rebuilt)
-    assert len(bpy.context.scene.objects) == len(set(rebuilt.values()) | set(hardware.values()))
+    check_camera_references(rebuilt)
+    assert len(bpy.context.scene.objects) == len(set(rebuilt.values()) | set(hardware.values()) | set(m.scene_camera_modules().values()))
     assert all(obj.name in bpy.context.scene.objects for obj in rebuilt.values())
     print("Verified Run Script rebuild with Purchased Drive Hardware active and lid hidden")
     print(
-        f"Verified saved Blender assembly with visible purchased worm, wheel and both shafts, {len(m.PARTS)} parts on five material-specific plates, dedicated base/sleeve/lid plates, two separately packaged purchased-drive reference exports, standard-length screws, stepped yaw retention and 5 mm board inserts, front worm drive and keyed spindle installation, bottom fan inlet and side exhaust, support-free band bores, mixed materials, TPU flange seating, focus and field clearance, populated board installation, camera and foot bolt access, both intact camera removal paths, direct brass-wheel sector engagement and travel stops, "
+        f"Verified saved Blender assembly with visible purchased worm, wheel and both shafts, {len(m.PARTS)} parts on five material-specific plates, dedicated base/sleeve/lid plates, two separately packaged purchased-drive reference exports, standard-length screws, stepped yaw retention and 5 mm board inserts, front worm drive and keyed spindle installation, bottom fan inlet and side exhaust, support-free band bores, mixed materials, TPU flange seating, LN056 focus and assumed-pupil crop clearance, B0251 board installation, camera and foot bolt access, both intact camera removal paths, direct brass-wheel sector engagement and travel stops, "
         "insert pockets, boss walls and screw depth at every M3 pilot, P3768 connectors and underboard airflow, reinforced backplate tracks, tray and lid locating channels and six 40 mm through screws"
     )
 
