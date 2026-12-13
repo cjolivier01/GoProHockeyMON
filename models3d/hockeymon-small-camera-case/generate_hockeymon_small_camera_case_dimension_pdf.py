@@ -3214,7 +3214,7 @@ def page_idler_gears(pdf):
 def page_idler_assembly(pdf):
     direct=direct_purchased_wheel_drive()
     fig=new_sheet(9,"VERTICAL IDLER JOURNALS & SUPPORT-FREE ASSEMBLY",
-                  "The lowered direct-drive wheel is installed with the shaft before the removable two-arm M3 upper cap; a clamp collar retains the stack" if direct else
+                  "The printed post retains the original shaft/collar dimensions; preload the upper cap and wheel before lowering the stack" if direct else
                   "A blind lower printed journal and removable two-arm M3 upper cap support CAMERA_IDLER_SHAFT_DIAMETER; a clamp collar retains it")
     bore=float(val("CAMERA_IDLER_SHAFT_RUNNING_BORE_DIAMETER",4.24)); shaft=float(val("CAMERA_IDLER_SHAFT_DIAMETER",4.0))
     wheel_h=float(val("CAMERA_IDLER_TOTAL_HEIGHT",12)); pinion_h=float(val("CAMERA_IDLER_PINION_FACE_WIDTH",3.6)); cap_t=float(val("CAMERA_IDLER_CAP_THICKNESS",4)); collar_h=float(val("CAMERA_IDLER_SHAFT_TOP_COLLAR_HEIGHT",4))
@@ -3295,14 +3295,15 @@ def page_idler_assembly(pdf):
               "Wheel Z and direct-drive root/pocket controls are indexed in the dimension catalog."],PURPLE)
 
     ax3=panel(fig,[0.065,0.12,0.87,0.15],"LID-OFF SUPPORT-FREE ASSEMBLY / REVERSE FOR SERVICE","ASSEMBLY")
-    preassemble=("purchased wheel on bare shaft;\nshaft: CAMERA_IDLER_SHAFT_DIAMETER" if direct else
+    preassemble=("upper cap onto printed post first;\nthen slide on purchased wheel" if direct else
                  "printed pinion + purchased wheel;\nshaft: CAMERA_IDLER_SHAFT_DIAMETER")
     steps=[
         ("1","WORM FIRST","install worm/shaft and\ntwo split journal caps"),
         ("2","CARRIER","reverse collision-safe path:\nupright, tilt through clearance,\nthen seat"),
         ("3","PREASSEMBLE",preassemble),
         ("4","LOWER / MESH","stack into blind journal; turn\nworm/carrier to phase teeth"),
-        ("5","RETAIN","M3 upper cap + top collar;\nhold-down, camera + lid"),
+        ("5","RETAIN",("fasten preloaded M3 cap;\nhold-down, camera + lid" if direct else
+                         "M3 upper cap + top collar;\nhold-down, camera + lid")),
     ]
     for i,(number,verb,detail) in enumerate(steps):
         x=-92+i*46

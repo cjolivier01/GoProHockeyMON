@@ -34,6 +34,24 @@ Print the matching new base and lid together; the previous lid is too long.
 
 ![Retained bottom mounting seat](docs/images/external_power_bottom.png)
 
+## Pinion-gear post
+
+The print project includes `hockeymon_small_camera_case_pinion_gear_post.stl`:
+the original camera case's **4 mm shaft**, **26.75 mm overall length**, and
+**8 mm-diameter × 4 mm integral top collar**, without dimensional changes.
+It prints with the collar flat on the bed and the shaft pointing up, on its
+own red PETG-HF plate with four walls, 100% infill and no supports.
+
+Before installation, slide the removable upper bearing cap onto the post
+from its free end, then slide on the purchased wheel. Lower that whole stack
+into the base journal, phase the teeth with the worm and fasten the cap's two
+M3 screws. The integral collar cannot pass through the cap's bore, so the cap
+must go on before the wheel. The complete insertion path is checked in the build.
+Verify free rotation and wheel retention with the printed post.
+
+This post is included for the default direct-wheel drive. The optional legacy
+coaxial printed-pinion configuration still uses a metal shaft with a filed flat.
+
 ## Cables and cooling
 
 Two **7 mm-wide, round-bottom slots**, 24 mm apart, accept cable jackets up to
@@ -97,7 +115,7 @@ The case dimensions and mechanical interfaces are unchanged.
 | Project filament | Printed parts | Material / color |
 | --- | --- | --- |
 | 1 | Base | White Bambu PETG HF |
-| 2 | Camera clamps, cable clamps, rotating cartridge and bearing caps | Red Bambu PETG HF |
+| 2 | Camera clamps, cable clamps, rotating cartridge, bearing caps and pinion-gear post | Red Bambu PETG HF |
 | 3 | Lid body | Purple Bambu TPU for AMS |
 | 4 | HockeyMON lettering and all symbols | Orange Bambu TPU for AMS |
 | 5 (external feed) | Both fan gaskets | Black TPU 85A, custom 0.4 mm profile |
@@ -149,7 +167,7 @@ MPLBACKEND=Agg make -C models3d hockeymon-small-camera-case-dim-pdf
 make -C models3d check-hockeymon-small-camera-case-dim-pdf-sync
 ```
 
-The complete **eleven-plate 3MF** and **fourteen matching STLs** are generated together.
+The complete **twelve-plate 3MF** and **fifteen matching STLs** are generated together.
 The lid body and artwork form one compound object on the same plate. The
 other hardware parts each have their own plate, the two cable clamps share a red PETG-HF plate,
 and both gaskets share the last plate. All plates
@@ -157,7 +175,7 @@ use the P1S 256 × 256 mm bed and its excluded front-left corner. Purchased fans
 references are excluded. Use the 3MF to preserve the lid's material assignments;
 the separate artwork STL shares the lid STL's print coordinates.
 
-![All eleven print plates](docs/images/external_power_print_plates.png)
+![All twelve print plates](docs/images/external_power_print_plates.png)
 
 The build validates manifold solids, the full installed mechanism and service
 paths, nut retention, fan envelopes, cable passage and print-bed fit. The
@@ -165,6 +183,8 @@ external-power regression also checks drive datums, top-loading cable slots,
 insert pockets and blind floors, clamp/screw/driver clearances, removable bars,
 4–6 mm cable bends, solid lid capture and rejection of blocked or blind cable passages.
 The guide regression renders explicit, symmetric and automatic fan positions.
+The post regression compares its delivered STL with the original camera case's
+shaft/collar mesh and checks the collar-down print orientation.
 
 The dimension guide is generated from the current source. Its feature catalog
 also documents optional legacy configurations. To use an internal battery

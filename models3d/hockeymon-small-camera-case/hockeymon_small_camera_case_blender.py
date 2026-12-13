@@ -174,6 +174,7 @@ CAMERA_IDLER_WHEEL_STL_NAME = (
     "hockeymon_small_camera_case_purchased_worm_wheel_reference.stl"
 )
 CAMERA_IDLER_PINION_STL_NAME = "hockeymon_small_camera_case_idler_spur_pinion.stl"
+CAMERA_IDLER_POST_STL_NAME = "hockeymon_small_camera_case_pinion_gear_post.stl"
 CAMERA_IDLER_SHAFT_STL_NAME = (
     "hockeymon_small_camera_case_purchased_4mm_idler_shaft_reference.stl"
 )
@@ -37120,29 +37121,33 @@ def validate_idler_drivetrain_stack(
                 f"Idler {label} overlaps the lid: {lid_overlap:.9f} mm^3"
             )
 
-    # Validate the documented support-free assembly sequence.  Seat the empty,
-    # wheel-free carrier first.  With the case lid, camera hold-down, upper
-    # idler-journal cap and top collar still absent, preassemble the purchased
-    # wheel (plus the legacy pinion only when selected) on the bare 4 mm shaft.
-    # Lower that stack vertically into the blind journal beside the seated
-    # carrier while turning the worm/carrier enough to phase the teeth; then
-    # install the upper cap and top collar.
+    # Seat the empty carrier first. For the one-piece printed post, slide the
+    # upper cap onto the shaft from its free end before adding the wheel, then
+    # lower the complete stack into the blind journal and fasten the cap.
+    # The legacy coaxial pinion still uses a metal shaft with a filed flat;
+    # its removable upper cap and clamp collar are installed after insertion.
     service_parts = [duplicate_object(idler_wheel, "Idler_Service_Wheel")]
     if idler_pinion is not None:
         service_parts.append(
             duplicate_object(idler_pinion, "Idler_Service_Pinion")
         )
     cap_z0, cap_z1 = camera_idler_cap_z_bounds()
-    service_parts.append(
-        add_cylinder_z(
-            "Idler_Service_Bare_4mm_Shaft",
-            CAMERA_IDLER_SHAFT_DIAMETER / 2.0,
-            CAMERA_IDLER_SHAFT_FLOOR_CLEARANCE,
-            cap_z1 + CAMERA_IDLER_SHAFT_TOP_COLLAR_HEIGHT,
-            idler_center.x,
-            idler_center.y,
+    if camera_idler_uses_direct_purchased_wheel():
+        service_parts.extend((
+            duplicate_object(idler_shaft, "Idler_Service_Printed_Post"),
+            duplicate_object(idler_cap, "Idler_Service_Preloaded_Cap"),
+        ))
+    else:
+        service_parts.append(
+            add_cylinder_z(
+                "Idler_Service_Bare_4mm_Shaft",
+                CAMERA_IDLER_SHAFT_DIAMETER / 2.0,
+                CAMERA_IDLER_SHAFT_FLOOR_CLEARANCE,
+                cap_z1 + CAMERA_IDLER_SHAFT_TOP_COLLAR_HEIGHT,
+                idler_center.x,
+                idler_center.y,
+            )
         )
-    )
     service_stack = join_tools("Idler_Preassembled_Service_Stack", service_parts)
     targets = [
         ("base", base),
@@ -37243,9 +37248,9 @@ def validate_idler_drivetrain_stack(
         f"worm_z={worm_z:.2f} support="
         f"{'bearings' if CAMERA_IDLER_BEARINGS_ENABLED else 'close_fit_printed_bushings'} "
         f"lower_drive_retention={'wheel_set_screw_and_shaft_collar' if camera_idler_uses_direct_purchased_wheel() else 'pinion_trapped_between_lower_journal_and_locked_wheel'} "
-        "shaft_retention=top_4mm_clamp_collar "
+        f"shaft_retention={'integral_printed_collar' if camera_idler_uses_direct_purchased_wheel() else 'top_4mm_clamp_collar'} "
         f"service_insertion_steps={insertion_steps} "
-        "service_sequence=lower_purchased_stack_turn_worm_install_cap_and_collar"
+        f"service_sequence={'lower_post_cap_wheel_stack_fasten_cap' if camera_idler_uses_direct_purchased_wheel() else 'lower_purchased_stack_turn_worm_install_cap_and_collar'}"
     )
 
 
@@ -40874,6 +40879,15 @@ def build_hockeymon_small_camera_case():
                 export_single_stl(
                     directory / CAMERA_IDLER_CAP_STL_NAME,
                     camera_idler_cap,
+                    print_face_down=True,
+                )
+            if camera_idler_shaft is not None and camera_idler_uses_direct_purchased_wheel():
+                # Preserve the original camera case's shaft and collar exactly.
+                # The integral collar is the print foot; the free shaft end
+                # points upward. Purchased reference exports remain separate.
+                export_single_stl(
+                    directory / CAMERA_IDLER_POST_STL_NAME,
+                    camera_idler_shaft,
                     print_face_down=True,
                 )
             if (
