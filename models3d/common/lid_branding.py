@@ -1,4 +1,4 @@
-"""Mission 1 lettering and hockey artwork, facing the sports camera lenses."""
+"""Shared Mission 1 lettering and hockey artwork for camera lids."""
 import math
 import sys
 from pathlib import Path
@@ -14,10 +14,11 @@ INLAY_DEPTH = artwork.LID_INLAY_DEPTH
 ARTWORK_Y_OFFSET = 32.0
 
 
-def build_lid_inlay(lid, top, cut, fuse):
+def build_lid_inlay(lid, top, cut, fuse, *, transform=None,
+                    name='HockeyMON yellow inlay'):
     z0 = top - INLAY_DEPTH
     text = artwork.add_text_mesh(
-        'HockeyMON yellow inlay', 'HockeyMON', artwork.LID_LOGO_TEXT_SIZE,
+        name, 'HockeyMON', artwork.LID_LOGO_TEXT_SIZE,
         artwork.LID_LOGO_TEXT_MAX_WIDTH,
         (0, artwork.LID_LOGO_TEXT_CENTER_Y + ARTWORK_Y_OFFSET, z0),
         INLAY_DEPTH, font=artwork.load_embedded_logo_font(),
@@ -68,6 +69,8 @@ def build_lid_inlay(lid, top, cut, fuse):
     bpy.ops.object.join()
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
     artwork.cleanup_mesh(text)
+    if transform is not None:
+        text.data.transform(transform)
     cutter = text.copy()
     cutter.data = text.data.copy()
     bpy.context.collection.objects.link(cutter)

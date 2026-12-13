@@ -19,13 +19,13 @@ def main():
         angle, face = station["wall_angle_deg"], station["face_radius"]
         y, z = station["center_axis_tangent"], m["REAR_FAN_CENTER_Z"]
         depth, side = m["REAR_FAN_DEPTH"], m["REAR_FAN_FRAME_SIZE"]
-        center = m["axis_point"](angle,face-depth/2,y,z)
+        center = m["axis_point"](angle,face-m["installed_fan_gasket_thickness"]()-depth/2,y,z)
         fan = m["add_beveled_box"](f"Purchased_Fan_{index}_Reference_Not_For_Print",
             (depth,side,side),tuple(center),bevel=1.0)
-        opening = m["cylinder_prism_axis"]("Fan_Reference_Opening",angle,face-depth-1,face+1,
+        opening = m["cylinder_prism_axis"]("Fan_Reference_Opening",angle,face-m["installed_fan_gasket_thickness"]()-depth-1,face+1,
             m["REAR_FAN_AIR_OPENING_DIAMETER"]/2,y,z)
         m["boolean_difference"](fan,[opening])
-        hub = m["cylinder_prism_axis"]("Fan_Reference_Hub",angle,face-depth,face,
+        hub = m["cylinder_prism_axis"]("Fan_Reference_Hub",angle,face-m["installed_fan_gasket_thickness"]()-depth,face-m["installed_fan_gasket_thickness"](),
             m["REAR_FAN_HUB_DIAMETER"]/2,y,z)
         # A plain hub/frame marks the bought hardware envelope; no generated
         # fan component is added to the print project.
@@ -53,11 +53,15 @@ def main():
     output = HERE / "docs/images"
     output.mkdir(parents=True,exist_ok=True)
     for label, direction, hide_lid in (
+        ("lid", (210,0,600), False),
         ("open", (240,-220,580), True),
         ("rear", (480,-280,230), False),
         ("bottom", (80,-200,-600), False),
     ):
         lid.hide_render = hide_lid
+        for obj in scene.objects:
+            if "inlay_depth_mm" in obj:
+                obj.hide_render = hide_lid
         target = Vector((-35,0,30))
         camera.location = target + Vector(direction)
         camera.rotation_euler = (target-camera.location).to_track_quat("-Z","Y").to_euler()

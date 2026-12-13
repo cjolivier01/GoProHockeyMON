@@ -1,4 +1,4 @@
-"""Render the actual HockeyMON small-case 250 × 255 mm 3MF plates as a labeled PNG."""
+"""Render the actual HockeyMON small-case 256 × 256 mm 3MF plates as a labeled PNG."""
 
 from __future__ import annotations
 
@@ -15,14 +15,22 @@ overview = importlib.util.module_from_spec(spec)
 sys.modules[spec.name] = overview
 spec.loader.exec_module(overview)
 
-overview.PLATE_SIZE = 250.0
-overview.PLATE_DEPTH = 255.0
-overview.PLATE_STRIDE_X = 300.0
-overview.PLATE_STRIDE_Y = 306.0
-overview.BED_EXCLUDE_SIZE = None
+overview.PLATE_SIZE = 256.0
+overview.PLATE_DEPTH = 256.0
+overview.PLATE_STRIDE_X = 307.2
+overview.PLATE_STRIDE_Y = 307.2
+overview.BED_EXCLUDE_SIZE = (18.0, 28.0)
 overview.PROJECT_TITLE = "HOCKEYMON SMALL CAMERA CASE"
-overview.PROJECT_NOTICE = "ONE PRINTABLE PART PER PLATE  •  EXTERNAL POWER / TWO REAR 40 MM FANS"
-overview.MATERIAL_LEGEND = "LIGHT = PRINTABLE PART  •  SET YOUR PRINTER AND MATERIAL PROFILE BEFORE SLICING"
+overview.PROJECT_NOTICE = "BAMBU P1S 0.4 MM  •  LID AND FLUSH ARTWORK PRINT TOGETHER"
+overview.MATERIAL_LEGEND = "BASE / INTERNALS = PETG-HF  •  LID / GREEN KNOB = TPU FOR AMS  •  BLACK GASKETS = TPU 85A (EXTERNAL)"
+overview.MATERIAL_COLORS = {
+    1: (1.0, 1.0, 1.0, 1.0),
+    2: (0.83, 0.18, 0.18, 1.0),
+    3: (0.48, 0.24, 0.72, 1.0),
+    4: (1.0, 0.42, 0.05, 1.0),
+    5: (0.06, 0.06, 0.06, 1.0),
+    6: (0.10, 0.71, 0.36, 1.0),
+}
 
 
 def main() -> None:
