@@ -39,9 +39,37 @@ Print the matching new base and lid together; the previous lid is too long.
 Two **7 mm-wide, round-bottom slots**, 24 mm apart, accept cable jackets up to
 **6 mm diameter**. Remove the lid, plug in the cameras, and lay the jackets into
 the slots. The lid captures the cables, so connector heads do not need to pass
-through the shell. Integral internal ledges have paired 4 × 2.5 mm slots for
-small cable ties. Tie the jackets gently and leave a service loop at the
-adjustable camera. Each entry reserves a 24 mm straight internal lead.
+through the shell. Each cable has its own reusable **23 × 10 × 3 mm red PETG-HF
+clamp bar**, secured by two **M3 × 12 mm DIN 7991 flat-head screws** into heat-set inserts
+in the base. The holes are **3.4 mm clearance**, on **14 mm centers**, with
+**6.4 mm / 90° countersinks**. The two bars print flat together with four walls,
+100% infill and no supports.
+
+![Reusable cable clamps, with one bar lifted to show the inserts](docs/images/external_power_cable_clamps.png)
+
+Install **four short M3 heat-set inserts**, about **5 mm long**, in the base's
+**4.0 mm pilot × 7.0 mm deep** blind pockets with **4.8 mm entry flares**. Check
+the insert supplier's recommended pilot size before installing; adjust the
+configurable pilot if needed. Seat inserts flush with the support face. The
+illustrated brass inserts and screws are purchased-hardware references.
+
+The bars accommodate **4–6 mm cable jackets** independently. Their supports
+hold the cable 3 mm below its rim-entry center and farther inward than the old tie ledges, leaving a gentle
+bend up to the original rim slots. Flat screw heads remain below the existing
+lid; **socket-head screws do not fit this stack**. The specified [DIN 7991 M3 heads](https://s3.amazonaws.com/sbs.pod/CDS/CDS_DIN_7991_V1.pdf)
+are 5.7–6.0 mm across; larger heads require different countersinks. The 7 mm
+pocket depth reserves screw-tip clearance for length/head tolerances and
+light jacket compression across the supported diameter range. Tighten both sides evenly, only until the cable resists a gentle
+tug; do not flatten the jacket. Leave a service loop at the adjustable camera.
+Thinner cables need a suitable soft sleeve to reach the supported diameter.
+Actual cable stiffness, jacket grip and heat-set fit still need a bench check.
+
+To remove a cable, open the lid, unscrew its bar and lift the jacket out of the
+rim slot. No disposable ties are needed. **Reprint the base and both clamp bars**
+for this revision; the lid, camera mechanism, fan mounts and all other prints
+are unchanged. The case's outer dimensions and the rear cable openings are
+unchanged. Existing printed tie ledges do not have enough material for these
+insert pockets; this is not a drill-and-insert retrofit.
 
 Fan mounts use **32 mm screw spacing**, **3.4 mm through-holes**, and **36 mm
 air openings**. The fans mount inside and blow toward the cameras. Keep loose
@@ -69,7 +97,7 @@ The case dimensions and mechanical interfaces are unchanged.
 | Project filament | Printed parts | Material / color |
 | --- | --- | --- |
 | 1 | Base | White Bambu PETG HF |
-| 2 | Camera clamps, rotating cartridge and bearing caps | Red Bambu PETG HF |
+| 2 | Camera clamps, cable clamps, rotating cartridge and bearing caps | Red Bambu PETG HF |
 | 3 | Lid body | Purple Bambu TPU for AMS |
 | 4 | HockeyMON lettering and all symbols | Orange Bambu TPU for AMS |
 | 5 (external feed) | Both fan gaskets | Black TPU 85A, custom 0.4 mm profile |
@@ -121,19 +149,21 @@ MPLBACKEND=Agg make -C models3d hockeymon-small-camera-case-dim-pdf
 make -C models3d check-hockeymon-small-camera-case-dim-pdf-sync
 ```
 
-The complete **ten-plate 3MF** and **twelve matching STLs** are generated together.
+The complete **eleven-plate 3MF** and **fourteen matching STLs** are generated together.
 The lid body and artwork form one compound object on the same plate. The
-other hardware parts each have their own plate, and both gaskets share the last plate. All plates
+other hardware parts each have their own plate, the two cable clamps share a red PETG-HF plate,
+and both gaskets share the last plate. All plates
 use the P1S 256 × 256 mm bed and its excluded front-left corner. Purchased fans, cameras and drivetrain
 references are excluded. Use the 3MF to preserve the lid's material assignments;
 the separate artwork STL shares the lid STL's print coordinates.
 
-![All ten print plates](docs/images/external_power_print_plates.png)
+![All eleven print plates](docs/images/external_power_print_plates.png)
 
 The build validates manifold solids, the full installed mechanism and service
 paths, nut retention, fan envelopes, cable passage and print-bed fit. The
 external-power regression also checks drive datums, top-loading cable slots,
-open tie slots, solid lid capture and rejection of blocked or blind cable passages.
+insert pockets and blind floors, clamp/screw/driver clearances, removable bars,
+4–6 mm cable bends, solid lid capture and rejection of blocked or blind cable passages.
 The guide regression renders explicit, symmetric and automatic fan positions.
 
 The dimension guide is generated from the current source. Its feature catalog

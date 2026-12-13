@@ -29,9 +29,12 @@ def lid_inlays(directory):
 
 def print_plates(paths):
     gaskets = tuple(p.stem for p in paths if "fan_gasket_" in p.stem)
+    clamps = tuple(p.stem for p in paths if "rear_cable_clamp_" in p.stem)
     plates = [PrintPlate("Green TPU for AMS thumb knob" if p.stem.endswith("worm_knurled_thumb_knob")
                         else p.stem.removeprefix(PREFIX).replace("_", " "), ((p.stem,),))
-              for p in paths if p.stem not in gaskets]
+              for p in paths if p.stem not in (*gaskets, *clamps)]
+    if clamps:
+        plates.append(PrintPlate("Red PETG HF reusable cable clamps", (clamps,), 8))
     if gaskets:
         plates.append(PrintPlate("Black TPU 85A gaskets - external feed", (gaskets,), 12))
     return plates
@@ -51,6 +54,10 @@ def configure_print_project(project, flexible_parts=()):
             source = part.find("metadata[@key='source_file']").get("value")
             part.find("metadata[@key='extruder']").set(
                 "value", str(filament_slot(source, flexible_parts)))
+        if "rear_cable_clamp_" in shell:
+            for key, value in (("wall_loops", "4"), ("sparse_infill_density", "100%"),
+                               ("enable_support", "0")):
+                ET.SubElement(obj, "metadata", {"key": key, "value": value})
         if slot == 5:
             # Thin skins and one perimeter leave a compliant sparse core.
             # Clear thickness overrides so they cannot fill the 2 mm pad.

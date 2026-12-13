@@ -300,7 +300,14 @@ HOCKEYMON_SMALL_CAMERA_CASE_INLAY_STLS :=
 ifeq ($(HOCKEYMON_SMALL_LID_BRANDING),True)
 HOCKEYMON_SMALL_CAMERA_CASE_INLAY_STLS := $(HOCKEYMON_SMALL_CAMERA_CASE_DIR)/hockeymon_small_camera_case_lid_logo_inlay.stl
 endif
-HOCKEYMON_SMALL_CAMERA_CASE_STLS := $(HOCKEYMON_SMALL_CAMERA_CASE_INLAY_STLS) $(HOCKEYMON_SMALL_CAMERA_CASE_CORE_STLS) \
+HOCKEYMON_SMALL_REAR_CABLE_ENTRIES := $(shell $(PDF_PYTHON) -c "import ast; t=ast.parse(open('$(HOCKEYMON_SMALL_CAMERA_CASE_SOURCE)').read()); print(next(ast.literal_eval(n.value) for n in t.body if isinstance(n,ast.Assign) and any(isinstance(a,ast.Name) and a.id=='REAR_CABLE_ENTRIES_ENABLED' for a in n.targets)))")
+HOCKEYMON_SMALL_CAMERA_CASE_CABLE_STLS :=
+ifeq ($(HOCKEYMON_SMALL_FAN_MOUNT_MODE),rear_wall_pair)
+ifeq ($(HOCKEYMON_SMALL_REAR_CABLE_ENTRIES),True)
+HOCKEYMON_SMALL_CAMERA_CASE_CABLE_STLS := $(addprefix $(HOCKEYMON_SMALL_CAMERA_CASE_DIR)/,hockeymon_small_camera_case_rear_cable_clamp_1.stl hockeymon_small_camera_case_rear_cable_clamp_2.stl)
+endif
+endif
+HOCKEYMON_SMALL_CAMERA_CASE_STLS := $(HOCKEYMON_SMALL_CAMERA_CASE_CABLE_STLS) $(HOCKEYMON_SMALL_CAMERA_CASE_INLAY_STLS) $(HOCKEYMON_SMALL_CAMERA_CASE_CORE_STLS) \
 	$(HOCKEYMON_SMALL_CAMERA_CASE_ACTIVE_FAN_STLS) $(HOCKEYMON_SMALL_CAMERA_CASE_ACTIVE_BATTERY_STLS)
 HOCKEYMON_SMALL_CAMERA_CASE_PRINT_STLS := \
 	$(HOCKEYMON_SMALL_CAMERA_CASE_DIR)/hockeymon_small_camera_case_base.stl \
@@ -310,6 +317,7 @@ HOCKEYMON_SMALL_CAMERA_CASE_PRINT_STLS := \
 	$(filter-out $(HOCKEYMON_SMALL_CAMERA_CASE_DIR)/hockeymon_small_camera_case_base.stl \
 		$(HOCKEYMON_SMALL_CAMERA_CASE_DIR)/hockeymon_small_camera_case_lid.stl,\
 		$(HOCKEYMON_SMALL_CAMERA_CASE_CORE_STLS)) \
+	$(HOCKEYMON_SMALL_CAMERA_CASE_CABLE_STLS) \
 	$(filter %_fan_gasket_1.stl %_fan_gasket_2.stl,$(HOCKEYMON_SMALL_CAMERA_CASE_ACTIVE_FAN_STLS))
 HOCKEYMON_SMALL_CAMERA_CASE_3MF := $(HOCKEYMON_SMALL_CAMERA_CASE_DIR)/hockeymon_small_camera_case.3mf
 HOCKEYMON_SMALL_CAMERA_CASE_PLATE_RENDER := $(HOCKEYMON_SMALL_CAMERA_CASE_DIR)/docs/images/external_power_print_plates.png
@@ -337,7 +345,7 @@ HOCKEYMOM_CAM_CASE_ALL_STLS := $(sort \
 	$(HOCKEYMOM_CAM_CASE_ACOUSTIC_STLS) \
 	$(HOCKEYMOM_CAM_CASE_LID_FAN_STLS) \
 	$(HOCKEYMOM_CAM_CASE_OPTIONAL_STLS))
-HOCKEYMON_SMALL_CAMERA_CASE_ALL_STLS := $(subst hockeymom_cam_case,hockeymon_small_camera_case,$(subst $(HOCKEYMON_CAMERA_CASE_DIR),$(HOCKEYMON_SMALL_CAMERA_CASE_DIR),$(HOCKEYMOM_CAM_CASE_ALL_STLS)))
+HOCKEYMON_SMALL_CAMERA_CASE_ALL_STLS := $(addprefix $(HOCKEYMON_SMALL_CAMERA_CASE_DIR)/,hockeymon_small_camera_case_rear_cable_clamp_1.stl hockeymon_small_camera_case_rear_cable_clamp_2.stl) $(subst hockeymom_cam_case,hockeymon_small_camera_case,$(subst $(HOCKEYMON_CAMERA_CASE_DIR),$(HOCKEYMON_SMALL_CAMERA_CASE_DIR),$(HOCKEYMOM_CAM_CASE_ALL_STLS)))
 
 # Purge generated artifacts from before the hockeymom_cam_case rename so an
 # update cannot leave obsolete and current parts side by side.
@@ -660,7 +668,7 @@ $(HOCKEYMON_SMALL_CAMERA_CASE_STLS) $(HOCKEYMON_SMALL_CAMERA_CASE_3MF) &: $(HOCK
 hockeymon-small-camera-case: $(HOCKEYMON_SMALL_CAMERA_CASE_STLS) $(HOCKEYMON_SMALL_CAMERA_CASE_3MF)
 hockeymon-small-camera-case-plate-overview: $(HOCKEYMON_SMALL_CAMERA_CASE_PLATE_RENDER)
 
-HOCKEYMON_SMALL_EXTERNAL_POWER_RENDERS := $(addprefix $(HOCKEYMON_SMALL_CAMERA_CASE_DIR)/docs/images/,external_power_open.png external_power_rear.png external_power_bottom.png external_power_lid.png)
+HOCKEYMON_SMALL_EXTERNAL_POWER_RENDERS := $(addprefix $(HOCKEYMON_SMALL_CAMERA_CASE_DIR)/docs/images/,external_power_open.png external_power_rear.png external_power_bottom.png external_power_lid.png external_power_cable_clamps.png)
 .PHONY: hockeymon-small-camera-case-renderings
 hockeymon-small-camera-case-renderings: $(HOCKEYMON_SMALL_EXTERNAL_POWER_RENDERS) $(HOCKEYMON_SMALL_CAMERA_CASE_PLATE_RENDER)
 
