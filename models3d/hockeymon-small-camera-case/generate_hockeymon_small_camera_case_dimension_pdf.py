@@ -2032,17 +2032,83 @@ def _catalog_scene_manufacturing(ax, entry):
 
 def _catalog_scene_rear_cables(ax, entry):
     if entry.raw_name.startswith("REAR_CABLE_CLAMP_"):
-        ax.add_patch(Rectangle((55,12),100,24,facecolor="#f0b1ad",edgecolor=BLUE))
-        for x in (75,135):
-            ax.add_patch(Circle((x,24),6,facecolor=WHITE,edgecolor=BLUE))
-            ax.add_patch(Circle((x,24),9,fill=False,edgecolor=GRAY))
-        ax.plot((105,105),(3,44),color=ORANGE,lw=6)
-        return _catalog_scene(
-            "REMOVABLE CLAMP / M3 FLAT HEADS / INSERTS BELOW (NTS)",
-            h=(75,135,5,12), v=(12,36,170,155),
-            gap=((75,24),(81,24)), diameter=(75,24,6),
-            position=((55,12),(75,24)), preferred=None,
-        )
+        name = entry.raw_name.removeprefix("REAR_CABLE_CLAMP_")
+        # Give each parameter its physical datum. A top view cannot show bar
+        # thickness, blind-pocket depth or the overall flat-head screw length.
+        if name in ("THICKNESS", "INSERT_DEPTH", "SCREW_LENGTH"):
+            scale, x, seat = 2.0, 110.0, 20.0
+            bottom = seat+scale*C["REAR_CABLE_DIAMETER"]
+            top = bottom+scale*C["REAR_CABLE_CLAMP_THICKNESS"]
+            floor = seat-scale*C["REAR_CABLE_CLAMP_INSERT_DEPTH"]
+            tip = top-scale*C["REAR_CABLE_CLAMP_SCREW_LENGTH"]
+            bore = scale*C["REAR_CABLE_CLAMP_INSERT_DIAMETER"]/2
+            clearance = scale*C["REAR_CABLE_CLAMP_SCREW_CLEARANCE"]/2
+            head = scale*C["REAR_CABLE_CLAMP_HEAD_DIAMETER"]/2
+            ax.add_patch(Rectangle((60,2),100,seat-2,facecolor=LIGHT,edgecolor=BLUE))
+            ax.add_patch(Rectangle((x-bore,floor),2*bore,seat-floor,facecolor=WHITE,edgecolor=BLUE))
+            ax.add_patch(Rectangle((60,bottom),100,top-bottom,facecolor="#f0b1ad",edgecolor=BLUE))
+            ax.add_patch(Polygon(((x-clearance,bottom),(x+clearance,bottom),
+                (x+clearance,top-head+clearance),(x+head,top),
+                (x-head,top),(x-clearance,top-head+clearance)),facecolor=WHITE,edgecolor=BLUE))
+            ax.add_patch(Rectangle((x-3,tip),6,top-3-tip,facecolor="#b3b8bc",edgecolor=GRAY))
+            ax.add_patch(Polygon(((x-3,top-3),(x+3,top-3),(x+6,top),(x-6,top)),facecolor="#b3b8bc",edgecolor=GRAY))
+            y0,y1,edge = {"THICKNESS":(bottom,top,160),
+                          "INSERT_DEPTH":(floor,seat,x+bore),
+                          "SCREW_LENGTH":(tip,top,x+6)}[name]
+            return _catalog_scene("CLAMP / BLIND POCKET / SCREW SECTION (NTS)",
+                                  preferred="v", v=(y0,y1,180,edge))
+        if name in ("INSERT_DIAMETER", "INSERT_LEADIN"):
+            pilot, mouth = (C["REAR_CABLE_CLAMP_INSERT_DIAMETER"]*3,
+                            C["REAR_CABLE_CLAMP_INSERT_LEADIN"]*3)
+            ax.add_patch(Rectangle((70,4),80,36,facecolor=LIGHT,edgecolor=BLUE))
+            ax.add_patch(Circle((110,22),mouth,facecolor=WHITE,edgecolor=GRAY))
+            ax.add_patch(Circle((110,22),pilot,facecolor=WHITE,edgecolor=BLUE))
+            radius = pilot if name == "INSERT_DIAMETER" else mouth
+            return _catalog_scene("BASE INSERT POCKET / TOP VIEW (NTS)",
+                                  preferred="diameter", diameter=(110,22,radius))
+        if name in ("INSET", "DROP"):
+            wall, entry_z = 170.0, 30.0
+            clamp = wall-2*C["REAR_CABLE_CLAMP_INSET"]
+            cable_z = entry_z-2*C["REAR_CABLE_CLAMP_DROP"]
+            half = C["REAR_CABLE_CLAMP_DEPTH"]
+            ax.add_patch(Rectangle((wall,3),7,36,facecolor=LIGHT,edgecolor=BLUE))
+            ax.add_patch(Rectangle((clamp-half,cable_z+6),2*half,6,facecolor="#f0b1ad",edgecolor=BLUE))
+            ax.plot((clamp-half-6,clamp+half,wall-6,wall+10),
+                    (cable_z,cable_z,entry_z,entry_z),color=ORANGE,lw=3)
+            if name == "INSET":
+                return _catalog_scene("CLAMP SCREW AXIS TO OUTER WALL (NTS)",
+                                      preferred="h",h=(clamp,wall,6,cable_z))
+            ax.plot((clamp,wall),(cable_z,cable_z),color=GRAY,lw=0.6,ls="--")
+            return _catalog_scene("CABLE CENTER DROP AT CLAMP (NTS)",
+                                  preferred="v",v=(cable_z,entry_z,190,wall))
+        if name == "MIN_JACKET":
+            radius = C["REAR_CABLE_CLAMP_MIN_JACKET"]*1.5
+            ax.add_patch(Rectangle((70,4),80,20-radius,facecolor=LIGHT,edgecolor=BLUE))
+            ax.add_patch(Rectangle((70,24+radius),80,7,facecolor="#f0b1ad",edgecolor=BLUE))
+            ax.add_patch(Circle((110,24),radius,facecolor="#f6dcab",edgecolor=ORANGE))
+            return _catalog_scene("MINIMUM JACKET / CLAMP SECTION (NTS)",
+                                  preferred="diameter",diameter=(110,24,radius))
+        scale, center_x, center_y = 2.5, 110.0, 24.0
+        width = scale*C["REAR_CABLE_CLAMP_WIDTH"]
+        depth = scale*C["REAR_CABLE_CLAMP_DEPTH"]
+        pitch = scale*C["REAR_CABLE_CLAMP_SCREW_PITCH"]
+        x0,x1,y0,y1 = center_x-width/2,center_x+width/2,center_y-depth/2,center_y+depth/2
+        hole_x = center_x-pitch/2
+        bore = scale*C["REAR_CABLE_CLAMP_SCREW_CLEARANCE"]/2
+        head = scale*C["REAR_CABLE_CLAMP_HEAD_DIAMETER"]/2
+        ax.add_patch(Rectangle((x0,y0),width,depth,facecolor="#f0b1ad",edgecolor=BLUE))
+        for x in (hole_x,center_x+pitch/2):
+            ax.add_patch(Circle((x,center_y),head,fill=False,edgecolor=GRAY))
+            ax.add_patch(Circle((x,center_y),bore,facecolor=WHITE,edgecolor=BLUE))
+        if name == "WIDTH":
+            return _catalog_scene("BAR OUTER WIDTH / TOP VIEW (NTS)",preferred="h",h=(x0,x1,5,y0))
+        if name == "DEPTH":
+            return _catalog_scene("BAR DEPTH / TOP VIEW (NTS)",preferred="v",v=(y0,y1,155,x1))
+        if name == "SCREW_PITCH":
+            return _catalog_scene("HOLE CENTER SPACING / TOP VIEW (NTS)",preferred="h",h=(hole_x,center_x+pitch/2,5,center_y))
+        radius = {"SCREW_CLEARANCE":bore,"HEAD_DIAMETER":head}[name]
+        return _catalog_scene("CLEARANCE / COUNTERSINK TOP VIEW (NTS)",
+                              preferred="diameter",diameter=(hole_x,center_y,radius))
     ax.add_patch(Rectangle((30, 10), 165, 28, facecolor=LIGHT, edgecolor=BLUE))
     for x in (92, 125):
         ax.add_patch(Circle((x, 31), 5, facecolor=WHITE, edgecolor=ORANGE))

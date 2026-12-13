@@ -48,7 +48,7 @@ in the base. The holes are **3.4 mm clearance**, on **14 mm centers**, with
 ![Reusable cable clamps, with one bar lifted to show the inserts](docs/images/external_power_cable_clamps.png)
 
 Install **four short M3 heat-set inserts**, about **5 mm long**, in the base's
-**4.0 mm pilot × 6.0 mm deep** blind pockets with **4.8 mm entry flares**. Check
+**4.0 mm pilot × 7.0 mm deep** blind pockets with **4.8 mm entry flares**. Check
 the insert supplier's recommended pilot size before installing; adjust the
 configurable pilot if needed. Seat inserts flush with the support face. The
 illustrated brass inserts and screws are purchased-hardware references.
@@ -57,8 +57,9 @@ The bars accommodate **4–6 mm cable jackets** independently. Their supports
 hold the cable 3 mm below its rim-entry center and farther inward than the old tie ledges, leaving a gentle
 bend up to the original rim slots. Flat screw heads remain below the existing
 lid; **socket-head screws do not fit this stack**. The specified [DIN 7991 M3 heads](https://s3.amazonaws.com/sbs.pod/CDS/CDS_DIN_7991_V1.pdf)
-are 5.7–6.0 mm across; larger heads require different countersinks. The 6 mm
-pocket depth leaves clearance below the screw tip across the supported jacket range. Tighten both sides evenly, only until the cable resists a gentle
+are 5.7–6.0 mm across; larger heads require different countersinks. The 7 mm
+pocket depth reserves screw-tip clearance for length/head tolerances and
+light jacket compression across the supported diameter range. Tighten both sides evenly, only until the cable resists a gentle
 tug; do not flatten the jacket. Leave a service loop at the adjustable camera.
 Thinner cables need a suitable soft sleeve to reach the supported diameter.
 Actual cable stiffness, jacket grip and heat-set fit still need a bench check.

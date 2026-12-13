@@ -351,7 +351,7 @@ REAR_CABLE_CLAMP_SCREW_PITCH = 14.0
 REAR_CABLE_CLAMP_SCREW_CLEARANCE = 3.4
 REAR_CABLE_CLAMP_HEAD_DIAMETER = 6.4
 REAR_CABLE_CLAMP_INSERT_DIAMETER = 4.0
-REAR_CABLE_CLAMP_INSERT_DEPTH = 6.0
+REAR_CABLE_CLAMP_INSERT_DEPTH = 7.0
 REAR_CABLE_CLAMP_INSERT_LEADIN = 4.8
 REAR_CABLE_CLAMP_SCREW_LENGTH = 12.0
 REAR_CABLE_CLAMP_MIN_JACKET = 4.0
@@ -16910,12 +16910,15 @@ def validate_rear_cable_clamps(base, lid, footprint, clamps, obstacles=()):
                     bpy.data.objects.remove(cable, do_unlink=True)
                     bpy.data.objects.remove(bar, do_unlink=True)
                 top = record["ledge_top"]+diameter+REAR_CABLE_CLAMP_THICKNESS
-                # DIN 7991 M3 heads span 5.7-6.0 mm. Check the smallest head
-                # seated deepest in the 6.4 mm countersink, plus a flush head.
+                # DIN 7991 M3 heads span 5.7-6.0 mm and 12 mm lengths allow
+                # +/-0.35 mm. Reserve another 0.5 mm for jacket compression.
+                # The shank probe covers maximum penetration; the flush head
+                # probe below independently checks the highest hardware.
                 seated_top = top-(REAR_CABLE_CLAMP_HEAD_DIAMETER-5.7)/2
-                tip = seated_top-REAR_CABLE_CLAMP_SCREW_LENGTH
-                engagement = record["ledge_top"]-tip
-                if not 3 <= engagement <= REAR_CABLE_CLAMP_INSERT_DEPTH-0.5:
+                tip = seated_top-REAR_CABLE_CLAMP_SCREW_LENGTH-0.35-0.5
+                penetration = record["ledge_top"]-tip
+                minimum_engagement = record["ledge_top"]-(top-REAR_CABLE_CLAMP_SCREW_LENGTH+0.35)
+                if minimum_engagement < 2.5 or penetration > REAR_CABLE_CLAMP_INSERT_DEPTH-0.5:
                     raise RuntimeError("Rear cable clamp screw engagement/bottom clearance invalid")
                 for side in (-1, 1):
                     x, y = record["clamp_x"], record["y"]+side*REAR_CABLE_CLAMP_SCREW_PITCH/2
