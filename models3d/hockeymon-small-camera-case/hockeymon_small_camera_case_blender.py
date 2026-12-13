@@ -187,6 +187,8 @@ FAN_ACOUSTIC_CASSETTE_STL_NAME = "hockeymon_small_camera_case_fan_acoustic_troug
 FAN_ACOUSTIC_LID_STL_NAME = "hockeymon_small_camera_case_fan_acoustic_lid.stl"
 FAN_ACOUSTIC_BOOT_SEAL_1_STL_NAME = "hockeymon_small_camera_case_fan_acoustic_boot_seal_1.stl"
 FAN_ACOUSTIC_BOOT_SEAL_2_STL_NAME = "hockeymon_small_camera_case_fan_acoustic_boot_seal_2.stl"
+REAR_CABLE_CLAMP_1_STL_NAME = "hockeymon_small_camera_case_rear_cable_clamp_1.stl"
+REAR_CABLE_CLAMP_2_STL_NAME = "hockeymon_small_camera_case_rear_cable_clamp_2.stl"
 FAN_GASKET_1_STL_NAME = "hockeymon_small_camera_case_fan_gasket_1.stl"
 FAN_GASKET_2_STL_NAME = "hockeymon_small_camera_case_fan_gasket_2.stl"
 LID_FAN_FAIRING_STL_NAME = "hockeymon_small_camera_case_lid_fan_fairing.stl"
@@ -338,6 +340,21 @@ REAR_CABLE_DIAMETER = 6.0
 REAR_CABLE_RADIAL_CLEARANCE = 0.5
 REAR_CABLE_CENTER_SPACING = 24.0
 REAR_CABLE_STRAIGHT_RUN = 24.0
+# Reusable independent clamp bars. Lower the internal cable by 3 mm and use
+# flush flat-head screws so the unchanged lid clears the complete hardware.
+REAR_CABLE_CLAMP_INSET = 28.0
+REAR_CABLE_CLAMP_DROP = 3.0
+REAR_CABLE_CLAMP_WIDTH = 23.0
+REAR_CABLE_CLAMP_DEPTH = 10.0
+REAR_CABLE_CLAMP_THICKNESS = 3.0
+REAR_CABLE_CLAMP_SCREW_PITCH = 14.0
+REAR_CABLE_CLAMP_SCREW_CLEARANCE = 3.4
+REAR_CABLE_CLAMP_HEAD_DIAMETER = 6.4
+REAR_CABLE_CLAMP_INSERT_DIAMETER = 4.0
+REAR_CABLE_CLAMP_INSERT_DEPTH = 6.0
+REAR_CABLE_CLAMP_INSERT_LEADIN = 4.8
+REAR_CABLE_CLAMP_SCREW_LENGTH = 12.0
+REAR_CABLE_CLAMP_MIN_JACKET = 4.0
 # Trim only the empty tail, preserving the camera-side outline and mechanism.
 COMPACT_REAR_WALL_X = 40.0
 # Optional legacy flat internal battery bay, for lid-fan configurations.
@@ -4033,6 +4050,20 @@ def validate_config() -> None:
                 raise ValueError(f"{name} must be finite and positive")
         if REAR_HEIGHT_REDUCTION != 0 or fan_acoustic_attenuator_enabled():
             raise ValueError("Compact rear cable entries require a flat lid and direct rear fans")
+        for name, value in globals().items():
+            if name.startswith("REAR_CABLE_CLAMP_") and not name.endswith("STL_NAME"):
+                if not math.isfinite(value) or value <= 0:
+                    raise ValueError(f"{name} must be finite and positive")
+        if REAR_CABLE_CLAMP_MIN_JACKET > REAR_CABLE_DIAMETER:
+            raise ValueError("Minimum clamp jacket exceeds cable entry diameter")
+        if REAR_CABLE_CLAMP_WIDTH >= REAR_CABLE_CENTER_SPACING:
+            raise ValueError("Rear cable clamp bars need a gap between them")
+        if REAR_CABLE_CLAMP_WIDTH-REAR_CABLE_CLAMP_SCREW_PITCH < REAR_CABLE_CLAMP_INSERT_LEADIN+4:
+            raise ValueError("Rear cable insert seats need at least 2 mm side walls")
+        if REAR_CABLE_CLAMP_SCREW_PITCH < REAR_CABLE_DIAMETER+REAR_CABLE_CLAMP_HEAD_DIAMETER+1:
+            raise ValueError("Rear cable clamp screw heads are too close to the jacket")
+        if REAR_CABLE_CLAMP_THICKNESS <= (REAR_CABLE_CLAMP_HEAD_DIAMETER-REAR_CABLE_CLAMP_SCREW_CLEARANCE)/2+0.8:
+            raise ValueError("Rear cable clamp countersinks leave too little bar thickness")
         if REAR_CABLE_CENTER_SPACING < REAR_CABLE_DIAMETER + 14:
             raise ValueError("Rear cable entries need space for separate strain-relief anchors")
         lip_reach = (LID_LIP_CLEARANCE + LID_LIP_MESH_APPROXIMATION_ALLOWANCE
@@ -16722,7 +16753,7 @@ def add_rear_fan_mounts(base, footprint, post_keepouts=()):
 
 
 def rear_cable_entry_records(footprint):
-    """Resolve two cable-only rim slots and their internal tie-down ledges."""
+    """Resolve unchanged rim slots and the lowered internal clamp seats."""
     if not rear_cable_entries_enabled():
         return ()
     radius = REAR_CABLE_DIAMETER / 2.0 + REAR_CABLE_RADIAL_CLEARANCE
@@ -16731,12 +16762,13 @@ def rear_cable_entry_records(footprint):
         y = sign * REAR_CABLE_CENTER_SPACING / 2.0
         x = radial_surface_distance(0.0, y, footprint)
         z = local_base_seam_z(x, y) - radius
-        # Tie slots sit either side of the jacket; a 45-degree web supports
-        # the short inward ledge without a separate printed part.
-        ledge_top = z - radius - 0.25
+        clamp_x = x - REAR_CABLE_CLAMP_INSET
+        ledge_top = z - REAR_CABLE_CLAMP_DROP - REAR_CABLE_DIAMETER / 2.0
         records.append(dict(x=x, y=y, z=z, radius=radius,
                             x0=x-REAR_CABLE_STRAIGHT_RUN, x1=x+2.0,
-                            ledge_front=x-BODY_WALL_THICKNESS-10.0,
+                            clamp_x=clamp_x,
+                            clamp_z=ledge_top + REAR_CABLE_DIAMETER,
+                            ledge_front=clamp_x-REAR_CABLE_CLAMP_DEPTH/2.0-1.0,
                             ledge_back=x-1.0, ledge_top=ledge_top))
     return tuple(records)
 
@@ -16760,16 +16792,25 @@ def add_rear_cable_entries(base, lid, footprint):
     for index, record in enumerate(records, 1):
         x0, x1 = record["ledge_front"], record["ledge_back"]
         y, top = record["y"], record["ledge_top"]
-        half_width = record["radius"] + 5.0
-        profile = ((x0, top-3), (x1, top-3-(x1-x0)), (x1, top), (x0, top))
+        half_width = REAR_CABLE_CLAMP_WIDTH / 2.0
+        web = REAR_CABLE_CLAMP_INSERT_DEPTH + HEAT_INSERT_MIN_BOTTOM_WEB
+        profile = ((x0, top-web), (x1, top-web-(x1-x0)), (x1, top), (x0, top))
         vertices = [(x, yy, z) for yy in (y-half_width, y+half_width) for x,z in profile]
-        ledge = create_mesh_object(f"Rear_Cable_{index}_Tie_Ledge", vertices,
+        ledge = create_mesh_object(f"Rear_Cable_{index}_Clamp_Ledge", vertices,
                     ((3,2,1,0), (4,5,6,7), (0,1,5,4), (1,2,6,5), (2,3,7,6), (3,0,4,7)))
         boolean_union(base, ledge, f"Rear_Cable_{index}_Ledge")
-        for side in (-1,1):
-            tie_slot = add_beveled_box(f"Rear_Cable_{index}_Tie_Slot", (4.0,2.5,24.0),
-                (x0+4.0,y+side*(record["radius"]+1.5),top-10), bevel=0)
-            boolean_difference(base, [tie_slot], f"Rear_Cable_{index}_Tie_Clearance")
+        receiver = case_body_fastener_profile(
+            REAR_CABLE_CLAMP_INSERT_DIAMETER, REAR_CABLE_CLAMP_INSERT_DEPTH,
+            REAR_CABLE_CLAMP_INSERT_LEADIN, 0.6)
+        for side in (-1, 1):
+            yy = y + side * REAR_CABLE_CLAMP_SCREW_PITCH / 2.0
+            hole = add_cylinder_z("Cable_Clamp_Insert", receiver["hole_diameter"]/2,
+                                  top-receiver["hole_depth"], top+0.1, record["clamp_x"], yy)
+            lead = add_tapered_cylinder_z("Cable_Clamp_Insert_Lead",
+                receiver["hole_diameter"]/2, receiver["leadin_diameter"]/2,
+                top-max(receiver["leadin_depth"], 0.01), top+0.01, record["clamp_x"], yy)
+            boolean_difference(base, [hole], f"Rear_Cable_{index}_Insert_Seats")
+            boolean_difference(base, [lead], f"Rear_Cable_{index}_Insert_Lead")
         tool = rear_cable_slot_tool(record, f"Rear_Cable_{index}_Entry")
         boolean_difference(base, [tool], f"Rear_Cable_{index}_Base_Entry")
         # Remove only the descending lip, retaining the lid's roof over the
@@ -16780,6 +16821,135 @@ def add_rear_cable_entries(base, lid, footprint):
         apply_boolean(lip_tool, roof_limit, "INTERSECT", "Rear_Cable_Below_Seam")
         boolean_difference(lid, [lip_tool], f"Rear_Cable_{index}_Lid_Lip_Entry")
     return records
+
+
+def create_rear_cable_clamps(footprint):
+    clamps = []
+    for index, record in enumerate(rear_cable_entry_records(footprint), 1):
+        x, y, z = record["clamp_x"], record["y"], record["clamp_z"]
+        top = z + REAR_CABLE_CLAMP_THICKNESS
+        bar = add_beveled_box(f"Rear_Cable_Clamp_{index}",
+            (REAR_CABLE_CLAMP_DEPTH, REAR_CABLE_CLAMP_WIDTH, REAR_CABLE_CLAMP_THICKNESS),
+            (x, y, (z+top)/2), bevel=0.4)
+        for side in (-1, 1):
+            yy = y + side*REAR_CABLE_CLAMP_SCREW_PITCH/2
+            radius = REAR_CABLE_CLAMP_SCREW_CLEARANCE/2
+            head = REAR_CABLE_CLAMP_HEAD_DIAMETER/2
+            bore = add_cylinder_z("Clamp_M3_Clearance", radius, z-0.1, top+0.1, x, yy)
+            sink = add_tapered_cylinder_z("Clamp_M3_Flat_Head", radius, head+0.01,
+                                         top-(head-radius), top+0.01, x, yy)
+            boolean_difference(bar, [bore], "Clamp_Screw_Holes")
+            boolean_difference(bar, [sink], "Clamp_Screw_Countersinks")
+        assign_material(bar, "Rear_Cable_Clamp_Red_PETG_HF", CAMERA_BRACKET_COLOR)
+        bar["recommended_material"] = "Red Bambu PETG HF"
+        bar["hardware"] = "Two M3 x 12 flat-head screws; two short M3 heat-set inserts in base"
+        clamps.append(bar)
+    return clamps
+
+
+def rear_cable_clamped_path(record, diameter=None):
+    """Horizontal clamp segment, tangent bends and the unchanged wall entry."""
+    diameter = REAR_CABLE_DIAMETER if diameter is None else diameter
+    start = record["clamp_x"] + REAR_CABLE_CLAMP_DEPTH/2 + 0.5
+    end = record["x"] - BODY_WALL_THICKNESS - 1.0
+    lower = record["ledge_top"] + diameter/2
+    rise = record["z"] - lower
+    span = end-start
+    bend_radius = (span*span+rise*rise)/(4*rise)
+    angle = 2*math.atan2(rise, span)
+    points = [(record["ledge_front"]-3, record["y"], lower),
+              (start, record["y"], lower)]
+    for step in range(1, 17):
+        theta = angle*step/16
+        points.append((start+bend_radius*math.sin(theta), record["y"],
+                       lower+bend_radius*(1-math.cos(theta))))
+    mid_x, _, mid_z = points[-1]
+    for step in range(1, 17):
+        theta = angle*step/16
+        points.append((mid_x+bend_radius*(math.sin(angle)-math.sin(angle-theta)), record["y"],
+                       mid_z+bend_radius*(math.cos(angle-theta)-math.cos(angle))))
+    points.append((record["x1"], record["y"], record["z"]))
+    return points, bend_radius
+
+
+def validate_rear_cable_clamps(base, lid, footprint, clamps, obstacles=()):
+    """Check actual seats, screw access, cable bends and removable bars."""
+    records = rear_cable_entry_records(footprint)
+    if not records:
+        assert not clamps
+        return
+    if len(clamps) != len(records):
+        raise RuntimeError("Missing rear cable clamp")
+    fans = create_rear_fan_body_keepouts(footprint, force=True, preserve_contact_face=True)
+    fixed = (base, lid, *obstacles, *fans)
+    def clear(probe, parts, label):
+        for part in parts:
+            if part is not None and intersection_metrics(probe, part, label)[2] > 0.001:
+                raise RuntimeError(f"Rear cable clamp {label} blocked by {part.name}")
+    try:
+        for record, clamp in zip(records, clamps):
+            clear(clamp, fixed, "installed bar")
+            for lift in (1, 4, 8, 15, 25):
+                raised = duplicate_object(clamp, "Clamp_Removal_Probe")
+                raised.location.z += lift
+                try:
+                    clear(raised, (base, *obstacles, *fans), "bar removal")
+                finally:
+                    bpy.data.objects.remove(raised, do_unlink=True)
+            for diameter in (REAR_CABLE_CLAMP_MIN_JACKET, REAR_CABLE_DIAMETER):
+                path, bend_radius = rear_cable_clamped_path(record, diameter)
+                if bend_radius < 4*diameter:
+                    raise RuntimeError("Rear cable clamp needs a gentler cable bend")
+                cable = add_xz_polyline_tube("Clamped_Cable_Probe", path, diameter/2-0.025, 48)
+                bar = duplicate_object(clamp, "Clamp_Jacket_Size_Probe")
+                bar.location.z += diameter-REAR_CABLE_DIAMETER
+                try:
+                    clear(bar, fixed, "adjusted bar")
+                    clear(cable, (*fixed, bar), "jacket route")
+                finally:
+                    bpy.data.objects.remove(cable, do_unlink=True)
+                    bpy.data.objects.remove(bar, do_unlink=True)
+                top = record["ledge_top"]+diameter+REAR_CABLE_CLAMP_THICKNESS
+                # DIN 7991 M3 heads span 5.7-6.0 mm. Check the smallest head
+                # seated deepest in the 6.4 mm countersink, plus a flush head.
+                seated_top = top-(REAR_CABLE_CLAMP_HEAD_DIAMETER-5.7)/2
+                tip = seated_top-REAR_CABLE_CLAMP_SCREW_LENGTH
+                engagement = record["ledge_top"]-tip
+                if not 3 <= engagement <= REAR_CABLE_CLAMP_INSERT_DEPTH-0.5:
+                    raise RuntimeError("Rear cable clamp screw engagement/bottom clearance invalid")
+                for side in (-1, 1):
+                    x, y = record["clamp_x"], record["y"]+side*REAR_CABLE_CLAMP_SCREW_PITCH/2
+                    screw = add_cylinder_z("Clamp_M3_Shank_Probe", 1.5, tip, top-1.5, x, y)
+                    head = add_tapered_cylinder_z("Clamp_M3_Head_Probe", 1.5, 3, top-1.5, top, x, y)
+                    driver = add_cylinder_z("Clamp_Driver_Probe", 3.5, top+0.1, BASE_HEIGHT+25, x, y)
+                    try:
+                        if not case_body_uses_tpu():
+                            clear(screw, (*fixed, clamp), "screw")
+                        clear(head, fixed, "screw head")
+                        clear(driver, (base, *obstacles, *fans), "driver access")
+                    finally:
+                        for probe in (screw, head, driver):
+                            bpy.data.objects.remove(probe, do_unlink=True)
+            # Open insert mouths and real blind floors, independent of the cutters.
+            for side in (-1, 1):
+                x, y = record["clamp_x"], record["y"]+side*REAR_CABLE_CLAMP_SCREW_PITCH/2
+                seat = add_cylinder_z("Clamp_Insert_Seat_Probe",
+                    0.8 if case_body_uses_tpu() else REAR_CABLE_CLAMP_INSERT_DIAMETER/2-0.05,
+                    record["ledge_top"]-REAR_CABLE_CLAMP_INSERT_DEPTH+0.05, record["ledge_top"]+1, x,y)
+                floor = add_cylinder_z("Clamp_Insert_Floor_Probe", 1.8,
+                    record["ledge_top"]-REAR_CABLE_CLAMP_INSERT_DEPTH-0.5,
+                    record["ledge_top"]-REAR_CABLE_CLAMP_INSERT_DEPTH-0.05, x,y)
+                try:
+                    clear(seat, (base,), "insert opening")
+                    if intersection_metrics(floor,base,"clamp_insert_floor")[2] < 4.4:
+                        raise RuntimeError("Rear cable clamp insert pocket lacks a solid floor")
+                finally:
+                    bpy.data.objects.remove(seat, do_unlink=True)
+                    bpy.data.objects.remove(floor, do_unlink=True)
+    finally:
+        for fan in fans:
+            bpy.data.objects.remove(fan, do_unlink=True)
+    print("REAR_CABLE_CLAMPS PASS independent bars, 4-6mm jackets, M3 hardware, lid clearance, removal and driver access")
 
 
 def validate_rear_cable_entries(base, lid, footprint, obstacles=()):
@@ -40202,6 +40372,7 @@ def build_hockeymon_small_camera_case():
         if part is not None
     )
     add_rear_cable_entries(base, lid, footprint)
+    rear_cable_clamps = create_rear_cable_clamps(footprint)
     lid_logo_inlay = create_lid_branding(lid)
     validate_camera_bracket_containment(camera_brackets, footprint)
     assign_material(
@@ -40344,6 +40515,7 @@ def build_hockeymon_small_camera_case():
         camera_idler_cap,
         *worm_bearing_caps,
         *fan_gaskets,
+        *rear_cable_clamps,
         *acoustic_rigid_parts,
         *acoustic_boot_seals,
     ):
@@ -40443,6 +40615,7 @@ def build_hockeymon_small_camera_case():
         camera_idler_cap,
         *worm_bearing_caps,
         *fan_gaskets,
+        *rear_cable_clamps,
         *acoustic_rigid_parts,
         *acoustic_boot_seals,
     ):
@@ -40633,6 +40806,9 @@ def build_hockeymon_small_camera_case():
               camera_carrier, camera_worm, *worm_bearing_caps,
               *idler_stationary_hardware) if part is not None),
     )
+    validate_rear_cable_clamps(base, lid, footprint, rear_cable_clamps,
+        tuple(part for part in (*camera_brackets, *camera_mockups, camera_carrier,
+              camera_worm, *worm_bearing_caps, *idler_stationary_hardware) if part is not None))
     validate_fan_vibration_gaskets(fan_gaskets, footprint,
         (base, lid, *camera_mockups, *camera_brackets, camera_carrier,
          camera_worm, *worm_bearing_caps, *idler_stationary_hardware))
@@ -40753,6 +40929,8 @@ def build_hockeymon_small_camera_case():
                         acoustic_boot_seals[1],
                         print_axis_to_z=True,
                     )
+            for name, clamp in zip((REAR_CABLE_CLAMP_1_STL_NAME, REAR_CABLE_CLAMP_2_STL_NAME), rear_cable_clamps):
+                export_single_stl(directory / name, clamp)
             if len(fan_gaskets) == 2:
                 export_single_stl(
                     directory / FAN_GASKET_1_STL_NAME,
@@ -40854,6 +41032,7 @@ def build_hockeymon_small_camera_case():
                     ),
                     *worm_bearing_caps,
                     *fan_gaskets,
+                    *rear_cable_clamps,
                     *acoustic_rigid_parts,
                     *acoustic_boot_seals,
                 ],

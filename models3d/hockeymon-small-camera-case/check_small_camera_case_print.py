@@ -38,11 +38,17 @@ def main():
     assert profile["filament_density"] == ["1.28", "1.28", "1.26", "1.26", "1.18", "1.26"]
     assert "machine: P1S-0.4" in profile["machine_start_gcode"]
     assert len(profile["flush_volumes_matrix"]) == 36
+    clamp_ids = set()
     gasket_ids = set()
     for obj in settings.findall("object"):
         shell = obj.find("part/metadata[@key='source_file']").get("value")
         if "worm_knurled_thumb_knob" in shell:
             assert obj.find("metadata[@key='extruder']").get("value") == "6"
+        if "rear_cable_clamp_" in shell:
+            clamp_ids.add(obj.get("id"))
+            for key,value in (("extruder","2"), ("wall_loops","4"),
+                              ("sparse_infill_density","100%"), ("enable_support","0")):
+                assert obj.find(f"metadata[@key='{key}']").get("value") == value
         if "fan_gasket_" in shell:
             gasket_ids.add(obj.get("id"))
             assert obj.find("metadata[@key='extruder']").get("value") == "5"
@@ -59,6 +65,12 @@ def main():
             # internals use red PETG-HF, with the thumb knob in green TPU for AMS.
             flexible = any(word in source for word in ("boot_seal", "lid_fan"))
             assert slot == filament_slot(source) or (flexible and slot == 3), source
+    if clamp_ids:
+        assert len(clamp_ids) == 2
+        matching = [plate for plate in settings.findall("plate") if {
+            instance.find("metadata[@key='object_id']").get("value")
+            for instance in plate.findall("model_instance")} == clamp_ids]
+        assert len(matching) == 1, "Both reusable clamps must share a red PETG plate"
     if gasket_ids:
         assert len(gasket_ids) == 2
         matching_plates = [plate for plate in settings.findall("plate") if {

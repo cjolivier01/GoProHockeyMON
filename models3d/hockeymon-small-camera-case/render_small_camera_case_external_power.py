@@ -31,6 +31,31 @@ def main():
         # fan component is added to the print project.
         for part in (fan,hub):
             m["assign_material"](part,"Purchased_Fan_Gray",(0.15,0.17,0.19,1))
+    # Purchased fasteners and short cable routes are assembly references only.
+    # The print exporter ran before these objects were created.
+    clamp_screws = []
+    for index, record in enumerate(m["rear_cable_entry_records"](footprint), 1):
+        path, _ = m["rear_cable_clamped_path"](record)
+        cable = m["add_xz_polyline_tube"](f"USB_Cable_{index}_Reference_Not_For_Print",path,3,48)
+        m["assign_material"](cable,"Cable_Black",(0.025,0.03,0.035,1))
+        cable["reference_only"] = True
+        top = record["clamp_z"]+m["REAR_CABLE_CLAMP_THICKNESS"]
+        screws = []
+        for side in (-1,1):
+            x,y = record["clamp_x"],record["y"]+side*m["REAR_CABLE_CLAMP_SCREW_PITCH"]/2
+            insert = m["add_cylinder_z"](f"Clamp_{index}_M3_Insert_Reference_Not_For_Print",
+                2.3,record["ledge_top"]-5,record["ledge_top"],x,y)
+            hole = m["add_cylinder_z"]("Insert_Thread_Reference",1.5,record["ledge_top"]-5.1,record["ledge_top"]+0.1,x,y)
+            m["boolean_difference"](insert,[hole])
+            m["assign_material"](insert,"Brass_Insert",(0.75,0.48,0.12,1))
+            insert["reference_only"] = True
+            shank = m["add_cylinder_z"](f"Clamp_{index}_M3_Screw_Reference_Not_For_Print",1.5,top-12,top-1.5,x,y)
+            head = m["add_tapered_cylinder_z"](f"Clamp_{index}_M3_Head_Reference_Not_For_Print",1.5,3,top-1.5,top,x,y)
+            for obj in (shank,head):
+                m["assign_material"](obj,"Clamp_Screw_Steel",(0.26,0.29,0.32,1))
+                obj["reference_only"] = True
+                screws.append(obj)
+        clamp_screws.append(screws)
     scene = bpy.context.scene
     scene.render.engine = "BLENDER_WORKBENCH"
     scene.display.shading.light = "STUDIO"
@@ -77,7 +102,31 @@ def main():
         camera.data.ortho_scale = 1.12*max(max(xs)-min(xs),(max(ys)-min(ys))*4/3)
         scene.render.filepath = str(output / f"external_power_{label}.png")
         bpy.ops.render.render(write_still=True)
+    # Explode one clamp to show the insert pockets; restore before saving.
+    lid.hide_render = True
+    for obj in scene.objects:
+        if "inlay_depth_mm" in obj:
+            obj.hide_render = True
+    lifted = [bpy.data.objects.get("Rear_Cable_Clamp_2"), *clamp_screws[1]] if clamp_screws else []
+    for obj in lifted:
+        obj.location.z += 12
+    target = Vector((22,0,64))
+    camera.location = target+Vector((-95,-70,135))
+    camera.rotation_euler = (target-camera.location).to_track_quat("-Z","Y").to_euler()
+    camera.data.ortho_scale = 90
+    scene.render.filepath = str(output / "external_power_cable_clamps.png")
+    bpy.ops.render.render(write_still=True)
+    for obj in lifted:
+        obj.location.z -= 12
     lid.hide_render = False
+    for obj in scene.objects:
+        if "inlay_depth_mm" in obj:
+            obj.hide_render = False
+    # Save the closed overview camera rather than the assembly-detail crop.
+    target = Vector((-35,0,30))
+    camera.location = target+Vector((480,-280,230))
+    camera.rotation_euler = (target-camera.location).to_track_quat("-Z","Y").to_euler()
+    camera.data.ortho_scale = 320
     bpy.ops.wm.save_as_mainfile(filepath=str(HERE / "hockeymon_small_camera_case.blend"))
 
 

@@ -249,7 +249,7 @@ FEATURE_RULES = (
     FeatureRule(
         "rear_cables",
         "External power and compact rear wall",
-        "Two lid-captured cable entries, jacket clearance and rear enclosure cutoff.",
+        "Two lid-captured entries, reusable screw clamps, jacket clearance and rear enclosure cutoff.",
         (r"^REAR_CABLE_", r"^COMPACT_REAR_WALL_"),
     ),
     FeatureRule(
@@ -2031,6 +2031,18 @@ def _catalog_scene_manufacturing(ax, entry):
 
 
 def _catalog_scene_rear_cables(ax, entry):
+    if entry.raw_name.startswith("REAR_CABLE_CLAMP_"):
+        ax.add_patch(Rectangle((55,12),100,24,facecolor="#f0b1ad",edgecolor=BLUE))
+        for x in (75,135):
+            ax.add_patch(Circle((x,24),6,facecolor=WHITE,edgecolor=BLUE))
+            ax.add_patch(Circle((x,24),9,fill=False,edgecolor=GRAY))
+        ax.plot((105,105),(3,44),color=ORANGE,lw=6)
+        return _catalog_scene(
+            "REMOVABLE CLAMP / M3 FLAT HEADS / INSERTS BELOW (NTS)",
+            h=(75,135,5,12), v=(12,36,170,155),
+            gap=((75,24),(81,24)), diameter=(75,24,6),
+            position=((55,12),(75,24)), preferred=None,
+        )
     ax.add_patch(Rectangle((30, 10), 165, 28, facecolor=LIGHT, edgecolor=BLUE))
     for x in (92, 125):
         ax.add_patch(Circle((x, 31), 5, facecolor=WHITE, edgecolor=ORANGE))
@@ -2518,20 +2530,23 @@ def page_external_power(pdf):
                             C["REAR_FAN_AIR_OPENING_DIAMETER"]/2,facecolor=WHITE,edgecolor=GREEN))
     dim_h(ax,-spacing/2,spacing/2,height+16,height,"REAR_CABLE_CENTER_SPACING",ORANGE)
     setup(ax,-100,100,-12,height+30)
-    ax2 = panel(fig,[0.65,0.43,0.285,0.43],"CABLE TIE LEDGE","SECTION, NTS")
+    ax2 = panel(fig,[0.65,0.43,0.285,0.43],"REUSABLE M3 CLAMP","SECTION, NTS")
     ax2.add_patch(Rectangle((30,0),C["BODY_WALL_THICKNESS"],height,facecolor=LIGHT,edgecolor=BLUE))
     ax2.add_patch(Rectangle((-8,height),43,C["LID_THICKNESS"],facecolor="#e8def0",edgecolor=PURPLE))
-    ax2.plot((0,48),(height-radius,height-radius),color=ORANGE,lw=5)
-    ax2.add_patch(Polygon(((17,height-10),(30,height-23),(30,height-8),(17,height-8)),
+    low = height-radius-C["REAR_CABLE_CLAMP_DROP"]
+    ax2.plot((0,8,30,48),(low,low,height-radius,height-radius),color=ORANGE,lw=5)
+    ax2.add_patch(Polygon(((0,low-11),(30,low-41),(30,low-3),(0,low-3)),
                            facecolor=LIGHT,edgecolor=BLUE))
-    ax2.text(4,height-28,"Cable tie through\ntwo internal slots",fontsize=7,color=BLUE)
+    ax2.add_patch(Rectangle((0,low+3),10,C["REAR_CABLE_CLAMP_THICKNESS"],facecolor="#e74b4b",edgecolor=BLUE))
+    ax2.plot((5,5),(low+6,low-6),color=GRAY,lw=2,ls="--")
+    ax2.text(-6,height-30,"One bar per cable\n2 x M3 flat heads\nHeat-set inserts",fontsize=7,color=BLUE)
     ax2.text(36,20,"OUTSIDE",fontsize=6,rotation=90,color=GRAY)
     setup(ax2,-12,55,0,height+18)
     note_box(fig,[0.065,0.16,0.42,0.20],"POWER AND SERVICE",[
         "Battery is external; no battery cradle or retaining bar is printed.",
         f"Two jacket entries: {2*radius:g} mm wide for cables up to {C['REAR_CABLE_DIAMETER']:g} mm diameter.",
-        f"Centers {spacing:g} mm apart; internal straight lead allowance {C['REAR_CABLE_STRAIGHT_RUN']:g} mm.",
-        "Open lid, connect cameras, lay jackets in the slots and secure with cable ties.",
+        f"Centers {spacing:g} mm apart; clamps {C['REAR_CABLE_CLAMP_INSET']:g} mm inward of the outer wall.",
+        "Open lid; seat 4-6 mm jackets and gently tighten separate M3 clamp bars.",
         "Leave a service loop for the adjustable camera; keep leads clear of fans and gears.",
         "Fan wiring and any splitters need a hardware-specific fit check; no third cable entry is modeled.",
     ],ORANGE)

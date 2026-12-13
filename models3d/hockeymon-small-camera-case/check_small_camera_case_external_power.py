@@ -39,8 +39,9 @@ m["add_rear_fan_mounts"](base, footprint)
 blind_base = m["duplicate_object"](base, "Blind_Entry_Base")
 blind_lid = m["duplicate_object"](lid, "Blind_Entry_Lid")
 records = m["add_rear_cable_entries"](base, lid, footprint)
+clamps = m["create_rear_cable_clamps"](footprint)
 assert len(records) == 2
-for part in (base, lid):
+for part in (base, lid, *clamps):
     m["triangulate_mesh"](part)
     m["validate_object"](part)
 m["validate_rear_cable_entries"](base, lid, footprint)
@@ -55,12 +56,18 @@ for record in records:
         (record["x"]-1.5, record["y"], m["BASE_HEIGHT"]+1), bevel=0)
     assert m["intersection_metrics"](lid, roof, "retained_roof")[2] > 0.99
     bpy.data.objects.remove(roof, do_unlink=True)
-    for side in (-1, 1):
-        slot = m["add_beveled_box"]("Tie_Loading", (3.5, 2, 22),
-            (record["ledge_front"]+4, record["y"]+side*(record["radius"]+1.5),
-             record["ledge_top"]-10), bevel=0)
-        assert m["intersection_metrics"](base, slot, "tie_threading")[2] < 0.001
-        bpy.data.objects.remove(slot, do_unlink=True)
+m["validate_rear_cable_clamps"](base, lid, footprint, clamps)
+# A blocked driver corridor must be rejected, even when cable passages remain open.
+record = records[0]
+block = m["add_beveled_box"]("Blocked_Clamp_Driver", (8,8,3),
+    (record["clamp_x"],record["y"]-m["REAR_CABLE_CLAMP_SCREW_PITCH"]/2,78),bevel=0)
+try:
+    m["validate_rear_cable_clamps"](base,lid,footprint,clamps,(block,))
+except RuntimeError as error:
+    assert "driver access" in str(error) or "bar removal" in str(error), str(error)
+else:
+    raise AssertionError("Blocked clamp service access accepted")
+bpy.data.objects.remove(block,do_unlink=True)
 
 # Prove a later feature obstructing either channel is rejected.
 for record in records:
@@ -89,4 +96,4 @@ except RuntimeError as error:
     assert "blocked by" in str(error), str(error)
 else:
     raise AssertionError("Blind cable recess accepted as a through passage")
-print("EXTERNAL_POWER_REGRESSION PASS drive datums, two cable entries, drop-in loading, tie slots, lid capture, blocked-channel and blind-recess rejection")
+print("EXTERNAL_POWER_REGRESSION PASS drive datums, two cable entries, drop-in loading, reusable clamp hardware/service access, lid capture, blocked-channel and blind-recess rejection")
