@@ -2071,7 +2071,7 @@ def _catalog_scene_rear_cables(ax, entry):
             clamp = wall-2*C["REAR_CABLE_CLAMP_INSET"]
             cable_z = entry_z-2*C["REAR_CABLE_CLAMP_DROP"]
             half = C["REAR_CABLE_CLAMP_DEPTH"]
-            ax.add_patch(Rectangle((wall,3),7,36,facecolor=LIGHT,edgecolor=BLUE))
+            ax.add_patch(Rectangle((wall-7,3),7,36,facecolor=LIGHT,edgecolor=BLUE))
             ax.add_patch(Rectangle((clamp-half,cable_z+6),2*half,6,facecolor="#f0b1ad",edgecolor=BLUE))
             ax.plot((clamp-half-6,clamp+half,wall-6,wall+10),
                     (cable_z,cable_z,entry_z,entry_z),color=ORANGE,lw=3)
