@@ -34,6 +34,28 @@ Print the matching new base and lid together; the previous lid is too long.
 
 ![Retained bottom mounting seat](docs/images/external_power_bottom.png)
 
+## Two-screw lid retention
+
+The lid uses **two outer M3 screws**, the existing hidden front anchor and the
+perimeter locating lip. The retained post centers are **X=1 mm, Y=±95 mm**,
+190 mm apart, matching the outer pair from the four-screw lid. Removing the
+inner pair clears the space directly in front of the rear fans without changing
+the **166.72 × 231.00 × 74.65 mm** body envelope or bottom mount location.
+
+Both posts sit beside the **40 mm fans and 42 mm gaskets**, with 18.75 mm from
+the post surface to the gasket's outer side. Any lid post that overlaps a fan/
+gasket footprint must be at least **50 mm from the inner rear wall to the nearest
+post surface**. The solver reserves the larger fan/gasket width plus 1 mm on
+each side and enforces that rule for both automatic and manual placement.
+The rule applies to lid posts; it does not reserve space for thicker fans among
+the cameras and other internal hardware.
+
+Engage the front anchor, lower the lid into its lip and tighten the two screws.
+The anchor and wide screw spacing make two screws a reasonable retention layout;
+actual TPU rear-edge/corner flex still needs a print check. Reprint the base to
+remove the old inner posts and the lid to close their unused holes. The other
+parts, including the cable clamps and pinion post, are unchanged.
+
 ## Pinion-gear post
 
 The print project includes `hockeymon_small_camera_case_pinion_gear_post.stl`:
@@ -185,6 +207,8 @@ insert pockets and blind floors, clamp/screw/driver clearances, removable bars,
 The guide regression renders explicit, symmetric and automatic fan positions.
 The post regression compares its delivered STL with the original camera case's
 shaft/collar mesh and checks the collar-down print orientation.
+The lid regression checks the two bores, closed former holes, unchanged envelope
+and rejection of manual/automatic posts inside the 50 mm fan reservation.
 
 The dimension guide is generated from the current source. Its feature catalog
 also documents optional legacy configurations. To use an internal battery

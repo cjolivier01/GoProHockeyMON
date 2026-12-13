@@ -2849,10 +2849,13 @@ def page_lid(pdf):
     lid_mode=str(val("LID_MATERIAL_MODE","TPU"))
     fig=new_sheet(5,"LID, HIDDEN FRONT ANCHOR & M3 HARDWARE",
                   f"base={case_mode}, lid={lid_mode}: TPU lid is the normal fan-damping configuration")
-    ax=panel(fig,[0.065,0.43,0.46,0.44],"FOUR-POINT RETENTION","TOP")
-    body_depth=float(val("BODY_DEPTH",233.661)); body_width=float(val("BODY_WIDTH",180.0))
+    ax=panel(fig,[0.065,0.43,0.46,0.44],"SCREWS + HIDDEN FRONT ANCHOR","SCHEMATIC / TARGETS")
+    body_depth=float(val("BODY_WIDTH",160.0)); body_width=float(val("BODY_DEPTH",233.661))
     rear_scale=float(val("REAR_WIDTH_TAPER_SCALE",0.75)); taper_start=float(val("REAR_WIDTH_TAPER_START_FRACTION",0.55))
     outline=soft_triangle(body_depth,body_width,rear_scale,taper_start)
+    compact=str(val("FAN_MOUNT_MODE","")) == "rear_wall_pair" and bool(val("REAR_CABLE_ENTRIES_ENABLED",False))
+    shift=float(val("COMPACT_REAR_WALL_X",40.0))-body_depth/2 if compact else 0.0
+    outline=[(x+shift,y) for x,y in outline]
     ax.add_patch(Polygon(outline,closed=True,facecolor="#edf4f7",edgecolor=BLUE,lw=1.3))
     post_d=float(val("FASTENER_POST_DIAMETER",10.5))
     placement=str(val("FASTENER_POST_PLACEMENT","auto"))
@@ -2861,21 +2864,29 @@ def page_lid(pdf):
         if placement == "manual"
         else "FASTENER_POST_TARGETS_XY"
     )
-    fallback_points=((55.0,-55.0),(55.0,55.0),(-5.0,-95.0),(-5.0,95.0))
+    fallback_points=((-5.0,-95.0),(-5.0,95.0))
     points=tuple(tuple(point) for point in val(position_variable,fallback_points))
+    if compact:
+        rear=float(val("COMPACT_REAR_WALL_X",40.0))-float(val("BODY_WALL_THICKNESS",3.2))
+        clearance=float(val("REAR_FAN_LID_POST_CLEARANCE_DEPTH",50.0))
+        half=max(float(val("REAR_FAN_FRAME_SIZE",40.0)),float(val("FAN_GASKET_OUTER_SIZE",42.0)))/2+float(val("REAR_FAN_BODY_CLEARANCE",1.0))
+        for y in configured_rear_fan_centers():
+            ax.add_patch(Rectangle((rear-clearance,y-half),clearance,2*half,
+                                  facecolor="#dcebdd",edgecolor=GREEN,lw=0.8,ls="--",alpha=0.7))
+        dim_h(ax,rear-clearance,rear,0,28,"REAR_FAN_LID_POST_CLEARANCE_DEPTH",GREEN)
     for index,(x,y) in enumerate(points,1):
         ax.add_patch(Circle((x,y),post_d/2,facecolor=WHITE,edgecolor=PURPLE,lw=1.3,
                             ls="--" if placement == "auto" else "-"))
         ax.add_patch(Circle((x,y),1.7,facecolor=PURPLE,edgecolor="none"))
         ax.text(x+5,y+5,str(index),color=PURPLE,fontsize=7,weight="bold")
-    centerline(ax,(-body_depth/2-10,0),(body_depth/2+10,0)); centerline(ax,(0,-body_width/2-12),(0,body_width/2+12))
-    leader(ax,points[0],(-body_depth*0.46,-body_width*0.43),
+    centerline(ax,(-body_depth/2+shift-10,0),(body_depth/2+shift+10,0))
+    leader(ax,points[0],(shift-body_depth*0.46,-body_width*0.43),
            f"{position_variable}\n{'auto-solver starting targets' if placement == 'auto' else 'manual post centers'}",PURPLE)
-    leader(ax,points[1],(body_depth*0.46,body_width*0.43),
+    leader(ax,points[1],(shift+body_depth*0.46,body_width*0.43),
            "FASTENER_POST_DIAMETER",PURPLE,"right")
-    leader(ax,(0,0),(body_depth*0.46,-body_width*0.10),
+    leader(ax,(shift,0),(shift-body_depth*0.46,-body_width*0.10),
            "FASTENER_POST_PLACEMENT",BLUE,"right")
-    setup(ax,-body_depth/2-20,body_depth/2+20,-body_width/2-20,body_width/2+20)
+    setup(ax,shift-body_depth/2-20,shift+body_depth/2+20,-body_width/2-20,body_width/2+20)
 
     receiver_title=(
         "RIGID: SOCKET-HEAD + HEAT INSERT"
@@ -2934,7 +2945,7 @@ def page_lid(pdf):
     note_box(fig,[0.585,0.135,0.35,0.235],"ASSEMBLY / STRENGTH",
              ["1. Hold the lid rear edge raised.",
               "2. Slide the broad front tongue into the hidden receiver.",
-              "3. Lower the rear onto the four screw posts.",
+              f"3. Lower the rear onto the {len(points)} screw posts.",
               f"Base receiver: CASE_BODY_MATERIAL_MODE = {case_mode}",
               f"Lid / tongue: LID_MATERIAL_MODE = {lid_mode}",
               f"Active root: {root_name}",
