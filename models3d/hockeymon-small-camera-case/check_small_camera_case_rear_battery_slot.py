@@ -183,12 +183,17 @@ def check_mesh(mode, material="RIGID"):
     expect_error(RuntimeError,validate,"screw path is obstructed")
     for obj in (base,lid,bracket):
         model["validate_print_bed_fit"]([obj])
-    oversize = box("Too_Large_To_Print",((0,255.1),(0,12),(0,4)))
+    oversize = box("Too_Large_To_Print",((0,256.1),(0,12),(0,4)))
     transform = oversize.matrix_world.copy()
     expect_error(ValueError,lambda: model["export_single_stl"](
-        Path("/tmp/oversize-battery-regression.stl"),oversize,print_face_down=True),"exceeds 250")
+        Path("/tmp/oversize-battery-regression.stl"),oversize,print_face_down=True),"exceeds 256")
     assert oversize.matrix_world == transform, "Failed export changed assembly pose"
-    # The long axis may exceed 250 mm only along the 255 mm bed direction.
+    # The default P1S accepts both axes up to 256 mm. Also retain coverage of
+    # in-plane rotation when the user explicitly selects a rectangular bed.
+    p1s_part = box("P1S_Print_Bed",((0,255.5),(0,255.5),(0,4)))
+    model["validate_print_bed_fit"]([p1s_part])
+    bpy.data.objects.remove(p1s_part,do_unlink=True)
+    model["PRINT_BED_WIDTH_MM"], model["PRINT_BED_DEPTH_MM"] = 250.0, 255.0
     from print_3mf import stl_payload
     with tempfile.TemporaryDirectory() as temporary:
         for x,y in ((249,254),(254,249)):
@@ -204,10 +209,11 @@ def check_mesh(mode, material="RIGID"):
         too_square = box("Both_Axes_Too_Wide",((0,251),(0,251),(0,4)))
         expect_error(ValueError,lambda: model["export_single_stl"](
             Path(temporary)/"square.stl",too_square),"exceeds 250 x 255")
+    model["PRINT_BED_WIDTH_MM"], model["PRINT_BED_DEPTH_MM"] = 256.0, 256.0
 
 
 check_configuration()
 check_mesh("lid_single")
 check_mesh("lid_pair")
 check_mesh("lid_single", "TPU")
-print("REAR_BATTERY_REGRESSION PASS flat pack, two-screw bracket, loading, USB, cable, cooling, rigid/TPU posts, single/pair fans, 250 x 255 mm exports")
+print("REAR_BATTERY_REGRESSION PASS flat pack, two-screw bracket, loading, USB, cable, cooling, rigid/TPU posts, single/pair fans, P1S and rectangular-bed exports")

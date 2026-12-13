@@ -57,6 +57,54 @@ cameras across the rated yaw range. These are geometric airflow checks,
 not measured flow or temperature results. Qualify sustained recording
 temperatures and fan noise with the actual cameras, fans and cable routing.
 
+## Lid artwork and materials
+
+The closed lid carries the same **HockeyMON lettering, crossed hockey sticks,
+puck and four blocks** as the sports-camera lid. The **0.8 mm flush orange
+inlay** faces the camera openings and prints together with the purple lid.
+The case dimensions and mechanical interfaces are unchanged.
+
+![Purple lid with orange HockeyMON artwork](docs/images/external_power_lid.png)
+
+| Project filament | Printed parts | Material / color |
+| --- | --- | --- |
+| 1 | Base | White Bambu PETG HF |
+| 2 | Camera clamps, rotating cartridge, bearing caps and drive knob | Red Bambu PETG HF |
+| 3 | Lid body | Purple Bambu TPU for AMS |
+| 4 | HockeyMON lettering and all symbols | Orange Bambu TPU for AMS |
+| 5 (external feed) | Both fan gaskets | Black TPU 85A, custom 0.4 mm profile |
+
+The project embeds the **Bambu Lab P1S 0.4 nozzle** machine settings and
+**0.20 mm Standard** process. Its PETG-HF and TPU-for-AMS settings come from
+[Bambu Studio's bundled BBL profiles](https://github.com/bambulab/BambuStudio/tree/master/resources/profiles/BBL); the P1S-compatible TPU preset is named
+`Bambu TPU for AMS @BBL X1C`. The checked-in settings snapshot includes
+standard-flow temperatures, speeds, cooling and start/end G-code, rather
+than only preset names. Match project filaments 1–4 to the actual AMS spools.
+Filament 5 is for external feed when printing the gasket plate. Physical
+color-transition quality, lid fit and noise reduction still need a print.
+
+Legacy lid-fan or sloped-lid configurations omit the artwork. Optional
+flexible boot seals and TPU fan covers retain purple TPU for AMS.
+
+## Internal fan gaskets
+
+Two **42 × 42 × 2 mm black TPU 85A gaskets** fit between the base's internal
+fan pads and the **10 mm fans**. The mounting stack extends **12 mm inward**
+from each existing pad. The case's width, depth and height are unchanged.
+Each flat gasket keeps the **36 mm airway**, **32 mm screw spacing** and
+**3.4 mm screw-clearance holes**. Allow an additional 2 mm of screw grip length
+and tighten only enough to seat the gasket; screw clamping can transmit noise.
+
+Both gaskets share a dedicated plate with **2% gyroid sparse infill**, one wall,
+and two top/bottom layers at 0.20 mm. The skin-thickness overrides are zero so
+the slicer leaves the requested sparse core inside the 2 mm thickness; the
+skins and perimeter still contribute more material than the 2% core setting.
+
+Use external feed for this soft TPU. The **custom P1S 0.4 mm profile** derives
+from Bambu's TPU 85A settings (225 °C, 2.2 mm³/s maximum flow). Bambu's supplied
+TPU 85A preset lists 0.6/0.8 mm nozzles, so this 0.4 mm adaptation needs print
+calibration. It is separate from the lid's TPU-for-AMS material.
+
 ## Build and validation
 
 Run from the repository root:
@@ -69,13 +117,14 @@ MPLBACKEND=Agg make -C models3d hockeymon-small-camera-case-dim-pdf
 make -C models3d check-hockeymon-small-camera-case-dim-pdf-sync
 ```
 
-The complete **nine-part 3MF** and matching STLs are generated together. The
-3MF puts each printable part on its own 250 × 255 mm plate in print orientation.
-Purchased fans, cameras and drivetrain references are excluded. Select your
-actual printer and material profiles before slicing. The default base is rigid
-and the lid is TPU; separate part/material settings remain configurable.
+The complete **ten-plate 3MF** and **twelve matching STLs** are generated together.
+The lid body and artwork form one compound object on the same plate. Each
+rigid part has its own plate, and both gaskets share the last plate. All plates
+use the P1S 256 × 256 mm bed and its excluded front-left corner. Purchased fans, cameras and drivetrain
+references are excluded. Use the 3MF to preserve the lid's material assignments;
+the separate artwork STL shares the lid STL's print coordinates.
 
-![All nine print plates](docs/images/external_power_print_plates.png)
+![All ten print plates](docs/images/external_power_print_plates.png)
 
 The build validates manifold solids, the full installed mechanism and service
 paths, nut retention, fan envelopes, cable passage and print-bed fit. The

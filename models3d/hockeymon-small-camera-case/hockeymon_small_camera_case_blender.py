@@ -133,7 +133,12 @@ if common_directory_text not in sys.path:
     sys.path.insert(0, common_directory_text)
 
 from fan_size_presets import get_standard_fan_preset  # noqa: E402
-from print_3mf import export_print_project  # noqa: E402
+from print_3mf import export_print_project, validate_print_project  # noqa: E402
+from lid_branding import build_lid_inlay, INLAY_DEPTH  # noqa: E402
+
+small_source_directory = common_source_directory.parent / "hockeymon-small-camera-case"
+sys.path.insert(0, str(small_source_directory))
+from small_camera_print import configure_print_project, lid_inlays, print_plates  # noqa: E402
 
 
 # ---------------------------------------------------------------------------
@@ -154,8 +159,9 @@ EXPORT_COMBINED_STL = False
 BASE_STL_NAME = "hockeymon_small_camera_case_base.stl"
 LID_STL_NAME = "hockeymon_small_camera_case_lid.stl"
 BATTERY_BRACKET_STL_NAME = "hockeymon_small_camera_case_battery_bracket.stl"
-PRINT_BED_WIDTH_MM = 250.0
-PRINT_BED_DEPTH_MM = 255.0
+PRINT_BED_WIDTH_MM = 256.0
+PRINT_BED_DEPTH_MM = 256.0
+LID_LOGO_INLAY_STL_NAME = "hockeymon_small_camera_case_lid_logo_inlay.stl"
 ASSEMBLY_STL_NAME = "hockeymon_small_camera_case_ASSEMBLY_REFERENCE_NOT_FOR_PRINT.stl"
 CAMERA_BRACKET_1_STL_NAME = "hockeymon_small_camera_case_camera_bracket_1.stl"
 CAMERA_BRACKET_2_STL_NAME = "hockeymon_small_camera_case_camera_bracket_2.stl"
@@ -934,7 +940,7 @@ CAMERA_WORM_CAP_IDLER_POST_CLEARANCE = 0.35
 CAMERA_WORM_CAP_BASE_FIT_PROBE_LIFT = 0.02
 CAMERA_WORM_SHAFT_PASSAGE_STYLE = "teardrop"  # "teardrop" or "round"
 CAMERA_WORM_TEARDROP_ROOF_FACTOR = 1.50
-CAMERA_WORM_CAP_COLOR = (0.88, 0.50, 0.10, 1.0)
+CAMERA_WORM_CAP_COLOR = (0.85, 0.05, 0.05, 1.0)
 
 # Purchased intermediate worm wheel shown in the supplied 10/16 mm gear-pair
 # listing.  It is a 30-tooth module-0.5 wheel, 16 mm over the teeth, 12 mm
@@ -1039,7 +1045,7 @@ CAMERA_IDLER_CAP_SCREW_HEAD_DEPTH = 2.4
 CAMERA_IDLER_SHAFT_TOP_COLLAR_DIAMETER = 8.0
 CAMERA_IDLER_SHAFT_TOP_COLLAR_HEIGHT = 4.0
 CAMERA_IDLER_SHAFT_TOP_COLLAR_CLEARANCE = 0.15
-CAMERA_IDLER_CAP_COLOR = (0.92, 0.62, 0.12, 1.0)
+CAMERA_IDLER_CAP_COLOR = (0.85, 0.05, 0.05, 1.0)
 CAMERA_IDLER_WHEEL_COLOR = (0.72, 0.43, 0.12, 1.0)
 CAMERA_IDLER_PINION_COLOR = (0.92, 0.55, 0.08, 1.0)
 CAMERA_IDLER_SHAFT_COLOR = (0.34, 0.36, 0.38, 1.0)
@@ -1086,10 +1092,10 @@ CAMERA_HOLD_DOWN_LENS_CLEARANCE = 0.50
 # hold-down disk.  Keep the cut below the structural lid underside by at least
 # this web while preserving the normal bracket/lid running clearance.
 CAMERA_HOLD_DOWN_LID_RELIEF_MIN_UNDERSIDE_WEB = 0.15
-CAMERA_CARRIER_COLOR = (0.92, 0.55, 0.08, 1.0)
+CAMERA_CARRIER_COLOR = (0.85, 0.05, 0.05, 1.0)
 CAMERA_WORM_COLOR = (0.72, 0.43, 0.12, 1.0)
 CAMERA_WORM_SHAFT_COLOR = (0.55, 0.58, 0.62, 1.0)
-CAMERA_WORM_INPUT_KNOB_COLOR = (0.45, 0.08, 0.72, 1.0)
+CAMERA_WORM_INPUT_KNOB_COLOR = (0.85, 0.05, 0.05, 1.0)
 CAMERA_CARTRIDGE_DEBUG_MESH_STAGES = False
 
 # Base-integrated camera cradles.  Two pads support each camera at the exact
@@ -1374,7 +1380,7 @@ CAMERA_BRACKET_SIDE_LOCATOR_GUSSET_REACH = 5.0
 CAMERA_BRACKET_SIDE_LOCATOR_GUSSET_DEPTH = 7.0
 CAMERA_BRACKET_SIDE_LOCATOR_GUSSET_ROOT_EMBED = 1.5
 CAMERA_BRACKET_SIDE_LOCATOR_PLATE_EMBED = 2.5
-CAMERA_BRACKET_COLOR = (0.82, 0.28, 0.08, 1.0)
+CAMERA_BRACKET_COLOR = (0.85, 0.05, 0.05, 1.0)
 
 # M3 heat-set insert defaults.  Inserts vary by vendor: measure yours and
 # override these values.  A 4.0 mm pilot is common for inserts around 4.6 mm
@@ -1657,7 +1663,7 @@ AIR_GUIDE_MIN_DISJOINT_CORE_PATHS = 8
 # is converted from physical-camera coordinates and therefore follows the
 # optional upside-down camera orientation correctly.
 FAN_ACOUSTIC_ATTENUATOR_ENABLED = False
-FAN_VIBRATION_ISOLATION_ENABLED = False
+FAN_VIBRATION_ISOLATION_ENABLED = True
 CAMERA_REAR_MIC_BACK_PANEL_EDGE_INSET = 5.0
 _rear_mic_bounds = mission1.canonical_feature_bounds(
     (
@@ -1772,13 +1778,12 @@ FAN_ACOUSTIC_MIN_REAR_WIDTH_SCALE = 1.00
 # In automatic lid-post mode, pull rear posts ahead of the widened default
 # ±50 mm fan bodies/cassette.  Manual post coordinates are never rewritten.
 REAR_FAN_AUTO_LID_POST_MAX_X = 15.0
-FAN_GASKET_THICKNESS = 1.5
+FAN_GASKET_THICKNESS = 2.0
 FAN_GASKET_OUTER_SIZE = 42.0
 FAN_GASKET_INNER_DIAMETER = 36.0
-FAN_GASKET_SLEEVE_OUTER_DIAMETER = 7.0
 FAN_GASKET_SCREW_CLEARANCE = 3.4
 FAN_ACOUSTIC_COLOR = (0.18, 0.42, 0.70, 1.0)
-FAN_GASKET_COLOR = (0.12, 0.12, 0.12, 1.0)
+FAN_GASKET_COLOR = (0.02, 0.02, 0.02, 1.0)
 
 # Angled floor mount for a nominal 1/4-20 UNC fastener.  Positive tilt points
 # the case nose down when the mating post is vertical.  The full post enters a
@@ -1914,8 +1919,9 @@ BASE_MAX_FRAGMENT_FACES = 16
 BASE_MAX_FRAGMENT_VOLUME = 0.20
 BASE_MAX_FRAGMENT_EXTENT = 1.0
 
-COVER_COLOR = (0.10, 0.38, 0.72, 1.0)
-LID_COLOR = (0.12, 0.62, 0.34, 1.0)
+COVER_COLOR = (0.95, 0.95, 0.95, 1.0)
+LID_COLOR = (0.48, 0.24, 0.72, 1.0)
+LID_LOGO_COLOR = (1.0, 0.42, 0.05, 1.0)
 LID_FAN_COVER_COLOR = (0.18, 0.20, 0.24, 1.0)
 CAMERA_COLOR = (0.03, 0.035, 0.045, 1.0)
 
@@ -6247,7 +6253,6 @@ def validate_config() -> None:
         "FAN_GASKET_THICKNESS": FAN_GASKET_THICKNESS,
         "FAN_GASKET_OUTER_SIZE": FAN_GASKET_OUTER_SIZE,
         "FAN_GASKET_INNER_DIAMETER": FAN_GASKET_INNER_DIAMETER,
-        "FAN_GASKET_SLEEVE_OUTER_DIAMETER": FAN_GASKET_SLEEVE_OUTER_DIAMETER,
         "FAN_GASKET_SCREW_CLEARANCE": FAN_GASKET_SCREW_CLEARANCE,
     }
     for name, value in acoustic_positive.items():
@@ -16866,7 +16871,7 @@ def create_rear_fan_body_keepouts(
 
 
 def create_fan_vibration_gaskets(footprint):
-    """Create one connected soft gasket/screw-sleeve part per rear fan."""
+    """Create flat 2 mm isolators between each inside fan and its mount."""
     if not (rear_wall_fans_enabled() and FAN_VIBRATION_ISOLATION_ENABLED):
         return []
     gaskets = []
@@ -16897,36 +16902,16 @@ def create_fan_vibration_gaskets(footprint):
             ),
             tuple(center),
             rotation_z=math.radians(angle),
-            bevel=1.0,
+            bevel=0.0,
         )
-        sleeve_extension = 1.0
-        sleeve_end = gasket_end + inward_sign * sleeve_extension
-        sleeve_radial_min = min(face_radius, sleeve_end) - BOOLEAN_OVERLAP
-        sleeve_radial_max = max(face_radius, sleeve_end) + BOOLEAN_OVERLAP
-        for tangent_sign in (-1.0, 1.0):
-            for z_sign in (-1.0, 1.0):
-                sleeve = cylinder_prism_axis(
-                    f"Rear_Fan_{fan_index}_Isolated_Screw_Sleeve_"
-                    f"{tangent_sign:+.0f}_{z_sign:+.0f}",
-                    angle,
-                    sleeve_radial_min,
-                    sleeve_radial_max,
-                    FAN_GASKET_SLEEVE_OUTER_DIAMETER / 2.0,
-                    station["center_axis_tangent"]
-                    + tangent_sign * half_spacing,
-                    z_center + z_sign * half_spacing,
-                )
-                boolean_union(
-                    gasket,
-                    sleeve,
-                    f"Rear_Fan_{fan_index}_Isolated_Screw_Sleeve_Union",
-                )
+        cutter_min = min(face_radius, gasket_end) - BOOLEAN_OVERLAP
+        cutter_max = max(face_radius, gasket_end) + BOOLEAN_OVERLAP
         cutters = [
             cylinder_prism_axis(
                 f"Rear_Fan_{fan_index}_Gasket_Airway",
                 angle,
-                sleeve_radial_min - BOOLEAN_OVERLAP,
-                sleeve_radial_max + BOOLEAN_OVERLAP,
+                cutter_min,
+                cutter_max,
                 FAN_GASKET_INNER_DIAMETER / 2.0,
                 station["center_axis_tangent"],
                 z_center,
@@ -16939,8 +16924,8 @@ def create_fan_vibration_gaskets(footprint):
                         f"Rear_Fan_{fan_index}_Gasket_Screw_Clearance_"
                         f"{tangent_sign:+.0f}_{z_sign:+.0f}",
                         angle,
-                        sleeve_radial_min - BOOLEAN_OVERLAP,
-                        sleeve_radial_max + BOOLEAN_OVERLAP,
+                        cutter_min,
+                        cutter_max,
                         FAN_GASKET_SCREW_CLEARANCE / 2.0,
                         station["center_axis_tangent"]
                         + tangent_sign * half_spacing,
@@ -16952,20 +16937,67 @@ def create_fan_vibration_gaskets(footprint):
             cutters,
             f"Rear_Fan_{fan_index}_Gasket_Air_And_Screw_Clearances",
         )
-        gasket["recommended_material"] = "TPU_or_silicone"
+        # Coplanar circular cuts can leave wire edges on the fan's diagonal.
+        # Remove only edges with no incident faces; the solid stays intact.
+        bm = bmesh.new()
+        try:
+            bm.from_mesh(gasket.data)
+            wires = [edge for edge in bm.edges if not edge.link_faces]
+            if wires:
+                bmesh.ops.delete(bm, geom=wires, context="EDGES")
+            bm.to_mesh(gasket.data)
+            gasket.data.update()
+        finally:
+            bm.free()
+        gasket["recommended_material"] = "TPU 85A"
         gasket["installation_note"] = (
-            "Use soft head-side washers or pull-through fan mounts; a bare "
-            "metal screw head can bridge the modeled frame and shank isolation."
+            "Mount inside between the base pad and 10 mm fan. Allow 2 mm "
+            "additional screw grip length; avoid crushing the soft gasket."
         )
         gasket["fan_index"] = fan_index
         gasket["print_axis_angle_deg"] = angle
         gaskets.append(gasket)
     print(
-        "FAN_VIBRATION_ISOLATORS count=2 material=TPU_or_silicone "
+        "FAN_VIBRATION_ISOLATORS count=2 material=TPU_85A "
         f"thickness={FAN_GASKET_THICKNESS:.2f} "
-        "head_isolation=soft_washer_or_pull_through_mount_required"
+        "sparse_infill=2% pattern=gyroid"
     )
     return gaskets
+
+
+def validate_fan_vibration_gaskets(gaskets, footprint, obstacles):
+    if not gaskets:
+        return
+    if len(gaskets) != 2:
+        raise RuntimeError("The two rear fans require two gaskets")
+    for gasket, tangent in zip(gaskets, rear_fan_center_tangents()):
+        station = rear_fan_station_geometry(footprint, tangent)
+        angle = station["wall_angle_deg"]
+        normal = Vector((math.cos(math.radians(angle)), math.sin(math.radians(angle)), 0))
+        radial = [p.dot(normal) for p in evaluated_world_vertices([gasket])]
+        end = station["face_radius"] + (-1 if REAR_FAN_PAD_INSIDE else 1) * FAN_GASKET_THICKNESS
+        expected = sorted((station["face_radius"], end))
+        if max(abs(a-b) for a,b in zip((min(radial),max(radial)),expected)) > 0.001:
+            raise RuntimeError("Fan gasket does not occupy exactly the mount-to-fan gap")
+        for obstacle in obstacles:
+            if obstacle is not None and intersection_metrics(gasket, obstacle, "fan_gasket_fit")[2] > 0.001:
+                raise RuntimeError(f"Fan gasket overlaps {obstacle.name}")
+        # Keep probes 0.02 mm inside the nominal cylindrical walls to avoid
+        # coincident-face Boolean artifacts at the tessellated screw bores.
+        for dy,dz,radius in ((0,0,FAN_GASKET_INNER_DIAMETER/2), *(
+                (sy*REAR_FAN_MOUNT_SPACING/2, sz*REAR_FAN_MOUNT_SPACING/2,
+                 FAN_GASKET_SCREW_CLEARANCE/2) for sy in (-1,1) for sz in (-1,1))):
+            probe = cylinder_prism_axis("Gasket_Opening_Probe",angle,
+                expected[0]-1,expected[1]+1,radius-0.02,
+                station["center_axis_tangent"]+dy,REAR_FAN_CENTER_Z+dz)
+            try:
+                volume = intersection_metrics(gasket,probe,"gasket_openings")[2]
+                if volume > 0.001:
+                    raise RuntimeError(f"Fan gasket obstructs opening dy={dy} dz={dz} radius={radius}: {volume:.6f} mm3")
+            finally:
+                bpy.data.objects.remove(probe,do_unlink=True)
+    print(f"FAN_GASKET_FIT PASS count=2 thickness={FAN_GASKET_THICKNESS:g}mm "
+          f"fan_depth={REAR_FAN_DEPTH:g}mm inside={REAR_FAN_PAD_INSIDE}")
 
 
 def camera_local_point_world(camera, local_point, yaw_delta=0.0):
@@ -31996,6 +32028,42 @@ def lid_fan_cable_route_records(lid):
     return tuple(records)
 
 
+def create_lid_branding(lid):
+    # The artwork is for the closed, flat lid. Legacy fan/taper configurations
+    # keep their openings and print orientation without an overlapping inlay.
+    if FAN_MOUNT_MODE != "rear_wall_pair" or REAR_HEIGHT_REDUCTION != 0:
+        return None
+    original = duplicate_object(lid, "Lid_Before_Branding")
+    try:
+        inlay = build_lid_inlay(
+            lid, BASE_HEIGHT + LID_THICKNESS,
+            lambda body, cutter: boolean_difference(body, [cutter], "Lid_Artwork"),
+            boolean_union,
+            # Sports-camera -Y becomes this camera's -X. Keep the lettering
+            # and hockey symbols centered between the eye closures and rear.
+            transform=Matrix.Translation((-50.0, 0, 0)) @ Matrix.Rotation(-math.pi/2, 4, "Z"),
+            name="HockeyMON orange inlay",
+        )
+        bm = bmesh.new()
+        try:
+            bm.from_mesh(inlay.data)
+            volume = bm.calc_volume(signed=True)
+        finally:
+            bm.free()
+        contained = intersection_metrics(original, inlay, "lid_artwork_containment")[2]
+        overlap = intersection_metrics(lid, inlay, "lid_artwork_pocket")[2]
+        if volume <= 0 or abs(contained-volume) > 0.01 or overlap > 0.001:
+            raise RuntimeError(f"Lid artwork is not a fully seated flush inlay: "
+                               f"volume={volume}, contained={contained}, overlap={overlap}")
+        assign_material(inlay, "Lid_Orange_TPU_AMS", LID_LOGO_COLOR)
+        inlay["inlay_depth_mm"] = INLAY_DEPTH
+        print(f"LID_BRANDING depth={INLAY_DEPTH}mm volume={volume:.3f}mm3 "
+              f"contained={contained:.3f}mm3 overlap={overlap:.6f}mm3")
+        return inlay
+    finally:
+        bpy.data.objects.remove(original, do_unlink=True)
+
+
 def create_lid_fan_pod(lid, positions):
     """Create a curved fan fairing and a separate slide-in domed grille."""
     if not (lid_fan_enabled() and LID_FAN_COVER_ENABLED):
@@ -33399,7 +33467,7 @@ def connected_shell_count(obj) -> int:
     return shell_count
 
 
-def validate_object(obj) -> None:
+def validate_object(obj, *, allow_islands=False) -> None:
     unapplied_modifiers = tuple(modifier.name for modifier in obj.modifiers)
     if unapplied_modifiers:
         raise RuntimeError(
@@ -33435,7 +33503,7 @@ def validate_object(obj) -> None:
             f"{diagnostics[:20]}"
         )
         raise RuntimeError(f"{obj.name} has {non_manifold} non-manifold edges")
-    if shells != 1:
+    if shells != 1 and not allow_islands:
         bm = bmesh.new()
         bm.from_mesh(obj.data)
         remaining = set(bm.faces)
@@ -39355,6 +39423,7 @@ def export_single_stl(
     print_face_down=False,
     print_axis_to_z=False,
     printable=True,
+    frame=None,
 ) -> Path:
     if not NORMALIZE_SEPARATE_STLS:
         return export_stl(path, [obj])
@@ -39371,11 +39440,16 @@ def export_single_stl(
             obj.matrix_world = rotation @ original_matrix
         # Preserve the print face, rotating in-plane only if the longer bed
         # axis is needed. STL and 3MF receive exactly the same orientation.
-        corners = evaluated_world_vertices([obj])
+        # An inlay must use the lid's complete print transform, including its
+        # XY center and bed plane; normalizing it alone would move the artwork.
+        rotation = obj.matrix_world @ original_matrix.inverted()
+        corners = ([rotation @ p for p in evaluated_world_vertices([frame])]
+                   if frame is not None else evaluated_world_vertices([obj]))
         spans = tuple(max(p[i] for p in corners)-min(p[i] for p in corners) for i in (0,1))
         if PRINT_ORIENT_SEPARATE_STLS and not print_xy_fits(spans) and print_xy_fits(spans[::-1]):
             obj.matrix_world = Matrix.Rotation(math.pi/2, 4, "Z") @ obj.matrix_world
-            corners = evaluated_world_vertices([obj])
+            quarter_turn = Matrix.Rotation(math.pi/2, 4, "Z")
+            corners = [quarter_turn @ p for p in corners]
         # Use actual vertices: a rotated bounding box can float above Z=0.
         center_x = (min(point.x for point in corners) + max(point.x for point in corners)) / 2.0
         center_y = (min(point.y for point in corners) + max(point.y for point in corners)) / 2.0
@@ -40128,6 +40202,7 @@ def build_hockeymon_small_camera_case():
         if part is not None
     )
     add_rear_cable_entries(base, lid, footprint)
+    lid_logo_inlay = create_lid_branding(lid)
     validate_camera_bracket_containment(camera_brackets, footprint)
     assign_material(
         base,
@@ -40249,6 +40324,9 @@ def build_hockeymon_small_camera_case():
     else:
         print("BASE_TRIANGULATION deferred_to_STL_exporter")
     triangulate_mesh(lid)
+    if lid_logo_inlay is not None:
+        triangulate_mesh(lid_logo_inlay)
+        validate_object(lid_logo_inlay, allow_islands=True)
     if lid_fan_pod is not None:
         for part in lid_fan_pod.values():
             triangulate_mesh(part)
@@ -40555,6 +40633,9 @@ def build_hockeymon_small_camera_case():
               camera_carrier, camera_worm, *worm_bearing_caps,
               *idler_stationary_hardware) if part is not None),
     )
+    validate_fan_vibration_gaskets(fan_gaskets, footprint,
+        (base, lid, *camera_mockups, *camera_brackets, camera_carrier,
+         camera_worm, *worm_bearing_caps, *idler_stationary_hardware))
     close_validation_bvh_cache()
     if EXPORT_STL:
         directory = output_directory()
@@ -40571,6 +40652,10 @@ def build_hockeymon_small_camera_case():
                     or _RESOLVED_REAR_ENVELOPE["height_reduction"] <= 0.0
                 ),
             )
+            if lid_logo_inlay is not None:
+                export_single_stl(directory / LID_LOGO_INLAY_STL_NAME,
+                                  lid_logo_inlay, print_face_down=True,
+                                  printable=False, frame=lid)
             if lid_fan_pod is not None:
                 export_single_stl(
                     directory / LID_FAN_FAIRING_STL_NAME,
@@ -40689,7 +40774,22 @@ def build_hockeymon_small_camera_case():
                     printable=False,
                 )
         if EXPORT_3MF:
-            export_print_project(directory / PRINT_PROJECT_3MF_NAME, _PRINT_PROJECT_STLS, print_bed_dimensions())
+            inlays = lid_inlays(directory) if lid_logo_inlay is not None else {}
+            flexible = {Path(LID_STL_NAME).stem}
+            if lid_fan_pod is not None and LID_FAN_COVER_MATERIAL_MODE == "TPU":
+                flexible.update(Path(name).stem for name in
+                                (LID_FAN_FAIRING_STL_NAME, LID_FAN_GRILLE_STL_NAME))
+            flexible.update(path.stem for path in _PRINT_PROJECT_STLS
+                            if "gasket" in path.stem or "boot_seal" in path.stem)
+            project = export_print_project(
+                directory / PRINT_PROJECT_3MF_NAME, _PRINT_PROJECT_STLS,
+                print_bed_dimensions(), bambu_printer_model="Bambu Lab P1S",
+                excluded_corner=(18, 28), inlays=inlays, tpu_parts=flexible,
+                plates=print_plates(_PRINT_PROJECT_STLS),
+                title="HockeyMON small camera case — P1S 0.4 mm",
+            )
+            configure_print_project(project, flexible)
+            validate_print_project(project, _PRINT_PROJECT_STLS, inlays=inlays)
         _PRINT_PROJECT_STLS = None
         if EXPORT_COMBINED_STL:
             print(
@@ -40774,6 +40874,11 @@ def build_hockeymon_small_camera_case():
         for mockup in camera_mockups:
             bpy.data.objects.remove(mockup, do_unlink=True)
         camera_mockups = []
+    if lid_logo_inlay is not None:
+        # Keep the artwork attached when the lid is moved in the saved scene
+        # or lifted for an exploded preview. Exports above use world frames.
+        lid_logo_inlay.parent = lid
+        lid_logo_inlay.matrix_parent_inverse = lid.matrix_world.inverted()
     render_preview(base, lid, camera_mockups)
     apply_final_visibility(
         base,
@@ -40793,6 +40898,9 @@ def build_hockeymon_small_camera_case():
         camera_carrier_front_stop=camera_carrier_front_stop,
         lid_fan_pod=lid_fan_pod,
     )
+    if lid_logo_inlay is not None:
+        lid_logo_inlay.hide_set(lid.hide_get())
+        lid_logo_inlay.hide_render = lid.hide_render
     return base, lid
 
 
