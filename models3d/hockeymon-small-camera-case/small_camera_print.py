@@ -7,13 +7,15 @@ from print_3mf import PrintPlate
 
 HERE = Path(__file__).resolve().parent
 PREFIX = "hockeymon_small_camera_case_"
-FILAMENT_COLORS = ("#FFFFFF", "#D32F2F", "#7A3DB8", "#FF6B0D", "#101010")
+FILAMENT_COLORS = ("#FFFFFF", "#D32F2F", "#7A3DB8", "#FF6B0D", "#101010", "#19B55B")
 
 
 def filament_slot(source, flexible_parts=()):
     name = Path(source).stem.removeprefix(PREFIX)
     if name.startswith("fan_gasket_"):
         return 5
+    if name == "worm_knurled_thumb_knob":
+        return 6
     if name == "lid_logo_inlay":
         return 4
     if name == "lid" or Path(source).stem in flexible_parts:
@@ -27,7 +29,8 @@ def lid_inlays(directory):
 
 def print_plates(paths):
     gaskets = tuple(p.stem for p in paths if "fan_gasket_" in p.stem)
-    plates = [PrintPlate(p.stem.removeprefix(PREFIX).replace("_", " "), ((p.stem,),))
+    plates = [PrintPlate("Green TPU for AMS thumb knob" if p.stem.endswith("worm_knurled_thumb_knob")
+                        else p.stem.removeprefix(PREFIX).replace("_", " "), ((p.stem,),))
               for p in paths if p.stem not in gaskets]
     if gaskets:
         plates.append(PrintPlate("Black TPU 85A gaskets - external feed", (gaskets,), 12))

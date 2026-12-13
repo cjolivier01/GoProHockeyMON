@@ -69,17 +69,21 @@ The case dimensions and mechanical interfaces are unchanged.
 | Project filament | Printed parts | Material / color |
 | --- | --- | --- |
 | 1 | Base | White Bambu PETG HF |
-| 2 | Camera clamps, rotating cartridge, bearing caps and drive knob | Red Bambu PETG HF |
+| 2 | Camera clamps, rotating cartridge and bearing caps | Red Bambu PETG HF |
 | 3 | Lid body | Purple Bambu TPU for AMS |
 | 4 | HockeyMON lettering and all symbols | Orange Bambu TPU for AMS |
 | 5 (external feed) | Both fan gaskets | Black TPU 85A, custom 0.4 mm profile |
+| 6 | Worm-shaft thumb knob | Green Bambu TPU for AMS |
 
 The project embeds the **Bambu Lab P1S 0.4 nozzle** machine settings and
 **0.20 mm Standard** process. Its PETG-HF and TPU-for-AMS settings come from
 [Bambu Studio's bundled BBL profiles](https://github.com/bambulab/BambuStudio/tree/master/resources/profiles/BBL); the P1S-compatible TPU preset is named
 `Bambu TPU for AMS @BBL X1C`. The checked-in settings snapshot includes
 standard-flow temperatures, speeds, cooling and start/end G-code, rather
-than only preset names. Match project filaments 1–4 to the actual AMS spools.
+than only preset names. Map each active plate’s materials to the actual AMS
+spools; project filaments 1–4 and 6 use AMS. The green TPU knob prints on its own
+plate, so it can use a swapped AMS spool without requiring a second AMS.
+Each of the six project filaments has a distinct color.
 Filament 5 is for external feed when printing the gasket plate. Physical
 color-transition quality, lid fit and noise reduction still need a print.
 
@@ -118,8 +122,8 @@ make -C models3d check-hockeymon-small-camera-case-dim-pdf-sync
 ```
 
 The complete **ten-plate 3MF** and **twelve matching STLs** are generated together.
-The lid body and artwork form one compound object on the same plate. Each
-rigid part has its own plate, and both gaskets share the last plate. All plates
+The lid body and artwork form one compound object on the same plate. The
+other hardware parts each have their own plate, and both gaskets share the last plate. All plates
 use the P1S 256 × 256 mm bed and its excluded front-left corner. Purchased fans, cameras and drivetrain
 references are excluded. Use the 3MF to preserve the lid's material assignments;
 the separate artwork STL shares the lid STL's print coordinates.

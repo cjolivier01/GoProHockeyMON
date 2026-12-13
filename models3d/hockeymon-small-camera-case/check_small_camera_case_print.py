@@ -27,19 +27,22 @@ def main():
     assert profile["printer_settings_id"] in profile["print_compatible_printers"]
     assert profile["nozzle_diameter"] == ["0.4"]
     assert profile["filament_colour"] == list(FILAMENT_COLORS)
+    assert len(set(profile["filament_colour"])) == 6, "Every filament needs a distinct color"
     assert profile["filament_multi_colour"] == list(FILAMENT_COLORS)
-    assert profile["filament_type"] == ["PETG", "PETG", "TPU-AMS", "TPU-AMS", "TPU"]
+    assert profile["filament_type"] == ["PETG", "PETG", "TPU-AMS", "TPU-AMS", "TPU", "TPU-AMS"]
     assert profile["filament_settings_id"] == [
-        "Bambu PETG HF @BBL P1S 0.4 nozzle"] * 2 + ["Bambu TPU for AMS @BBL X1C"] * 2 + ["TPU 85A custom @BBL P1S 0.4 nozzle"]
-    assert profile["filament_ids"] == ["GFG02", "GFG02", "GFU02", "GFU02", "GFU04"]
-    assert profile["nozzle_temperature"] == ["245", "245", "230", "230", "225"]
-    assert profile["filament_max_volumetric_speed"] == ["21", "21", "18", "18", "2.2"]
-    assert profile["filament_density"] == ["1.28", "1.28", "1.26", "1.26", "1.18"]
+        "Bambu PETG HF @BBL P1S 0.4 nozzle"] * 2 + ["Bambu TPU for AMS @BBL X1C"] * 2 + ["TPU 85A custom @BBL P1S 0.4 nozzle", "Bambu TPU for AMS @BBL X1C"]
+    assert profile["filament_ids"] == ["GFG02", "GFG02", "GFU02", "GFU02", "GFU04", "GFU02"]
+    assert profile["nozzle_temperature"] == ["245", "245", "230", "230", "225", "230"]
+    assert profile["filament_max_volumetric_speed"] == ["21", "21", "18", "18", "2.2", "18"]
+    assert profile["filament_density"] == ["1.28", "1.28", "1.26", "1.26", "1.18", "1.26"]
     assert "machine: P1S-0.4" in profile["machine_start_gcode"]
-    assert len(profile["flush_volumes_matrix"]) == 25
+    assert len(profile["flush_volumes_matrix"]) == 36
     gasket_ids = set()
     for obj in settings.findall("object"):
         shell = obj.find("part/metadata[@key='source_file']").get("value")
+        if "worm_knurled_thumb_knob" in shell:
+            assert obj.find("metadata[@key='extruder']").get("value") == "6"
         if "fan_gasket_" in shell:
             gasket_ids.add(obj.get("id"))
             assert obj.find("metadata[@key='extruder']").get("value") == "5"
@@ -53,7 +56,7 @@ def main():
             source = part.find("metadata[@key='source_file']").get("value")
             slot = int(part.find("metadata[@key='extruder']").get("value"))
             # Optional flexible seals/fairings keep slot 3; all default rigid
-            # internals (including the external drive knob) use red PETG-HF.
+            # internals use red PETG-HF, with the thumb knob in green TPU for AMS.
             flexible = any(word in source for word in ("boot_seal", "lid_fan"))
             assert slot == filament_slot(source) or (flexible and slot == 3), source
     if gasket_ids:
@@ -83,7 +86,7 @@ def main():
         if path.name.endswith("lid_logo_inlay.stl"):
             assert abs(max(v[2] for v in vertices) - 0.8) < 0.001
     print(f"SMALL_CAMERA_PRINT PASS {len(paths)} watertight STLs, "
-          f"{len(settings.findall('plate'))} plates, P1S 0.4 mm, five material slots")
+          f"{len(settings.findall('plate'))} plates, P1S 0.4 mm, six material slots")
 
 
 if __name__ == "__main__":

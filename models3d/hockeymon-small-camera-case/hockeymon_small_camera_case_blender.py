@@ -1095,7 +1095,7 @@ CAMERA_HOLD_DOWN_LID_RELIEF_MIN_UNDERSIDE_WEB = 0.15
 CAMERA_CARRIER_COLOR = (0.85, 0.05, 0.05, 1.0)
 CAMERA_WORM_COLOR = (0.72, 0.43, 0.12, 1.0)
 CAMERA_WORM_SHAFT_COLOR = (0.55, 0.58, 0.62, 1.0)
-CAMERA_WORM_INPUT_KNOB_COLOR = (0.85, 0.05, 0.05, 1.0)
+CAMERA_WORM_INPUT_KNOB_COLOR = (0.10, 0.71, 0.36, 1.0)
 CAMERA_CARTRIDGE_DEBUG_MESH_STAGES = False
 
 # Base-integrated camera cradles.  Two pads support each camera at the exact
@@ -40776,6 +40776,8 @@ def build_hockeymon_small_camera_case():
         if EXPORT_3MF:
             inlays = lid_inlays(directory) if lid_logo_inlay is not None else {}
             flexible = {Path(LID_STL_NAME).stem}
+            if camera_worm_input_knob is not None:
+                flexible.add(Path(CAMERA_WORM_INPUT_KNOB_STL_NAME).stem)
             if lid_fan_pod is not None and LID_FAN_COVER_MATERIAL_MODE == "TPU":
                 flexible.update(Path(name).stem for name in
                                 (LID_FAN_FAIRING_STL_NAME, LID_FAN_GRILLE_STL_NAME))
