@@ -54,7 +54,7 @@ def configure_print_project(project, flexible_parts=()):
             source = part.find("metadata[@key='source_file']").get("value")
             part.find("metadata[@key='extruder']").set(
                 "value", str(filament_slot(source, flexible_parts)))
-        if "rear_cable_clamp_" in shell:
+        if "rear_cable_clamp_" in shell or shell.endswith("pinion_gear_post.stl"):
             for key, value in (("wall_loops", "4"), ("sparse_infill_density", "100%"),
                                ("enable_support", "0")):
                 ET.SubElement(obj, "metadata", {"key": key, "value": value})

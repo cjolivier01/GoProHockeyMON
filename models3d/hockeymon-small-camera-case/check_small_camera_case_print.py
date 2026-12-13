@@ -1,4 +1,5 @@
 """Check generated meshes, compound lid, gaskets and the P1S profile."""
+import ast
 import json
 from pathlib import Path
 import sys
@@ -18,6 +19,13 @@ def main():
         profile = json.loads(archive.read("Metadata/project_settings.config"))
         settings = ET.fromstring(archive.read("Metadata/model_settings.config"))
     paths = [HERE / record["source"] for record in manifest["parts"]]
+    tree = ast.parse((HERE / "hockeymon_small_camera_case_blender.py").read_text())
+    drive_style = next(ast.literal_eval(node.value) for node in tree.body
+                      if isinstance(node, ast.Assign) and any(
+                          isinstance(target, ast.Name) and target.id == "CAMERA_IDLER_SECTOR_DRIVE_STYLE"
+                          for target in node.targets))
+    post = HERE / (PREFIX + "pinion_gear_post.stl")
+    assert (post in paths) == (drive_style == "purchased_wheel_direct"), "Missing or unsupported printed post"
     branded = any(record.get("inlays") for record in manifest["parts"])
     inlays = lid_inlays(HERE) if branded else {}
     validate_print_project(project, paths, inlays=inlays)
@@ -46,6 +54,7 @@ def main():
             assert obj.find("metadata[@key='extruder']").get("value") == "6"
         if "rear_cable_clamp_" in shell:
             clamp_ids.add(obj.get("id"))
+        if "rear_cable_clamp_" in shell or shell.endswith("pinion_gear_post.stl"):
             for key,value in (("extruder","2"), ("wall_loops","4"),
                               ("sparse_infill_density","100%"), ("enable_support","0")):
                 assert obj.find(f"metadata[@key='{key}']").get("value") == value
