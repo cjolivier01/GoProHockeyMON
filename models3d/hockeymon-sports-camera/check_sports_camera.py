@@ -533,7 +533,7 @@ def check_drive_exports(hardware):
             dimensions = [max(p[i] for p in exported) - min(p[i] for p in exported)
                           for i in range(3)]
             assert all(abs(actual - expected) < 0.001
-                       for actual, expected in zip(dimensions, (29, 4, 3.5))), (
+                       for actual, expected in zip(dimensions, (29, 3.70, 3.20))), (
                 "Pinion shaft must lie horizontally on its full-length D-flat"
             )
             bed_area = 0
@@ -541,7 +541,7 @@ def check_drive_exports(hardware):
                 a, b, c = (Vector(exported[i]) for i in face)
                 if max(abs(p.z) for p in (a, b, c)) < 0.001:
                     bed_area += (b - a).cross(c - a).length / 2
-            assert 75 < bed_area < 77, "Pinion flat does not fully contact the bed"
+            assert 72 < bed_area < 74, "Pinion flat does not fully contact the bed"
         # Compare both ways so a missing thread or a stale tooth cannot pass
         # merely because the other mesh contains the surviving vertices.
         for source, target in ((expected, exported), (exported, expected)):
@@ -552,6 +552,40 @@ def check_drive_exports(hardware):
             assert all(index.find(point)[2] < 0.0005 for point in source), (
                 f"{name} export differs from the checked drive geometry"
             )
+
+
+def check_pinion_fit(parts, hardware):
+    """Check the replacement against the owner's fit gauge and existing journals."""
+    shaft = hardware["idler_spindle"]
+    center = Vector((*m.IDLER_XY, 0))
+    vertices = [shaft.matrix_world @ v.co - center for v in shaft.data.vertices]
+    # A 3.75 mm cylindrical gauge must contain the whole shaft, including
+    # the D-flat corners. Pin this to the reported rod, not a model constant.
+    radii = [math.hypot(p.x, p.y) for p in vertices]
+    assert 1.849 < max(radii) < 1.851, "Pinion exceeds the 3.70 mm fit envelope"
+    assert min(1.875 - radius for radius in radii) > 0.024, "No wheel fit clearance"
+    for end in (1.15, 30.15):
+        rim = [math.hypot(p.x, p.y) for p in vertices if abs(p.z - end) < 0.001]
+        assert rim and 1.599 < max(rim) < 1.601, "Missing pinion insertion lead-in"
+    obstacles = {name: tree(parts[name]) for name in ("base", "idler_cap")}
+    obstacles["wheel"] = tree(hardware["wheel"])
+    home = shaft.matrix_world.copy()
+    axis = Matrix.Translation(center)
+    try:
+        for angle in range(0, 360, 15):
+            shaft.matrix_world = axis @ Matrix.Rotation(math.radians(angle), 4, "Z") @ axis.inverted() @ home
+            clear(shaft, obstacles, f"3.70 mm pinion rotation at {angle} degrees")
+    finally:
+        shaft.matrix_world = home
+    # Measure the actual saved wheel bore and both journals, so shrinking a
+    # socket or leaving a stale nominal-4 mm wheel cannot silently pass.
+    for name, z, diameter in (("wheel", m.WHEEL_Z + 2, 3.75),
+                              ("base", 5, 4.24), ("idler_cap", m.CAP_BOTTOM + 1, 4.28)):
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            point = Vector((*m.IDLER_XY, z))
+            hit = surface(obstacles[name], point, (dx, dy, 0))
+            assert abs((hit - point).length * 2 - diameter) < 0.002, f"Changed {name} bore"
+    print("Verified 3.70 x 29 mm pinion, 0.25 mm lead-ins, 3.75 mm wheel and unchanged journals")
 
 
 def check_project_overwrite(parts):
@@ -589,6 +623,7 @@ def check_scene_drive_hardware(parts):
 def check_worm_drive(parts, shell):
     hardware = check_scene_drive_hardware(parts)
     check_drive_exports(hardware)
+    check_pinion_fit(parts, hardware)
     shell_and_cap = {**shell, "idler cap": tree(parts["idler_cap"])}
     for name, obj in hardware.items():
         if name != "shaft_seal":
@@ -627,9 +662,10 @@ def check_worm_drive(parts, shell):
     across = (reach - root) / (tip - root)
     thinnest = 2 * (half_root + (half_tip - half_root) * across) * reach
     assert min(thinnest, 2 * half_tip * tip) > 0.42, "Sub-bead sector flank"
-    # The two journals and the permitted stage tilt can open the centers by
-    # about 0.40 mm between them, so the mesh has to be deeper than that.
-    assert tip - reach > 0.55, "Mesh shallower than the drivetrain's own play"
+    # Preserve the existing nominal engagement. The smaller replacement
+    # shaft increases nominal journal play; this centered sweep does not
+    # certify engagement at every combination of printed bearing tolerances.
+    assert tip - reach > 0.55, "Reduced nominal sector engagement"
     # Follow both reference tooth flanks through one complete worm
     # revolution; each subsequent turn advances the wheel by one tooth.
     worm, wheel = hardware["worm"], hardware["wheel"]

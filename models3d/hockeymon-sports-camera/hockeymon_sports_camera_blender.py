@@ -1065,7 +1065,14 @@ WORM_BLOCKS = ((WORM_Y - 17.6, WORM_Y - 13.1), (WORM_Y + 8.1, WORM_Y + 12.6))
 CAP_BOTTOM = WHEEL_Z + 12.30
 SPINDLE_BOTTOM = 1.15
 SPINDLE_TOP = SPINDLE_BOTTOM + 29
-SPINDLE_FLAT_X = 1.50  # 0.50 mm deep printed flat on the 4 mm pinion shaft
+# The owner's wheel accepts a roughly 3.75 mm rod; the previous nominal
+# 4 mm print would enter neither that wheel nor the printed base journal.
+# Correct the replaceable shaft without resizing either existing journal.
+SPINDLE_DIAMETER = 3.70
+SPINDLE_FLAT_DEPTH = 0.50
+SPINDLE_FLAT_X = SPINDLE_DIAMETER / 2 - SPINDLE_FLAT_DEPTH
+SPINDLE_LEAD_IN = 0.25  # 45-degree relief at both ends, within the 29 mm length
+WHEEL_BORE_DIAMETER = 3.75  # Owner's fit reference; input worm retains its 4 mm bore.
 WHEEL_SCREW_Z = WHEEL_Z + 9  # middle of the purchased wheel's upper hub
 IDLER_POSTS = [(IDLER_XY[0], WORM_Y + offset) for offset in (-15, 15)]
 # The sector teeth ride a rim that reaches the brass tooth band 14.5 mm up.
@@ -1094,9 +1101,8 @@ SECTOR_RIM_INNER = MODULE * STAGE_TEETH / 2 - 6.0
 # mesh. Use the fattened trapezoidal tooth hockeymon-camera-case drives with
 # this same brass wheel: fixed fractions of the circular pitch at root and
 # tip, less the backlash allowance.
-# A standard 1-module addendum only reaches 0.40 mm into the brass wheel,
-# less than the 0.40 mm the two journals and the stage tilt can open up
-# between the centers. Narrow the tip so the tooth can stand 0.70 mm proud
+# A standard 1-module addendum only reaches 0.40 mm into the brass wheel.
+# Narrow the tip so the tooth can stand 0.70 mm proud
 # and still fit the wheel's tooth space, which buys 0.60 mm of engagement
 # and keeps the tip a printable 0.51 mm, 0.76 mm where the brass reaches.
 SECTOR_ADDENDUM = 0.70
@@ -1219,8 +1225,14 @@ def build_idler_cap():
 
 
 def build_pinion_shaft():
-    """PETG-HF idler shaft, retaining the existing wheel and journal fit."""
-    spindle = cylinder("Pinion shaft", IDLER_XY, 2, SPINDLE_BOTTOM, SPINDLE_TOP)
+    """Replacement PETG-HF shaft for the measured wheel and existing case."""
+    radius = SPINDLE_DIAMETER / 2
+    spindle = loft("Pinion shaft", [
+        (ring(IDLER_XY, radius - SPINDLE_LEAD_IN), SPINDLE_BOTTOM),
+        (ring(IDLER_XY, radius), SPINDLE_BOTTOM + SPINDLE_LEAD_IN),
+        (ring(IDLER_XY, radius), SPINDLE_TOP - SPINDLE_LEAD_IN),
+        (ring(IDLER_XY, radius - SPINDLE_LEAD_IN), SPINDLE_TOP),
+    ])
     # A continuous D-flat seats the hub screw and supports the full length
     # on the print bed. The remaining round surface runs in both journals.
     x, y = IDLER_XY
@@ -1364,7 +1376,8 @@ def worm_wheel_reference():
         rings.append((contour, WORM_Z + h))
     wheel = loft("Purchased 30-tooth worm wheel", rings)
     fuse(wheel, cylinder("Wheel hub", (0, 0), 5, WORM_Z + 2.9, WHEEL_Z + 12))
-    cut(wheel, cylinder("4 mm wheel bore", (0, 0), 2, WHEEL_Z - 0.1, WHEEL_Z + 12.1))
+    cut(wheel, cylinder("Measured wheel bore", (0, 0), WHEEL_BORE_DIAMETER / 2,
+                        WHEEL_Z - 0.1, WHEEL_Z + 12.1))
     cut(wheel, wheel_radial_cylinder("Set screw bore", 1.27, 0, 5.2))
     wheel.matrix_world = Matrix.Translation((*IDLER_XY, 0))
     return wheel
