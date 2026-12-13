@@ -4,7 +4,7 @@ This builds a printable two-part HockeyMON Small camera case with:
 
 * a compact camera-driven envelope with external battery power,
 * a broad rounded-triangular body with a closed bottom,
-* a flat removable lid retained by four socket-head screws,
+* a flat removable lid retained by two socket-head screws and a front anchor,
 * Material-aware M3 receiver posts automatically kept clear of both cameras,
 * two upright MISSION 1 cameras supported and centered by built-in cradles,
 * an optional self-locking worm-driven yaw cartridge for either camera,
@@ -1220,14 +1220,12 @@ CAMERA_FRONT_STOP_WALL_LAND = 0.25
 CAMERA_FRONT_STOP_EDGE_RADIUS = 0.6
 CAMERA_FRONT_STOP_CONTACT_TOLERANCE = 0.01
 
-# Four lid fasteners.  "auto" searches around the configurable targets while
+# Two outboard lid fasteners. "auto" searches around the configurable targets while
 # respecting the wall and both oriented camera keepout rectangles.  Set
 # FASTENER_POST_PLACEMENT="manual" to use MANUAL_FASTENER_POST_POSITIONS_XY.
 FASTENERS_ENABLED = True
 FASTENER_POST_PLACEMENT = "auto"  # "auto" or "manual"
 FASTENER_POST_TARGETS_XY = (
-    (55.0, -55.0),
-    (55.0, 55.0),
     (-5.0, -95.0),
     (-5.0, 95.0),
 )
@@ -1796,6 +1794,10 @@ FAN_ACOUSTIC_MIN_REAR_WIDTH_SCALE = 1.00
 # In automatic lid-post mode, pull rear posts ahead of the widened default
 # ±50 mm fan bodies/cassette.  Manual post coordinates are never rewritten.
 REAR_FAN_AUTO_LID_POST_MAX_X = 15.0
+# Any lid post overlapping a fan/gasket's transverse footprint must leave
+# this much space from the inner rear wall to its nearest surface. Outboard
+# posts may remain beside the fans, retaining the lid near its rear corners.
+REAR_FAN_LID_POST_CLEARANCE_DEPTH = 50.0
 FAN_GASKET_THICKNESS = 2.0
 FAN_GASKET_OUTER_SIZE = 42.0
 FAN_GASKET_INNER_DIAMETER = 36.0
@@ -6319,6 +6321,8 @@ def validate_config() -> None:
         REAR_FAN_AUTO_LID_POST_MAX_X
     ):
         raise ValueError("REAR_FAN_AUTO_LID_POST_MAX_X must be finite or None")
+    if not math.isfinite(REAR_FAN_LID_POST_CLEARANCE_DEPTH) or REAR_FAN_LID_POST_CLEARANCE_DEPTH <= 0:
+        raise ValueError("Rear fan lid-post clearance depth must be finite and positive")
     if FAN_ACOUSTIC_RAY_APERTURE_GRID < 2:
         raise ValueError("FAN_ACOUSTIC_RAY_APERTURE_GRID must be at least 2")
     if FAN_ACOUSTIC_FLOW_SECTION_GRID < 12:
@@ -6468,10 +6472,10 @@ def validate_config() -> None:
         raise ValueError("Socket-head counterbore must exceed shank clearance")
     if LID_SCREW_HEAD_COUNTERBORE_DEPTH >= LID_THICKNESS:
         raise ValueError("Counterbore depth must leave material in the lid")
-    if len(FASTENER_POST_TARGETS_XY) != 4:
-        raise ValueError("Exactly four fastener post targets are required")
-    if len(MANUAL_FASTENER_POST_POSITIONS_XY) != 4:
-        raise ValueError("Exactly four manual fastener positions are required")
+    if len(FASTENER_POST_TARGETS_XY) not in (2, 4):
+        raise ValueError("Two or four fastener post targets are required")
+    if len(MANUAL_FASTENER_POST_POSITIONS_XY) not in (2, 4):
+        raise ValueError("Two or four manual fastener positions are required")
     camera_vertical = mission1.canonical_vertical_bounds(CAMERA_UPSIDE_DOWN)
     eye_center_z = camera_eye_center_z()
     camera_bottom = eye_center_z + camera_vertical[0]
@@ -14119,6 +14123,46 @@ def prepared_polygon_boundary_distance(point, segments) -> float:
     return minimum
 
 
+def rear_fan_lid_post_reservations(footprint):
+    """Reserve 50 mm behind each fan/gasket footprint for lid-post placement."""
+    if not (rear_wall_fans_enabled() and REAR_FAN_PAD_INSIDE):
+        return ()
+    side = max(REAR_FAN_FRAME_SIZE,
+               FAN_GASKET_OUTER_SIZE if FAN_VIBRATION_ISOLATION_ENABLED else 0.0)
+    records = []
+    for tangent in rear_fan_center_tangents():
+        station = rear_fan_station_geometry(footprint, tangent)
+        angle = math.radians(station["wall_angle_deg"])
+        records.append({
+            "normal": (math.cos(angle), math.sin(angle)),
+            "tangent": (-math.sin(angle), math.cos(angle)),
+            "center_tangent": station["center_axis_tangent"],
+            "half_width": side / 2.0 + REAR_FAN_BODY_CLEARANCE,
+            "inner_wall": min(station["wall_surfaces"]),
+        })
+    return tuple(records)
+
+
+def lid_post_clears_rear_fans(position, radius, reservations):
+    for record in reservations:
+        tangent = sum(p * a for p, a in zip(position, record["tangent"]))
+        if abs(tangent - record["center_tangent"]) >= record["half_width"] + radius:
+            continue
+        radial = sum(p * a for p, a in zip(position, record["normal"]))
+        if record["inner_wall"] - radial - radius < REAR_FAN_LID_POST_CLEARANCE_DEPTH - 1e-6:
+            return False
+    return True
+
+
+def validate_lid_post_fan_clearance(positions, footprint):
+    reservations = rear_fan_lid_post_reservations(footprint)
+    for index, position in enumerate(positions, 1):
+        if not lid_post_clears_rear_fans(position, FASTENER_POST_DIAMETER / 2.0, reservations):
+            raise ValueError(f"Lid post {index} intrudes into the {REAR_FAN_LID_POST_CLEARANCE_DEPTH:g} mm rear fan reservation")
+    if reservations:
+        print(f"LID_POST_FAN_CLEARANCE PASS posts={len(positions)} depth={REAR_FAN_LID_POST_CLEARANCE_DEPTH:g}mm datum=inner_rear_wall edge=nearest_post_surface")
+
+
 def prepare_post_validation_context(cameras, inner_loop, mechanism=None):
     """Hoist camera/yaw keepouts shared by every post-search candidate."""
     camera_records = {}
@@ -14195,6 +14239,10 @@ def post_is_valid(
     validation_context=None,
 ) -> bool:
     post_radius = post_diameter / 2.0
+    if avoid_lid_fan and validation_context is not None and not lid_post_clears_rear_fans(
+        position, post_radius, validation_context.get("rear_fan_lid_post_reservations", ())
+    ):
+        return False
     if circular_feature_intersects_rear_battery(position, post_radius):
         return False
     required_edge_distance = post_radius + FASTENER_POST_EDGE_CLEARANCE
@@ -14500,6 +14548,7 @@ def resolve_fastener_post_positions(
         inner_loop,
         mechanism,
     )
+    validation_context["rear_fan_lid_post_reservations"] = rear_fan_lid_post_reservations(footprint)
     resolved_targets = tuple(
         tuple(target) for target in (target_positions or FASTENER_POST_TARGETS_XY)
     )
@@ -14519,13 +14568,13 @@ def resolve_fastener_post_positions(
             ):
                 raise ValueError(
                     f"Manual fastener post {index} at {position} violates a camera, "
-                    "wall, or post-spacing keepout"
+                    "wall, rear-fan, or post-spacing keepout"
                 )
             accepted.append(position)
     elif FORCE_LAYOUT_SYMMETRY:
         positions = resolve_symmetric_post_pairs(
             resolved_targets,
-            ((0, 1), (2, 3)),
+            tuple((i, i + 1) for i in range(0, len(resolved_targets), 2)),
             cameras,
             inner_loop,
             (),
@@ -14582,6 +14631,7 @@ def resolve_fastener_post_positions(
                 )
             accepted.append(selected)
     result = tuple(accepted)
+    validate_lid_post_fan_clearance(result, footprint)
     print("FASTENER_POST_POSITIONS_XY", result)
     return result
 
