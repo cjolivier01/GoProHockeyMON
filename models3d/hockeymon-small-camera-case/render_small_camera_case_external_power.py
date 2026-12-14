@@ -134,6 +134,26 @@ def main():
     for obj in scene.objects:
         if "inlay_depth_mm" in obj:
             obj.hide_render = False
+    # A cropped lower section makes the rim/post junction visible. This is a
+    # documentation-only duplicate; restore the complete assembly before save.
+    visibility = [(obj, obj.hide_render) for obj in scene.objects if obj.type == "MESH"]
+    mount_x, mount_y = base["bottom_mount_position_xy"]
+    detail = m["duplicate_object"](base, "Bottom_Mount_Lower_18mm_Section")
+    crop = m["add_beveled_box"]("Mount_Detail_Crop", (70, 70, 18),
+        (mount_x - 5, mount_y - 5, 9), bevel=0)
+    m["apply_boolean"](detail, crop, "INTERSECT", "Mount_Detail_Section", solver="MANIFOLD")
+    for obj, _ in visibility:
+        obj.hide_render = True
+    detail.hide_render = False
+    target = Vector((mount_x - 6, mount_y - 7, 8))
+    camera.location = target + Vector((15, -45, 100))
+    camera.rotation_euler = (target - camera.location).to_track_quat("-Z", "Y").to_euler()
+    camera.data.ortho_scale = 85
+    scene.render.filepath = str(output / "external_power_mount.png")
+    bpy.ops.render.render(write_still=True)
+    bpy.data.objects.remove(detail, do_unlink=True)
+    for obj, hidden in visibility:
+        obj.hide_render = hidden
     # Save the closed overview camera rather than the assembly-detail crop.
     target = Vector((-35,0,30))
     camera.location = target+Vector((480,-280,230))

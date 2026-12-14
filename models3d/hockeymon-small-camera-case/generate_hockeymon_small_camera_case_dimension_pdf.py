@@ -1768,6 +1768,26 @@ def _catalog_scene_rear_fans(ax, entry):
 
 
 def _catalog_scene_bottom_mount(ax, entry):
+    if entry.name in {"BOTTOM_MOUNT_BRACKET_POST_RIM_OVERLAP_ENABLED",
+                       "BOTTOM_MOUNT_NUT_POST_MAX_EDGE_OVERLAP"}:
+        boss = C["BOTTOM_MOUNT_NUT_HOLDER_OUTER_DIAMETER"] / 2
+        post = C["CAMERA_BRACKET_POST_BASE_DIAMETER"] / 2
+        overlap = C["BOTTOM_MOUNT_NUT_POST_MAX_EDGE_OVERLAP"]
+        support = ((C["BOTTOM_MOUNT_POST_DIAMETER"]
+                    + C["BOTTOM_MOUNT_POST_RECESS_DIAMETER_CLEARANCE"]) / 2
+                   + C["BOTTOM_MOUNT_RECESSED_SUPPORT_WALL_THICKNESS"])
+        ax.add_patch(Circle((110, 25), support, facecolor=LIGHT, edgecolor=GREEN))
+        ax.add_patch(Circle((110 + boss + post - overlap, 25), post,
+                            facecolor="#d8e0e5", edgecolor=GRAY))
+        ax.add_patch(Circle((110, 25), boss, facecolor="#dcebdd", edgecolor=GREEN))
+        ax.add_patch(Circle((110, 25), C["BOTTOM_MOUNT_HOLE_DIAMETER"] / 2,
+                            facecolor=WHITE, edgecolor=INK))
+        return _catalog_scene(
+            "FLAT MOUNT / BRACKET-POST CONTACT, PLAN",
+            h=(110 - boss, 110 + boss, 5, 13), v=(13, 37, 150, 122),
+            gap=((110 + boss - overlap, 25), (110 + boss, 25)),
+            position=((110, 25), (110 + boss + post - overlap, 25)),
+            area=(110, 25), preferred="gap")
     ax.add_patch(Rectangle((25, 9), 180, 6, facecolor="#cce0ec", edgecolor=BLUE, lw=1.0))
     ax.add_patch(Polygon([(81, 9), (149, 3), (149, 15), (81, 15)], closed=True,
                          facecolor="#ccebd7", edgecolor=GREEN, lw=1.0))
@@ -3634,7 +3654,7 @@ def page_acoustic(pdf):
 def page_nut(pdf):
     fig=new_sheet(13,"RECESSED ANGLED BOTTOM CAPTIVE-NUT MOUNT",
                   "The full pole enters the flat case bottom; a continuous 3 mm floor-rooted plinth supports the tilted backing roof and captive-nut boss")
-    ax=panel(fig,[0.065,0.43,0.47,0.44],"AUTO-RESOLVED FLOOR LOCATION","BOTTOM / PLAN")
+    ax=panel(fig,[0.065,0.43,0.47,0.44],"PREFERRED FLOOR LOCATION (BEFORE AUTO SEARCH)","BOTTOM / PLAN, NTS")
     depth=float(val("BODY_DEPTH",233.661)); width=float(val("BODY_WIDTH",180)); frac=float(val("BOTTOM_MOUNT_HOLE_FRONT_TO_BACK_FRACTION",0.5))
     outline=soft_triangle(depth,width,0.75,0.55)
     ax.add_patch(Polygon(outline,closed=True,facecolor="#edf4f7",edgecolor=BLUE,lw=1.3))
@@ -3696,7 +3716,8 @@ def page_nut(pdf):
 
     note_box(fig,[0.065,0.18,0.285,0.17],"ANGLE + PLACEMENT",
              ["Mount axis is fixed on the exact left/right centerline",
-              "BOTTOM_MOUNT_HOLE_AUTO_FRONT_TO_BACK enables fore/aft search",
+              "Auto search moves the preferred station to clear hardware.",
+              f"Flat mount: rim may join a bracket post; boss edge overlap <= {mm('BOTTOM_MOUNT_NUT_POST_MAX_EDGE_OVERLAP',0.4)}.",
               f"forward case tilt on vertical post = {deg('BOTTOM_MOUNT_FORWARD_TILT_DEG',20)}",
               f"edge clearance = {mm('BOTTOM_MOUNT_HOLE_EDGE_CLEARANCE',3)}",
               "The exterior bottom remains on the flat Z=0 print plane."],BLUE)
