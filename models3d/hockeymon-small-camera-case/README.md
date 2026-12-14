@@ -1,6 +1,6 @@
 # HockeyMON small camera case
 
-The default case uses an **external battery**, **two rear 40 × 40 × 10 mm intake
+The default case uses an **external battery**, **two rear 60 × 60 × 15 mm intake
 fans**, and **two continuous USB-C cables** entering through the rear rim. The
 lid is closed; the internal battery cradle, retaining bar, large top fan and
 fan fairing are omitted.
@@ -21,16 +21,31 @@ This saves **81.86 mm front to back** and **7 mm in body height**, removes the
 entire top fan assembly, and reduces body bounding-box volume by about **39%**.
 The existing side knob extends beyond the body envelope.
 
-The camera-side outline, camera positions, cartridge, gears, worm supports,
-shaft exit and ±12° physical stops are retained. The rated adjustment remains
-±10°, giving 60–80° between the camera axes. The camera and bracket clearances
-set the minimum useful height and width. The rear wall is trimmed at X=40 mm;
-this leaves room for the internal fans, posts and cable leads without shrinking
-the functional mechanism. The shell is still 3.2 mm thick.
+The camera-side outline, camera positions, pivots, gears, worm supports and
+shaft exit are retained. The adjustable camera now travels **−5° to +20°**
+relative to its original zero pose, giving **65–90° between the camera axes**.
+The rated span is 25°; physical stops are at **−7° and +22°** (63–92° separation).
+The cartridge's stop slot and lower wheel pocket follow this asymmetric sweep.
+Its lower outer corner is reshaped to the existing cavity, retaining a 5 mm
+tray frame around the ventilation openings.
+Local base relief clears the cartridge through both physical stops. The lens
+mouths are 62 × 60 mm; the adjustable mouth is recessed another 2.5 mm to
+retain lens protrusion at the wide end. The lid carries the matching upper opening.
+
+The camera and bracket clearances set the minimum useful height and width.
+The rear wall remains at X=40 mm and the shell is still 3.2 mm thick. Placement
+uses the original enclosure reference envelope; increasing travel cannot silently
+grow the case. The complete installed motion and service paths are validated.
 
 The original **bottom bolt seat and captive 1/4-inch nut assembly** remain in
 the base. Its position is solved within the shorter shell to keep access clear.
-Print the matching new base and lid together; the previous lid is too long.
+For the wider range and fan inserts, reprint the **base, rotating camera cartridge
+and matching lid**, plus **both 62 mm fan gaskets** for the new fans. Keep the
+original bottom mounting hardware. The existing
+adjustable-camera hold-down was checked against the new base/lid and the complete
+physical sweep and can be reused, even though its regenerated STL has a wider
+clearance cut. The former 42 mm gaskets must be replaced for the larger fans.
+The fixed bracket, bearing caps, pinion post, cable clamps and knob are unchanged.
 
 ![Retained bottom mounting seat](docs/images/external_power_bottom.png)
 
@@ -42,7 +57,7 @@ perimeter locating lip. The retained post centers are **X=1 mm, Y=±95 mm**,
 inner pair clears the space directly in front of the rear fans without changing
 the **166.72 × 231.00 × 74.65 mm** body envelope or bottom mount location.
 
-Both posts sit beside the **40 mm fans and 42 mm gaskets**, with 18.75 mm from
+Both posts sit beside the **60 mm fans and 62 mm gaskets**, with 3.75 mm from
 the post surface to the gasket's outer side. Any lid post that overlaps a fan/
 gasket footprint must be at least **50 mm from the inner rear wall to the nearest
 post surface**. The solver reserves the larger fan/gasket width plus 1 mm on
@@ -52,9 +67,8 @@ the cameras and other internal hardware.
 
 Engage the front anchor, lower the lid into its lip and tighten the two screws.
 The anchor and wide screw spacing make two screws a reasonable retention layout;
-actual TPU rear-edge/corner flex still needs a print check. Reprint the base to
-remove the old inner posts and the lid to close their unused holes. The other
-parts, including the cable clamps and pinion post, are unchanged.
+actual TPU rear-edge/corner flex still needs a print check. The wider-range
+revision retains this two-screw layout and the 50 mm rear fan reservation rule.
 
 ## Pinion-gear post
 
@@ -105,24 +119,39 @@ Thinner cables need a suitable soft sleeve to reach the supported diameter.
 Actual cable stiffness, jacket grip and heat-set fit still need a bench check.
 
 To remove a cable, open the lid, unscrew its bar and lift the jacket out of the
-rim slot. No disposable ties are needed. **Reprint the base and both clamp bars**
-for this revision; the lid, camera mechanism, fan mounts and all other prints
-are unchanged. The case's outer dimensions and the rear cable openings are
-unchanged. Existing printed tie ledges do not have enough material for these
-insert pockets; this is not a drill-and-insert retrofit.
+rim slot. No disposable ties are needed. The existing reusable clamp bars
+and their hardware remain compatible with the wider-range base.
 
-Fan mounts use **32 mm screw spacing**, **3.4 mm through-holes**, and **36 mm
-air openings**. The fans mount inside and blow toward the cameras. Keep loose
+Fan mounts use **50 mm screw spacing** and **55 mm air openings**. Each internal
+62 mm square pad now provides at least **7 mm of total wall/pad thickness**.
+Install **eight M3 × 5 mm heat-set inserts from outside**, four per fan, into
+**4.0 mm pilot × 5.5 mm-deep pockets** with **4.8 × 0.6 mm entry reliefs**.
+The remaining **1.5 mm backing** has a **3.4 mm screw-clearance passage**.
+Use the insert supplier's recommended pilot diameter if it differs from 4.0 mm;
+heat-set fit still needs a print check. The additional pad thickness grows inward,
+keeping the case's external dimensions unchanged. A 45° lower ramp supports
+the added thickness during printing.
+
+Install fan screws **from inside**, through the fan and 2 mm gasket into the
+inserts. The 5 mm inserts seat flush with the outside rear face. Select screw
+length for the actual fan, gasket compression, pad stack and desired thread
+engagement; do not assume the previous through-bolt length. The fans mount
+inside and blow toward the cameras. Their centers are **Y=±55 mm, Z=37 mm**;
+this keeps the larger frames clear of the USB clamp bars. Local rear lid-lip
+reliefs clear the taller pads and gaskets while retaining the roof and two screws.
+The 50 mm pattern follows the [60 mm fan reference mounting dimensions](https://www.noctua.at/en/products/nf-a6x25-pwm/specifications);
+the configured fan thickness is the requested **15 mm**. Keep loose
 cable loops away from their blades and the moving gear. Fan power distribution,
 connector sizes and any splitter boards must be checked against the actual
 chosen hardware; no electronics or third power entry is modeled.
 
-The two lens openings provide about **2574 mm²** of free exhaust area, versus
-**2036 mm²** of gross fan openings. The existing 4.5 mm under-camera gap and
-open cartridge floor remain. Final-mesh ray checks retain at least **29.8%**
-and **32.5%** unobstructed rear-face coverage for the adjustable and fixed
-cameras across the rated yaw range. These are geometric airflow checks,
-not measured flow or temperature results. Qualify sustained recording
+The two lens openings provide about **3628 mm²** of free exhaust area, versus
+**4752 mm²** of gross fan openings. The existing 4.5 mm under-camera gap and
+open cartridge floor remain. The larger lens mouths retain the configured
+**0.75 minimum exhaust/inlet area ratio** with the larger fans. Final-mesh ray
+checks also verify unobstructed rear-face coverage for both cameras across the
+rated range. These are geometric airflow checks, not measured flow or temperature
+results. Qualify sustained recording
 temperatures and fan noise with the actual cameras, fans and cable routing.
 
 ## Lid artwork and materials
@@ -160,10 +189,10 @@ flexible boot seals and TPU fan covers retain purple TPU for AMS.
 
 ## Internal fan gaskets
 
-Two **42 × 42 × 2 mm black TPU 85A gaskets** fit between the base's internal
-fan pads and the **10 mm fans**. The mounting stack extends **12 mm inward**
-from each existing pad. The case's width, depth and height are unchanged.
-Each flat gasket keeps the **36 mm airway**, **32 mm screw spacing** and
+Two **62 × 62 × 2 mm black TPU 85A gaskets** fit between the base's internal
+fan pads and the **15 mm fans**. The mounting stack extends **17 mm inward**
+from each thickened pad. The case's width, depth and height are unchanged.
+Each flat gasket keeps the **55 mm airway**, **50 mm screw spacing** and
 **3.4 mm screw-clearance holes**. Allow an additional 2 mm of screw grip length
 and tighten only enough to seat the gasket; screw clamping can transmit noise.
 
@@ -209,6 +238,9 @@ The post regression compares its delivered STL with the original camera case's
 shaft/collar mesh and checks the collar-down print orientation.
 The lid regression checks the two bores, closed former holes, unchanged envelope
 and rejection of manual/automatic posts inside the 50 mm fan reservation.
+The range regression checks both actual asymmetric stop contacts, unchanged
+pivot/envelope dimensions, outside insert access, retained pilot walls and
+backing shoulders, including rejection of a pilot drilled through its shoulder.
 
 The dimension guide is generated from the current source. Its feature catalog
 also documents optional legacy configurations. To use an internal battery

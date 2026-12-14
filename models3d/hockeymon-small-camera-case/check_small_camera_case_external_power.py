@@ -11,19 +11,19 @@ exec(compile(source.read_bytes(), str(source), "exec"), m)
 m.update(REAR_BATTERY_SLOT_ENABLED=False, FAN_MOUNT_MODE="rear_wall_pair",
          REAR_CABLE_ENTRIES_ENABLED=True, FAN_ACOUSTIC_ATTENUATOR_ENABLED=False,
          REAR_HEIGHT_REDUCTION=0.0, COMPACT_REAR_WALL_X=40.0,
-         REAR_FAN_CENTER_TANGENTS=None, REAR_FAN_CENTERLINE_OFFSET=50.0,
+         REAR_FAN_CENTER_TANGENTS=None, REAR_FAN_CENTERLINE_OFFSET=55.0,
          REAR_CABLE_STRAIGHT_RUN=24.0)
 m["clear_scene"]()
 m["validate_config"]()
 assert not m["REAR_BATTERY_SLOT_ENABLED"] and not m["lid_fan_enabled"]()
-assert m["REAR_FAN_FRAME_SIZE"] == 40 and m["BOTTOM_MOUNT_NUT_HOLDER_ENABLED"]
+assert m["REAR_FAN_FRAME_SIZE"] == 60 and m["BOTTOM_MOUNT_NUT_HOLDER_ENABLED"]
 cameras, footprint = m["resolve_camera_layout"]()
 footprint = m["radially_expand_loop"](footprint, m["CAMERA_CARTRIDGE_SHELL_EXPANSION"])
 original = m["adjustable_mechanism_layout"](cameras, footprint)
 footprint, mechanism = m["resolve_rear_envelope_converged"](footprint, cameras)
 for key in ("pivot", "idler_center", "worm_center", "wall_point", "inner_block", "outer_block"):
     assert (mechanism[key] - original[key]).length < 0.001, key
-assert mechanism["hard_stop_limit_deg"] == 12.0
+assert (mechanism["hard_stop_yaw_min_deg"], mechanism["hard_stop_yaw_max_deg"]) == (-7.0, 22.0)
 assert max(x for x, _ in footprint) == m["COMPACT_REAR_WALL_X"]
 assert max(x for x, _ in footprint) - min(x for x, _ in footprint) < 170
 

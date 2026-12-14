@@ -1741,7 +1741,7 @@ def _catalog_scene_rear_fans(ax, entry):
     else:
         preferred = None
     return _catalog_scene(
-        "40 MM FAN PAD ELEVATION / FAN-TO-BOOT SECTION",
+        f"{C['REAR_FAN_FRAME_SIZE']:g} MM FAN PAD ELEVATION / FAN-TO-BOOT SECTION",
         h=(137, 159, 7, 9), v=(10, 44, 211, 202),
         gap=((159, 27), (172, 27)), diameter=(60.5, 27, 12),
         radial=(60.5, 27, 0, 12), position=((23, 10), (60.5, 27)),
@@ -3360,15 +3360,17 @@ def page_carrier_guard(pdf):
     setup(ax2,-48,50,-38,38)
 
     ax3=panel(fig,[0.065,0.15,0.57,0.20],"FRONT DATUM THROUGH FULL YAW","TOP / PLAN")
-    for angle,color,alpha in ((-yaw,GRAY,0.14),(0,ORANGE,0.22),(yaw,GRAY,0.14)):
+    yaw_center = float(val("ADJUSTABLE_CAMERA_YAW_CENTER_DEG",0))
+    yaw_low, yaw_high = yaw_center-yaw, yaw_center+yaw
+    for angle,color,alpha in ((yaw_low,GRAY,0.14),(0,ORANGE,0.22),(yaw_high,GRAY,0.14)):
         ax3.add_patch(Polygon(rotated_rect(0,0,45,72,angle),closed=True,facecolor=color,alpha=alpha,edgecolor=color,lw=0.9))
         rad=math.radians(angle)
         cx=-22*math.cos(rad); cy=-22*math.sin(rad)
         ax3.add_patch(Rectangle((cx-front_w/2,cy-2.5),front_w,5,angle=angle,rotation_point="center",facecolor="#f3c7aa",edgecolor=ORANGE,lw=0.8))
     ax3.plot([-31,-31],[-48,48],color=BLUE,lw=2.0,ls="--")
     ax3.text(-34,42,"OPEN EYE-MOUTH PLANE",rotation=90,va="top",ha="right",color=BLUE,fontsize=7,weight="bold")
-    ax3.add_patch(Arc((0,0),58,58,theta1=180-yaw,theta2=180+yaw,edgecolor=ORANGE,lw=1.1))
-    ax3.text(-15,31,"+/- ADJUSTABLE_CAMERA_YAW_RANGE_DEG",color=ORANGE,
+    ax3.add_patch(Arc((0,0),58,58,theta1=180+yaw_low,theta2=180+yaw_high,edgecolor=ORANGE,lw=1.1))
+    ax3.text(-15,31,f"YAW {yaw_low:+g} TO {yaw_high:+g} DEG",color=ORANGE,
              fontsize=label_font_size("ADJUSTABLE_CAMERA_YAW_RANGE_DEG", 7.5),weight="bold")
     leader(ax3,(-22,0),(30,-35),"front datum is solved on flat body land\nand checked at every yaw sample",GREEN)
     setup(ax3,-48,55,-52,52)
@@ -3509,7 +3511,7 @@ def page_fans(pdf):
 
 
 def page_rear_fans(pdf):
-    fig=new_sheet(None,"TWO REAR 40 MM INTAKE FANS / CLOSED ROOF",
+    fig=new_sheet(None,f"TWO REAR {C['REAR_FAN_FRAME_SIZE']:g} MM INTAKE FANS / CLOSED ROOF",
                   "Air enters at the rear, passes over the camera bodies, and exits around both lens housings")
     ax=panel(fig,[0.065,0.40,0.56,0.47],"FAN MOUNTING PATTERN","REAR (+X), NTS")
     frame=C["REAR_FAN_FRAME_SIZE"]
@@ -3526,19 +3528,33 @@ def page_rear_fans(pdf):
     dim_h(ax,centers[-1]-spacing/2,centers[-1]+spacing/2,8,z-spacing/2,"REAR_FAN_MOUNT_SPACING",PURPLE)
     setup(ax,min(centers)-frame/2-10,max(centers)+frame/2+10,0,80)
     ax2=panel(fig,[0.65,0.40,0.285,0.47],"INTERNAL FAN AND AIRFLOW","SIDE, NTS")
-    ax2.add_patch(Rectangle((35,10),4,55,facecolor=LIGHT,edgecolor=BLUE))
-    ax2.add_patch(Rectangle((25,18),10,40,facecolor="#e5e8e9",edgecolor=GREEN))
+    outer=40.0
+    pad_depth=C["REAR_FAN_INSERT_DEPTH"]+C["REAR_FAN_INSERT_BACKING_THICKNESS"]
+    inner=outer-pad_depth
+    gasket=C["FAN_GASKET_THICKNESS"]
+    fan_back=inner-gasket-C["REAR_FAN_DEPTH"]
+    ax2.add_patch(Rectangle((outer-C["BODY_WALL_THICKNESS"],0),C["BODY_WALL_THICKNESS"],70,facecolor=LIGHT,edgecolor=BLUE))
+    ax2.add_patch(Rectangle((inner,z-C["REAR_FAN_PAD_SIZE"]/2),pad_depth,C["REAR_FAN_PAD_SIZE"],facecolor=LIGHT,edgecolor=BLUE))
+    ax2.add_patch(Rectangle((inner-gasket,z-frame/2),gasket,frame,facecolor=PURPLE,edgecolor=PURPLE))
+    ax2.add_patch(Rectangle((fan_back,z-frame/2),C["REAR_FAN_DEPTH"],frame,facecolor="#e5e8e9",edgecolor=GREEN))
+    for hole_z in (z-spacing/2,z+spacing/2):
+        pilot=C["REAR_FAN_INSERT_HOLE_DIAMETER"]
+        ax2.add_patch(Rectangle((outer-C["REAR_FAN_INSERT_DEPTH"],hole_z-pilot/2),C["REAR_FAN_INSERT_DEPTH"],pilot,facecolor=WHITE,edgecolor=PURPLE,lw=0.6))
+        ax2.add_patch(Rectangle((inner,hole_z-1.7),C["REAR_FAN_INSERT_BACKING_THICKNESS"],3.4,facecolor=WHITE,edgecolor=PURPLE,lw=0.6))
     ax2.add_patch(Rectangle((-20,15),15,43,facecolor=LIGHT,edgecolor=INK))
-    ax2.add_patch(FancyArrowPatch((52,37),(-5,37),arrowstyle="-|>",mutation_scale=16,color=GREEN))
+    ax2.add_patch(FancyArrowPatch((55,z),(0,z),arrowstyle="-|>",mutation_scale=16,color=GREEN))
     ax2.text(-18,63,"CAMERA",fontsize=7)
-    dim_h(ax2,25,35,6,18,"REAR_FAN_DEPTH",GREEN)
-    setup(ax2,-26,60,0,80)
+    ax2.text(43,63,"INSERTS\nFROM OUTSIDE",fontsize=6,ha="center",color=PURPLE)
+    ax2.add_patch(FancyArrowPatch((53,58),(40,z+spacing/2),arrowstyle="-|>",mutation_scale=9,color=PURPLE))
+    ax2.annotate(f"{pad_depth:g} mm pad",xy=((inner+outer)/2,12.5),xytext=(5,4),fontsize=6,color=BLUE,arrowprops=dict(arrowstyle="->",color=BLUE))
+    setup(ax2,-26,62,0,80)
     note_box(fig,[0.065,0.16,0.42,0.19],"INSTALLATION",[
         f"Two {frame:g} x {frame:g} x {C['REAR_FAN_DEPTH']:g} mm fans, mounted inside.",
-        f"Four {C['REAR_FAN_MOUNT_HOLE_DIAMETER']:g} mm holes per fan on {spacing:g} mm centers.",
+        f"Four M3 x 5 mm inserts per fan, installed from OUTSIDE; {spacing:g} mm centers.",
+        f"Pilot {C['REAR_FAN_INSERT_HOLE_DIAMETER']:g} x {C['REAR_FAN_INSERT_DEPTH']:g} mm; backing {C['REAR_FAN_INSERT_BACKING_THICKNESS']:g} mm.",
         f"Opening diameter {C['REAR_FAN_AIR_OPENING_DIAMETER']:g} mm; centers at Z={z:g} mm.",
         "Both fans blow into the case. The top has no fan or fan opening.",
-        "Select fasteners for the purchased fan and measured mounting pad stack.",
+        "Screws enter from inside through the fan and gasket into the outside-loaded inserts.",
     ],GREEN)
     note_box(fig,[0.515,0.16,0.42,0.19],"COOLING LIMITS",[
         f"Under-camera air gap remains {C['CAMERA_FLOOR_CLEARANCE']:g} mm.",

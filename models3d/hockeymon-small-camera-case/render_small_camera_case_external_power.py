@@ -31,6 +31,18 @@ def main():
         # fan component is added to the print project.
         for part in (fan,hub):
             m["assign_material"](part,"Purchased_Fan_Gray",(0.15,0.17,0.19,1))
+    if m["REAR_FAN_INSERT_ENABLED"]:
+        for tangent in m["rear_fan_center_tangents"]():
+            for record in m["rear_fan_insert_records"](footprint,tangent):
+                insert=m["cylinder_prism_axis"]("Fan_M3_Insert_Reference_Not_For_Print",
+                    record["angle"],record["entry"]-5,record["entry"],2.3,
+                    record["tangent"],record["z"])
+                thread=m["cylinder_prism_axis"]("Fan_Insert_Thread_Reference",
+                    record["angle"],record["entry"]-5.1,record["entry"]+0.1,1.5,
+                    record["tangent"],record["z"])
+                m["boolean_difference"](insert,[thread])
+                m["assign_material"](insert,"Fan_Brass_Insert",(0.75,0.48,0.12,1))
+                insert["reference_only"]=True
     # Purchased fasteners and short cable routes are assembly references only.
     # The print exporter ran before these objects were created.
     clamp_screws = []
