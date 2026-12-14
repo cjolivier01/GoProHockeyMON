@@ -268,6 +268,21 @@ def render_shell_channels(parts):
     render(model.GENERATED / "shell_channels.png", (0, -480, 820), (0, 0, 18), 690, labels)
 
 
+def render_shaft_base_joint(parts):
+    """Show the actual raised joint and the groove with the sleeve lifted off."""
+    hidden = {obj: obj.hide_render for obj in bpy.context.scene.objects}
+    for obj in bpy.context.scene.objects:
+        obj.hide_render = obj not in (parts['base'], parts['middle_band'])
+    x = model.WORM_X
+    render(model.GENERATED / 'shaft_base_joint.png',
+           (x + 12, -220, 65), (x, -96, 20), 84)
+    parts['middle_band'].hide_render = True
+    render(model.GENERATED / 'shaft_base_groove.png',
+           (x + 42, -200, 105), (x, -96, 19), 80)
+    for obj, value in hidden.items():
+        obj.hide_render = value
+
+
 def render(path, eye, focus, scale, annotate=None, *, clip_end=1000, background=0.14):
     scene = bpy.context.scene
     bpy.ops.object.camera_add(location=eye)
@@ -551,6 +566,7 @@ def main():
         )
     show_hardware()
     model.GENERATED.mkdir(exist_ok=True)
+    render_shaft_base_joint(parts)
     render(model.GENERATED / "assembly_closed.png", (95, -270, 127), (0, -8, 21), 274)
     render(model.GENERATED / "lid_branding.png", (0, -5, 340), (0, -5, 20), 300)
     render(model.GENERATED / "rear_io.png", (-40, 272, 82), (-8, 21, 23), 258)
