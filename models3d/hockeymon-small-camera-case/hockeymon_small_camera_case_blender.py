@@ -28351,6 +28351,13 @@ def add_adjustable_camera_base_hardware(base, cameras, footprint):
             slope_tray_roof=True,
         )
         for index, cutter in enumerate(hardware_member_cutters, start=1):
+            # These analytical boxes are larger than the final shell-trimmed
+            # cartridge. Like the first sweep pass, constrain them to the
+            # cavity so neither the pocket nor its sloped roof opens the skin.
+            apply_boolean(
+                cutter, carrier_cavity_volume(footprint, 0.01), "INTERSECT",
+                "Hardware_Member_Fixed_Shell_Limit", solver="MANIFOLD",
+            )
             boolean_difference(
                 base,
                 [cutter],
@@ -34085,6 +34092,66 @@ def validate_object(obj, *, allow_islands=False) -> None:
         diagnostics.sort(reverse=True)
         print(f"DISCONNECTED_SHELL_BOUNDS {obj.name}: {diagnostics}")
         raise RuntimeError(f"{obj.name} has {shells} connected shells")
+
+
+def validate_lower_front_wall(base, footprint):
+    """Require a continuous wall below the camera apertures in the final base.
+
+    A through-slot can still be a watertight single mesh. Subtract the final
+    base from a solid witness inside the nominal front skin to detect missing
+    wall material, independently of the cutter geometry and slicer warnings.
+    """
+    z0 = BOTTOM_THICKNESS + 0.2
+    z1 = min(
+        camera_eye_center_z() - EYE_MOUTH_HEIGHT / 2.0 - 0.2,
+        BOTTOM_THICKNESS + CAMERA_CARRIER_BOTTOM_CLEARANCE
+        + CAMERA_CARRIER_TRAY_THICKNESS + CAMERA_CARRIER_SWEEP_CUT_CLEARANCE
+        + BODY_WALL_THICKNESS,
+    )
+    if z1 <= z0:
+        return
+    # Leave the loft surfaces and shallow assembly reliefs outside the
+    # witness; the default wall must retain a continuous 2.2 mm solid core.
+    margin = min(0.5, BODY_WALL_THICKNESS / 4.0)
+    levels = sorted({z0, z1, *(z for z, _ in BODY_SECTIONS if z0 < z < z1)})
+
+    def sections(z_values, inset):
+        return tuple((z, inset_footprint_loop(
+            scale_loop(footprint, body_scale_at_z(z)), inset,
+        )) for z in z_values)
+
+    witness = loft_solid("Lower_Front_Wall_Witness", sections(levels, margin))
+    try:
+        cavity = loft_solid("Lower_Front_Wall_Witness_Cavity", sections(
+            [z0 - 1.0, *levels, z1 + 1.0], BODY_WALL_THICKNESS - margin,
+        ))
+        boolean_difference(witness, [cavity], "Lower_Front_Wall_Witness_Skin",
+                           solver="MANIFOLD")
+        front, rear = min(x for x, _ in footprint), max(x for x, _ in footprint)
+        limit = front + (rear - front) / 3.0
+        y0, y1 = min(y for _, y in footprint), max(y for _, y in footprint)
+        crop = add_beveled_box(
+            "Lower_Front_Wall_Witness_Crop",
+            (limit - front + 1.0, y1 - y0 + 2.0, z1 - z0 + 2.0),
+            ((front - 1.0 + limit) / 2.0, (y0 + y1) / 2.0, (z0 + z1) / 2.0),
+            bevel=0,
+        )
+        apply_boolean(witness, crop, "INTERSECT", "Lower_Front_Wall_Witness_Region",
+                      solver="MANIFOLD")
+        apply_boolean(witness, duplicate_object(base, "Lower_Front_Wall_Base_Probe"),
+                      "DIFFERENCE", "Lower_Front_Wall_Missing_Material", solver="MANIFOLD")
+        bm = bmesh.new()
+        try:
+            bm.from_mesh(witness.data)
+            missing = abs(bm.calc_volume(signed=True)) if bm.faces else 0.0
+        finally:
+            bm.free()
+        if missing > 0.01:
+            raise RuntimeError(f"Lower front wall is open or thinned: {missing:.6f} mm3 missing")
+        print(f"LOWER_FRONT_WALL PASS z={z0:.2f}..{z1:.2f} "
+              f"skin={BODY_WALL_THICKNESS - 2 * margin:.2f}mm missing={missing:.6f}mm3")
+    finally:
+        bpy.data.objects.remove(witness, do_unlink=True)
 
 
 def validate_final_worm_hardware_cavities(base, mechanism):
@@ -40951,6 +41018,7 @@ def build_hockeymon_small_camera_case():
         cameras,
     )
     validate_object(base)
+    validate_lower_front_wall(base, footprint)
     validate_final_worm_hardware_cavities(base, mechanism)
     validate_worm_input_knob(
         camera_worm_input_knob,

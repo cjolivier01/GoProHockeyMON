@@ -12,6 +12,7 @@ def main():
     m = {"__name__": "external_power_render", "__file__": str(source)}
     exec(compile(source.read_bytes(), str(source), "exec"), m)
     m["EXPORT_STL"] = False
+    m["EXPORT_3MF"] = False
     base, lid = m["build_hockeymon_small_camera_case"]()
     footprint = m["_RESOLVED_REAR_ENVELOPE"]["footprint"]
     for index, tangent in enumerate(m["rear_fan_center_tangents"](), 1):
@@ -150,6 +151,20 @@ def main():
     camera.rotation_euler = (target - camera.location).to_track_quat("-Z", "Y").to_euler()
     camera.data.ortho_scale = 85
     scene.render.filepath = str(output / "external_power_mount.png")
+    bpy.ops.render.render(write_still=True)
+    bpy.data.objects.remove(detail, do_unlink=True)
+    # Show the repaired exterior skin below the adjustable camera. This is
+    # another documentation-only lower section, not an exported print part.
+    detail = m["duplicate_object"](base, "Front_Wall_Lower_18mm_Section")
+    crop = m["add_beveled_box"]("Front_Wall_Detail_Crop", (60, 96, 18),
+        (-105, -20, 9), bevel=0)
+    m["apply_boolean"](detail, crop, "INTERSECT", "Front_Wall_Detail_Section", solver="MANIFOLD")
+    detail.hide_render = False
+    target = Vector((-111, -24, 8))
+    camera.location = target + Vector((-90, -60, 55))
+    camera.rotation_euler = (target - camera.location).to_track_quat("-Z", "Y").to_euler()
+    camera.data.ortho_scale = 85
+    scene.render.filepath = str(output / "external_power_front_wall.png")
     bpy.ops.render.render(write_still=True)
     bpy.data.objects.remove(detail, do_unlink=True)
     for obj, hidden in visibility:
