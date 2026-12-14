@@ -30,10 +30,17 @@ Its lower outer corner is reshaped to the existing cavity, retaining a 5 mm
 tray frame around the ventilation openings.
 Local base relief clears the cartridge through both physical stops. Its
 front-wall pockets have **45° sloping roofs**, removing the unsupported ledge
-below the adjustable camera opening. The slope removes material above the
-clearance pocket, preserving the full camera travel and external case size.
+below the adjustable camera opening. Both clearance passes are constrained
+to the original cavity, preserving the **3.2 mm nominal outer wall** instead
+of cutting a slot through the lower front. The sloped relief stays inside
+that skin, preserving the full camera travel and external case size.
 Only the base needs reprinting for this change; all other parts from the
 60 mm fan / wider-travel revision remain compatible.
+
+The detail below is a **cropped lower 18 mm section** around the adjustable
+camera; the complete base retains the upper wall and camera opening.
+
+![Closed lower front wall below the adjustable camera](docs/images/external_power_front_wall.png)
 
 The lens
 mouths are 62 × 60 mm; the adjustable mouth is recessed another 2.5 mm to
@@ -272,7 +279,11 @@ the separate artwork STL shares the lid STL's print coordinates.
 
 The build validates manifold solids, the full installed mechanism and service
 paths, nut retention, fan envelopes, cable passage and print-bed fit. The
-external-power regression also checks drive datums, top-loading cable slots,
+final lower-front-wall check also verifies a continuous 2.2 mm-thick core
+inside the nominal 3.2 mm skin below the camera openings; the 0.5 mm margins
+allow the loft surfaces and shallow assembly reliefs. Its regression checks the exported base and rejects
+deliberate 1 mm through-holes that still pass single-shell manifold validation.
+The external-power regression also checks drive datums, top-loading cable slots,
 insert pockets and blind floors, clamp/screw/driver clearances, removable bars,
 4–6 mm cable bends, solid lid capture and rejection of blocked or blind cable passages.
 The guide regression renders explicit, symmetric and automatic fan positions.
