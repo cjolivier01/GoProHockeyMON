@@ -55,6 +55,9 @@ original full-rim post clearance.
 **For this mount relocation, reprint only the base.** All other parts from the
 60 mm fan / 65–90° revision remain compatible, including the bottom hardware.
 
+The detail below shows only the **lower 18 mm** as a section; the actual bracket
+posts retain their full height.
+
 ![Lower 18 mm section showing the outer rim joining the bracket post beside the raised nut boss](docs/images/external_power_mount.png)
 
 When upgrading from the earlier 40 mm fan / 60–80° case, also reprint the
