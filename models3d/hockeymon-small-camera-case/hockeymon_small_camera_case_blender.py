@@ -11,7 +11,7 @@ This builds a printable two-part HockeyMON Small camera case with:
 * removable, button-relieved camera clamps using M3 heat-set inserts,
 * two camera openings on the same side with the lens faces projecting through,
 * camera axes angled apart in plan,
-* two 40 mm rear intake fans and a closed lid,
+* two 60 mm rear intake fans and a closed lid,
 * two rear cable entries and the retained bottom mounting bolt assembly,
 * an optional projecting eyelid/visor directly above each camera opening.
 
@@ -500,10 +500,10 @@ EYE_ADJUSTABLE_BODY_RELIEF_DEPTH = 3.0
 EYE_ADJUSTABLE_BODY_RELIEF_MIN_FRONT_DATUM = 2.0
 EYE_ADJUSTABLE_BODY_RELIEF_INWARD_EXTENT = 5.0
 EYE_ADJUSTABLE_BODY_RELIEF_CLEARANCE = 0.35
-# Advance only the adjustable eye mouth relative to its camera.  This clears
-# the last body/contact-plane interference while keeping the camera/cartridge at the
-# closest mutual-non-overlap radius and over 7.2 mm through the eye at yaw.
-ADJUSTABLE_EYE_FORWARD_CLEARANCE_OFFSET = 1.75
+# Recess the adjustable eye mouth 2.5 mm farther than the earlier +1.75 mm
+# offset, keeping the lens ahead of the face at the new +22 degree physical stop.
+# Camera, pivot and drive locations stay fixed; body relief clears the cheek.
+ADJUSTABLE_EYE_FORWARD_CLEARANCE_OFFSET = -0.75
 # When the optional protruding eyelids are enabled, two short root ribs make
 # each split-off center visor monolithic with its lid closure.  The ribs stay
 # inside the removable tongue width, so they pass through the base U-slot.
@@ -514,7 +514,7 @@ EYE_LID_VISOR_ROOT_RIB_EDGE_INSET = 0.35
 # annular ring; camera retention comes from independent fixed/cartridge
 # datums, while the lid-owned upper closure and optional eyelid visor remain.
 EYE_MOUTH_WIDTH = 62.0
-EYE_MOUTH_HEIGHT = 51.5
+EYE_MOUTH_HEIGHT = 60.0
 EYE_MOUTH_CORNER_RADIUS = 14.5
 EYE_MOUTH_FACE_INSET = 1.0
 EYE_MOUTH_RECESS_DEPTH = 5.0
@@ -603,7 +603,10 @@ CAMERA_NOSE_MAX_EXPANSION = 80.0
 # to clear the complete configured motion range.
 CAMERA_CARTRIDGE_WORM_ENABLED = True
 ADJUSTABLE_CAMERA_INDEX = 2
-ADJUSTABLE_CAMERA_YAW_RANGE_DEG = 10.0
+# Half-span about the offset, retaining the original camera/pivot zero pose.
+# -5 .. +20 degrees gives 65 .. 90 degrees between the camera axes.
+ADJUSTABLE_CAMERA_YAW_RANGE_DEG = 12.5
+ADJUSTABLE_CAMERA_YAW_CENTER_DEG = 7.5
 ADJUSTABLE_CAMERA_PREVIEW_YAW_DEG = 0.0
 ADJUSTABLE_CAMERA_SWEEP_STEP_DEG = 1.0
 # Mirror the tangent-offset pivot and sector to the enclosure's other side
@@ -1069,11 +1072,11 @@ CAMERA_IDLER_PINION_COLOR = (0.92, 0.55, 0.08, 1.0)
 CAMERA_IDLER_SHAFT_COLOR = (0.34, 0.36, 0.38, 1.0)
 
 # A fixed pin below the camera runs in a reinforced arcuate slot in the moving
-# tray.  HARD_STOP_LIMIT is the physical contact angle, not the slot-end-center
+# tray. HARD_STOP_LIMIT is the half-span about YAW_CENTER, not the slot-end-center
 # angle; the generator shortens the centerline arc to account for running play.
 # This compact stop stays inside the camera footprint, does not compete with
 # bracket posts, and leaves the outboard forced-air paths open.
-CAMERA_HARD_STOP_LIMIT_DEG = 12.0
+CAMERA_HARD_STOP_LIMIT_DEG = 14.5
 CAMERA_HARD_STOP_MIRRORED_EXTRA_LIMIT_DEG = 0.0
 CAMERA_HARD_STOP_PIN_DIAMETER = 6.0
 CAMERA_HARD_STOP_SLOT_RADIUS = 22.0
@@ -1423,24 +1426,24 @@ CAMERA_BRACKET_THUMBSCREW_SEAT_THICKNESS = 2.4
 CAMERA_BRACKET_THUMBSCREW_SEAT_MIN_DROP_Z = 3.0
 
 # Select exactly one purchased-fan arrangement.  "rear_wall_pair" preserves
-# the two 40 mm rear-wall stations and their optional acoustic cartridge.
+# the two 60 mm rear-wall stations and their optional acoustic cartridge.
 # The compact default uses rear intake fans. Legacy "lid_single" and
 # "lid_pair" modes remain available and disable the compact rear trim.
 FAN_MOUNT_MODE = "rear_wall_pair"
 
-# Two 40 mm fan stations on the rear (+X) wall. Each fan
-# seats against an exact 45 x 45 mm flat plane.  Standard 40 mm fan mounting
-# centers are 32 mm apart in both axes.  By default the two centers sit at the
+# Two 60 mm fan stations on the rear (+X) wall. Each fan
+# seats against an exact 62 x 62 mm flat plane. Standard 60 mm fan mounting
+# centers are 50 mm apart in both axes.  By default the two centers sit at the
 # configurable +/- centerline offset with parallel inward flow through the
 # compact flat rear. Local-wall alignment remains optional for legacy shells.
 # Set REAR_FAN_CENTER_TANGENTS to two signed global-Y offsets for an asymmetric layout.
-REAR_FAN_PAD_SIZE = 45.0
+REAR_FAN_PAD_SIZE = 62.0
 REAR_FAN_PAD_GAP = 4.0
 # Signed centers default to +/- this global-Y distance.  Set it to None to
 # derive the distance from (pad size + pad gap) / 2 instead.
-REAR_FAN_CENTERLINE_OFFSET = 50.0
+REAR_FAN_CENTERLINE_OFFSET = 55.0
 REAR_FAN_CENTER_TANGENTS = None
-REAR_FAN_CENTER_Z = 35.0
+REAR_FAN_CENTER_Z = 37.0
 REAR_FAN_ALIGN_TO_LOCAL_WALL = False
 REAR_FAN_WALL_ANGLE_SAMPLE_DISTANCE = 1.0
 # True puts the flat fan seating planes inside the cavity (the default).  False
@@ -1448,16 +1451,24 @@ REAR_FAN_WALL_ANGLE_SAMPLE_DISTANCE = 1.0
 # corresponding nominal wall surface, depending on this selection.
 REAR_FAN_PAD_INSIDE = True
 REAR_FAN_PAD_FACE_OUTSET = 1.5
+# Outside-installed M3 x 5 mm heat-set inserts, with a screw-clearance exit.
+# Grow the square pads inward only; retain at least 1.5 mm behind each pocket.
+REAR_FAN_INSERT_ENABLED = True
+REAR_FAN_INSERT_HOLE_DIAMETER = 4.0
+REAR_FAN_INSERT_DEPTH = 5.5
+REAR_FAN_INSERT_LEADIN_DIAMETER = 4.8
+REAR_FAN_INSERT_LEADIN_DEPTH = 0.6
+REAR_FAN_INSERT_BACKING_THICKNESS = 1.5
 REAR_FAN_PAD_SURFACE_SAMPLES = 24
-REAR_FAN_MOUNT_SPACING = 32.0
+REAR_FAN_MOUNT_SPACING = 50.0
 REAR_FAN_MOUNT_HOLE_DIAMETER = 3.4
-REAR_FAN_AIR_OPENING_DIAMETER = 36.0
-REAR_FAN_FRAME_SIZE = 40.0
-# Configured model is a 40 x 40 x 10 mm fan mounted inside and blowing inward.
+REAR_FAN_AIR_OPENING_DIAMETER = 55.0
+REAR_FAN_FRAME_SIZE = 60.0
+# Configured model is a 60 x 60 x 15 mm fan mounted inside and blowing inward.
 # The keepout is validated against both camera stations and every cartridge
-# yaw pose; use 10 mm for the original slim-fan layout.
-REAR_FAN_DEPTH = 10.0
-REAR_FAN_HUB_DIAMETER = 20.0
+# yaw pose; depth is independent of the frame/mounting pattern.
+REAR_FAN_DEPTH = 15.0
+REAR_FAN_HUB_DIAMETER = 28.0
 REAR_FAN_BODY_CLEARANCE = 1.0
 REAR_FAN_AIRFLOW_DIRECTION = "intake"
 VALIDATE_REAR_FAN_BODY_CLEARANCE = True
@@ -1799,8 +1810,8 @@ REAR_FAN_AUTO_LID_POST_MAX_X = 15.0
 # posts may remain beside the fans, retaining the lid near its rear corners.
 REAR_FAN_LID_POST_CLEARANCE_DEPTH = 50.0
 FAN_GASKET_THICKNESS = 2.0
-FAN_GASKET_OUTER_SIZE = 42.0
-FAN_GASKET_INNER_DIAMETER = 36.0
+FAN_GASKET_OUTER_SIZE = 62.0
+FAN_GASKET_INNER_DIAMETER = 55.0
 FAN_GASKET_SCREW_CLEARANCE = 3.4
 FAN_ACOUSTIC_COLOR = (0.18, 0.42, 0.70, 1.0)
 FAN_GASKET_COLOR = (0.02, 0.02, 0.02, 1.0)
@@ -6372,7 +6383,7 @@ def validate_config() -> None:
         > REAR_FAN_PAD_SIZE
     ):
         raise ValueError(
-            "Acoustic boot seal must remain inside the 45 mm fan contact pad"
+            "Acoustic boot seal must remain inside the fan contact pad"
         )
     if FAN_ACOUSTIC_TROUGH_BOOT_OPENING_SIZE > (
         REAR_FAN_PAD_SIZE - 2.0 * FAN_ACOUSTIC_WALL_THICKNESS
@@ -6401,8 +6412,8 @@ def validate_config() -> None:
         )
     if not math.isfinite(FAN_ACOUSTIC_SERVICE_YAW_DEG):
         raise ValueError("FAN_ACOUSTIC_SERVICE_YAW_DEG must be finite")
-    if CAMERA_CARTRIDGE_WORM_ENABLED and abs(FAN_ACOUSTIC_SERVICE_YAW_DEG) > (
-        ADJUSTABLE_CAMERA_YAW_RANGE_DEG + 1e-9
+    if CAMERA_CARTRIDGE_WORM_ENABLED and not (
+        adjustable_yaw_bounds()[0] <= FAN_ACOUSTIC_SERVICE_YAW_DEG <= adjustable_yaw_bounds()[1]
     ):
         raise ValueError("Acoustic service yaw exceeds the mechanical yaw range")
     if fan_acoustic_attenuator_enabled():
@@ -6982,7 +6993,23 @@ def validate_config() -> None:
         or REAR_FAN_CENTER_Z + REAR_FAN_PAD_SIZE / 2.0 > BASE_HEIGHT
     ):
         raise ValueError("Rear fan pads must fit vertically on the closed base")
-    fan_hole_radius = REAR_FAN_MOUNT_HOLE_DIAMETER / 2.0
+    if REAR_FAN_INSERT_ENABLED:
+        if not REAR_FAN_PAD_INSIDE:
+            raise ValueError("Outside-loaded rear fan inserts require internal pads")
+        if not all(math.isfinite(value) and value > 0 for value in (
+            REAR_FAN_INSERT_DEPTH, REAR_FAN_INSERT_HOLE_DIAMETER,
+            REAR_FAN_INSERT_LEADIN_DIAMETER, REAR_FAN_INSERT_LEADIN_DEPTH,
+            REAR_FAN_INSERT_BACKING_THICKNESS)):
+            raise ValueError("Rear fan insert dimensions must be finite and positive")
+        if REAR_FAN_INSERT_DEPTH < 5.0 or REAR_FAN_INSERT_BACKING_THICKNESS < 1.5:
+            raise ValueError("Rear fan inserts need 5 mm depth and 1.5 mm backing")
+        if not (REAR_FAN_MOUNT_HOLE_DIAMETER < REAR_FAN_INSERT_HOLE_DIAMETER
+                <= REAR_FAN_INSERT_LEADIN_DIAMETER):
+            raise ValueError("Rear fan insert pilot must exceed screw clearance")
+        if REAR_FAN_INSERT_LEADIN_DEPTH >= REAR_FAN_INSERT_DEPTH:
+            raise ValueError("Rear fan insert lead-in consumes the pilot")
+    fan_hole_radius = max(REAR_FAN_MOUNT_HOLE_DIAMETER,
+                          REAR_FAN_INSERT_LEADIN_DIAMETER if REAR_FAN_INSERT_ENABLED else 0.0) / 2.0
     fan_air_radius = REAR_FAN_AIR_OPENING_DIAMETER / 2.0
     fan_corner_distance = math.sqrt(2.0) * REAR_FAN_MOUNT_SPACING / 2.0
     if (
@@ -6994,7 +7021,7 @@ def validate_config() -> None:
         REAR_FAN_MOUNT_SPACING / 2.0 + fan_hole_radius
         > REAR_FAN_PAD_SIZE / 2.0
     ):
-        raise ValueError("Rear fan screw holes exceed the 45 mm seating pad")
+        raise ValueError("Rear fan screw holes exceed the seating pad")
     if rear_wall_fans_enabled():
         (
             fan_open_area,
@@ -7215,14 +7242,8 @@ def validate_config() -> None:
                 "Adjustable eye-body relief leaves less than the configured "
                 "minimum front-datum depth"
             )
-    if (
-        not math.isfinite(ADJUSTABLE_EYE_FORWARD_CLEARANCE_OFFSET)
-        or ADJUSTABLE_EYE_FORWARD_CLEARANCE_OFFSET < 0.0
-    ):
-        raise ValueError(
-            "Adjustable eye forward-clearance offset must be finite and "
-            "nonnegative"
-        )
+    if not math.isfinite(ADJUSTABLE_EYE_FORWARD_CLEARANCE_OFFSET):
+        raise ValueError("Adjustable eye forward-clearance offset must be finite")
     if (
         EYE_MOUTH_WIDTH <= mission1.LENS_FACE_WIDTH
         or EYE_MOUTH_HEIGHT <= mission1.LENS_FACE_HEIGHT
@@ -7501,6 +7522,7 @@ def validate_config() -> None:
                 "be an integer"
             )
         finite_cartridge_values = {
+            "ADJUSTABLE_CAMERA_YAW_CENTER_DEG": ADJUSTABLE_CAMERA_YAW_CENTER_DEG,
             "ADJUSTABLE_CAMERA_YAW_RANGE_DEG": (
                 ADJUSTABLE_CAMERA_YAW_RANGE_DEG
             ),
@@ -7568,8 +7590,8 @@ def validate_config() -> None:
             raise ValueError("Adjustable camera yaw range must be positive")
         if ADJUSTABLE_CAMERA_SWEEP_STEP_DEG <= 0.0:
             raise ValueError("Adjustable camera sweep step must be positive")
-        if abs(ADJUSTABLE_CAMERA_PREVIEW_YAW_DEG) > (
-            ADJUSTABLE_CAMERA_YAW_RANGE_DEG + 1e-9
+        if not (
+            adjustable_yaw_bounds()[0] <= ADJUSTABLE_CAMERA_PREVIEW_YAW_DEG <= adjustable_yaw_bounds()[1]
         ):
             raise ValueError("Preview yaw exceeds the mechanical yaw range")
         if not (
@@ -7866,7 +7888,7 @@ def validate_config() -> None:
             )
         effective_rear_air_channel = (
             CAMERA_CARRIER_REAR_GUIDE_CENTER_AIR_GAP
-            * math.cos(math.radians(ADJUSTABLE_CAMERA_YAW_RANGE_DEG))
+            * math.cos(math.radians(max(abs(value) for value in adjustable_yaw_bounds())))
         )
         if effective_rear_air_channel < CAMERA_CARRIER_MIN_REAR_AIR_GAP:
             raise ValueError(
@@ -8027,7 +8049,7 @@ def validate_config() -> None:
             CAMERA_GEAR_CONTACT_DEG - CAMERA_GEAR_SECTOR_START_DEG,
             CAMERA_GEAR_SECTOR_END_DEG - CAMERA_GEAR_CONTACT_DEG,
         )
-        if sector_margin <= ADJUSTABLE_CAMERA_YAW_RANGE_DEG:
+        if sector_margin <= max(abs(value) for value in adjustable_yaw_bounds()):
             raise ValueError("Sector lacks teeth beyond the full camera yaw range")
         if CAMERA_HARD_STOP_LIMIT_DEG < ADJUSTABLE_CAMERA_YAW_RANGE_DEG:
             raise ValueError("Hard stops must lie beyond the configured yaw range")
@@ -8065,7 +8087,7 @@ def validate_config() -> None:
             CAMERA_HARD_STOP_LIMIT_DEG
             + CAMERA_HARD_STOP_MIRRORED_EXTRA_LIMIT_DEG
         )
-        if max(CAMERA_HARD_STOP_LIMIT_DEG, mirrored_hard_stop_limit) >= (
+        if abs(ADJUSTABLE_CAMERA_YAW_CENTER_DEG) + max(CAMERA_HARD_STOP_LIMIT_DEG, mirrored_hard_stop_limit) >= (
             sector_margin
         ):
             raise ValueError("Hard stops lie beyond the sector's toothed range")
@@ -11409,35 +11431,33 @@ def adjustable_sector_local_angles(camera):
     )
 
 
+def adjustable_yaw_bounds():
+    """Rated yaw endpoints relative to the unchanged camera/pivot datum."""
+    return (ADJUSTABLE_CAMERA_YAW_CENTER_DEG - ADJUSTABLE_CAMERA_YAW_RANGE_DEG,
+            ADJUSTABLE_CAMERA_YAW_CENTER_DEG + ADJUSTABLE_CAMERA_YAW_RANGE_DEG)
+
+
 def adjustable_yaw_samples(include_preview=False):
-    """Inclusive mechanical-range samples used by all swept keepout checks."""
+    """Inclusive rated-range samples used by swept keepout checks."""
     if not CAMERA_CARTRIDGE_WORM_ENABLED:
         return (0.0,)
-    limit = ADJUSTABLE_CAMERA_YAW_RANGE_DEG
-    step = ADJUSTABLE_CAMERA_SWEEP_STEP_DEG
-    count = max(1, int(math.ceil(2.0 * limit / step)))
-    values = [
-        -limit + 2.0 * limit * index / count
-        for index in range(count + 1)
-    ]
-    # Always retain the nominal pose even when a deliberately coarse step
-    # would otherwise produce only the two endpoints.
-    values.append(0.0)
+    low, high = adjustable_yaw_bounds()
+    count = max(1, int(math.ceil((high - low) / ADJUSTABLE_CAMERA_SWEEP_STEP_DEG)))
+    values = [low + (high - low) * index / count for index in range(count + 1)]
+    if low <= 0.0 <= high:
+        values.append(0.0)
     if include_preview:
         values.append(ADJUSTABLE_CAMERA_PREVIEW_YAW_DEG)
     return tuple(sorted(set(round(value, 9) for value in values)))
 
 
-def adjustable_hold_down_yaw_samples(camera):
+def adjustable_physical_yaw_samples(camera):
     """Include physically reachable travel through both hard-stop contacts."""
-    limit = adjustable_hard_stop_geometry(camera)["hard_stop_limit_deg"]
-    step = ADJUSTABLE_CAMERA_SWEEP_STEP_DEG
-    count = max(1, int(math.ceil(2.0 * limit / step)))
+    geometry = adjustable_hard_stop_geometry(camera)
+    low, high = geometry["yaw_min_deg"], geometry["yaw_max_deg"]
+    count = max(1, int(math.ceil((high - low) / ADJUSTABLE_CAMERA_SWEEP_STEP_DEG)))
     values = list(adjustable_yaw_samples(include_preview=True))
-    values.extend(
-        -limit + 2.0 * limit * index / count
-        for index in range(count + 1)
-    )
+    values.extend(low + (high - low) * index / count for index in range(count + 1))
     return tuple(sorted(set(round(value, 9) for value in values)))
 
 
@@ -11748,8 +11768,11 @@ def adjustable_hard_stop_geometry(camera):
         "slot_center_limit_deg": slot_center_limit,
         "pin_angle_deg": pin_angle,
         "pin_position": pin_position,
-        "slot_start_deg": pin_angle - slot_center_limit,
-        "slot_end_deg": pin_angle + slot_center_limit,
+        "yaw_min_deg": ADJUSTABLE_CAMERA_YAW_CENTER_DEG - hard_stop_limit,
+        "yaw_max_deg": ADJUSTABLE_CAMERA_YAW_CENTER_DEG + hard_stop_limit,
+        # The fixed pin travels opposite the carrier's rotation in this slot.
+        "slot_start_deg": pin_angle - ADJUSTABLE_CAMERA_YAW_CENTER_DEG - slot_center_limit,
+        "slot_end_deg": pin_angle - ADJUSTABLE_CAMERA_YAW_CENTER_DEG + slot_center_limit,
     }
 
 
@@ -11950,6 +11973,8 @@ def adjustable_mechanism_layout(cameras, footprint):
         "outer_block": outer_block,
         "inner_block": inner_block,
         "hard_stop_limit_deg": stop_geometry["hard_stop_limit_deg"],
+        "hard_stop_yaw_min_deg": stop_geometry["yaw_min_deg"],
+        "hard_stop_yaw_max_deg": stop_geometry["yaw_max_deg"],
         "hard_stop_slot_center_limit_deg": stop_geometry[
             "slot_center_limit_deg"
         ],
@@ -12586,6 +12611,9 @@ def rear_fan_station_geometry(footprint, center_tangent: float):
             surface + BOOLEAN_OVERLAP for surface in wall_surfaces
         ]
         face_radius = min(wall_surfaces) - REAR_FAN_PAD_FACE_OUTSET
+        if REAR_FAN_INSERT_ENABLED:
+            face_radius = min(face_radius, min(outer_surfaces)
+                              - REAR_FAN_INSERT_DEPTH - REAR_FAN_INSERT_BACKING_THICKNESS)
     else:
         wall_surfaces = outer_surfaces
         backing_surfaces = [
@@ -12625,6 +12653,11 @@ def curved_backed_flat_pad(name: str, footprint, center_tangent: float):
     z1 = REAR_FAN_CENTER_Z + half_size
     vertices = []
     for tangent, backing_surface in zip(tangents, backing_surfaces):
+        # A 45-degree lower ramp supports the thicker inward pad during printing.
+        # The complete square fan-contact face remains flat.
+        backing_z0 = z0 - abs(backing_surface-face_radius) if REAR_FAN_PAD_INSIDE else z0
+        if backing_z0 < 0.0:
+            raise ValueError("Rear fan pad ramp would extend below the case floor")
         vertices.extend(
             (
                 tuple(
@@ -12632,7 +12665,7 @@ def curved_backed_flat_pad(name: str, footprint, center_tangent: float):
                         wall_angle_deg,
                         backing_surface,
                         tangent,
-                        z0,
+                        backing_z0,
                     )
                 ),
                 tuple(
@@ -13448,12 +13481,12 @@ def build_camera_driven_footprint(cameras):
         )
         sector_start += (
             moving_camera["angle"]
-            - ADJUSTABLE_CAMERA_YAW_RANGE_DEG
+            + adjustable_yaw_bounds()[0]
             - 1.0
         )
         sector_end += (
             moving_camera["angle"]
-            + ADJUSTABLE_CAMERA_YAW_RANGE_DEG
+            + adjustable_yaw_bounds()[1]
             + 1.0
         )
         sector_radius = (
@@ -13489,13 +13522,13 @@ def build_camera_driven_footprint(cameras):
         stop_margin = camera_hard_stop_reinforcement_angular_margin_deg()
         stop_sweep_start = (
             stop_geometry["slot_start_deg"]
-            - ADJUSTABLE_CAMERA_YAW_RANGE_DEG
+            + adjustable_yaw_bounds()[0]
             - stop_margin
             - 1.0
         )
         stop_sweep_end = (
             stop_geometry["slot_end_deg"]
-            + ADJUSTABLE_CAMERA_YAW_RANGE_DEG
+            + adjustable_yaw_bounds()[1]
             + stop_margin
             + 1.0
         )
@@ -13656,6 +13689,27 @@ def resolve_maximized_camera_driven_layout():
 
 
 def resolve_camera_layout():
+    """Retain the established shell and drive datums while extending travel.
+
+    Only the placement/outer-hull solve uses the original +/-10 degree envelope.
+    All subsequent cuts and collision checks use the requested asymmetric range.
+    Never silently enlarge the printed case to accommodate additional travel.
+    """
+    global ADJUSTABLE_CAMERA_YAW_RANGE_DEG, ADJUSTABLE_CAMERA_YAW_CENTER_DEG
+    global CAMERA_HARD_STOP_LIMIT_DEG
+    requested = (ADJUSTABLE_CAMERA_YAW_RANGE_DEG, ADJUSTABLE_CAMERA_YAW_CENTER_DEG,
+                 CAMERA_HARD_STOP_LIMIT_DEG)
+    try:
+        ADJUSTABLE_CAMERA_YAW_RANGE_DEG = 10.0
+        ADJUSTABLE_CAMERA_YAW_CENTER_DEG = 0.0
+        CAMERA_HARD_STOP_LIMIT_DEG = 12.0
+        return _resolve_reference_camera_layout()
+    finally:
+        (ADJUSTABLE_CAMERA_YAW_RANGE_DEG, ADJUSTABLE_CAMERA_YAW_CENTER_DEG,
+         CAMERA_HARD_STOP_LIMIT_DEG) = requested
+
+
+def _resolve_reference_camera_layout():
     global _RESOLVED_CAMERA_LENS_FACE_OUTSET
     _RESOLVED_CAMERA_LENS_FACE_OUTSET = None
     if CAMERA_DRIVEN_NOSE_ENABLED:
@@ -13884,7 +13938,7 @@ def validate_camera_lens_protrusion(cameras):
         eye_normal = (math.cos(eye_angle), math.sin(eye_angle))
         eye_face = camera["surface"] - EYE_MOUTH_FACE_INSET
         yaw_samples = (
-            adjustable_yaw_samples()
+            adjustable_physical_yaw_samples(camera)
             if camera_is_adjustable(camera)
             else (0.0,)
         )
@@ -16179,8 +16233,8 @@ def add_camera_eye_body_reliefs(part, cameras, owner_label):
                     )
             relief_label = "Adjustable"
             yaw_label = (
-                f"[{-ADJUSTABLE_CAMERA_YAW_RANGE_DEG:.1f},"
-                f"{ADJUSTABLE_CAMERA_YAW_RANGE_DEG:.1f}]"
+                f"[{adjustable_yaw_bounds()[0]:.1f},"
+                f"{adjustable_yaw_bounds()[1]:.1f}]"
             )
         else:
             if not EYE_FIXED_BODY_RELIEF_ENABLED:
@@ -16709,6 +16763,39 @@ def add_camera_usb_access_openings(base, cameras):
     return base
 
 
+def cut_rear_fan_lid_clearance(lid, footprint):
+    """Clear the tall rear pads and gaskets below the unchanged lid roof."""
+    if not (rear_wall_fans_enabled() and REAR_FAN_PAD_INSIDE):
+        return
+    for center in rear_fan_center_tangents():
+        station = rear_fan_station_geometry(footprint, center)
+        half = max(REAR_FAN_PAD_SIZE, FAN_GASKET_OUTER_SIZE) / 2 + 0.5
+        z0 = REAR_FAN_CENTER_Z - half
+        z1 = min(REAR_FAN_CENTER_Z + half, BASE_HEIGHT)
+        r0 = station["face_radius"] - installed_fan_gasket_thickness() - 0.5
+        r1 = max(station["outer_surfaces"]) + BOOLEAN_OVERLAP
+        center_point = axis_point(station["wall_angle_deg"], (r0+r1)/2,
+                                  station["center_axis_tangent"], (z0+z1)/2)
+        cutter = add_beveled_box("Rear_Fan_Lid_Lip_Clearance", (r1-r0, 2*half, z1-z0),
+                                tuple(center_point),
+                                rotation_z=math.radians(station["wall_angle_deg"]), bevel=0)
+        boolean_difference(lid, [cutter], "Rear_Fan_Lid_Lip_Clearance")
+
+
+def rear_fan_insert_records(footprint, center_tangent):
+    station = rear_fan_station_geometry(footprint, center_tangent)
+    angle = station["wall_angle_deg"]
+    records = []
+    for sy in (-1, 1):
+        for sz in (-1, 1):
+            tangent = station["center_axis_tangent"] + sy * REAR_FAN_MOUNT_SPACING / 2
+            entry = radial_surface_distance(angle, tangent, footprint)
+            records.append(dict(angle=angle, tangent=tangent,
+                                z=REAR_FAN_CENTER_Z + sz * REAR_FAN_MOUNT_SPACING / 2,
+                                entry=entry, face=station["face_radius"]))
+    return records
+
+
 def add_rear_fan_mounts(base, footprint, post_keepouts=()):
     if not rear_wall_fans_enabled():
         return base
@@ -16721,7 +16808,7 @@ def add_rear_fan_mounts(base, footprint, post_keepouts=()):
     ):
         pad_side = "Inside" if REAR_FAN_PAD_INSIDE else "Outside"
         pad = curved_backed_flat_pad(
-            f"Rear_40mm_Fan_{fan_index}_{pad_side}_45mm_Flat_Pad",
+            f"Rear_{REAR_FAN_FRAME_SIZE:g}mm_Fan_{fan_index}_{pad_side}_Flat_Pad",
             footprint,
             center_tangent,
         )
@@ -16792,6 +16879,25 @@ def add_rear_fan_mounts(base, footprint, post_keepouts=()):
             [air_cutter, *screw_cutters],
             f"Rear_Fan_{fan_index}_Air_And_Mount_Holes",
         )
+        if REAR_FAN_INSERT_ENABLED:
+            for record in rear_fan_insert_records(footprint, center_tangent):
+                insert_cutters = [
+                    cylinder_prism_axis(
+                        f"Rear_Fan_{fan_index}_Outside_Insert", fan_angle_deg,
+                        record["entry"] - REAR_FAN_INSERT_DEPTH,
+                        record["entry"] + BOOLEAN_OVERLAP,
+                        REAR_FAN_INSERT_HOLE_DIAMETER / 2,
+                        record["tangent"], record["z"]),
+                    cylinder_prism_axis(
+                        f"Rear_Fan_{fan_index}_Insert_Leadin", fan_angle_deg,
+                        record["entry"] - REAR_FAN_INSERT_LEADIN_DEPTH,
+                        record["entry"] + BOOLEAN_OVERLAP,
+                        REAR_FAN_INSERT_LEADIN_DIAMETER / 2,
+                        record["tangent"], record["z"]),
+                ]
+                for cutter in insert_cutters:
+                    boolean_difference(base, [cutter], f"Rear_Fan_{fan_index}_Insert_Step")
+
         print(
             f"REAR_FAN_MOUNT {fan_index}: centerline_offset="
             f"{center_tangent:.2f} angle={fan_angle_deg:.2f}deg "
@@ -16801,6 +16907,60 @@ def add_rear_fan_mounts(base, footprint, post_keepouts=()):
             f"air_diameter={REAR_FAN_AIR_OPENING_DIAMETER:.2f}"
         )
     return base
+
+
+def validate_rear_fan_insert_mounts(base, footprint):
+    """Check final-mesh outside access, stepped bores and retained pad material."""
+    if not (rear_wall_fans_enabled() and REAR_FAN_INSERT_ENABLED):
+        return
+    # Fully contained, submillimetre wall witnesses use exact Booleans instead
+    # of the collision broad phase, whose surface classification can miss them.
+    count = 0
+    for center in rear_fan_center_tangents():
+        for record in rear_fan_insert_records(footprint, center):
+            angle, tangent, z = record["angle"], record["tangent"], record["z"]
+            entry, face = record["entry"], record["face"]
+            backing = entry - REAR_FAN_INSERT_DEPTH - face
+            if backing < REAR_FAN_INSERT_BACKING_THICKNESS - 1e-6:
+                raise RuntimeError("Rear fan insert pocket leaves insufficient backing")
+            probes = (
+                ("outside insertion", REAR_FAN_INSERT_HOLE_DIAMETER/2 - 0.05,
+                 entry-REAR_FAN_INSERT_DEPTH+0.05, entry+10.0),
+                ("entry flare", REAR_FAN_INSERT_LEADIN_DIAMETER/2 - 0.05,
+                 entry-REAR_FAN_INSERT_LEADIN_DEPTH+0.05, entry+1.0),
+                ("screw passage", REAR_FAN_MOUNT_HOLE_DIAMETER/2 - 0.05,
+                 face-0.1, entry+0.1),
+            )
+            for label, radius, start, end in probes:
+                probe = cylinder_prism_axis("Fan_Insert_Access", angle, start, end,
+                                             radius, tangent, z)
+                bpy.context.view_layer.update()  # synchronize new probe bounds
+                overlap = intersection_metrics(base, probe, "fan_insert_access", force_exact=True)[2]
+                bpy.data.objects.remove(probe, do_unlink=True)
+                if overlap > 0.001:
+                    raise RuntimeError(f"Rear fan insert {label} blocked: {overlap:.6f}")
+            # Sample the pilot's surrounding plastic and the smaller-bore shoulder
+            # on all four sides; a through pilot or thin pad must fail this check.
+            for sy, sz in ((-1,0),(1,0),(0,-1),(0,1)):
+                for label, radial_offset, start, end in (
+                    ("pilot wall", REAR_FAN_INSERT_HOLE_DIAMETER/2+0.4,
+                     entry-REAR_FAN_INSERT_DEPTH+0.1, entry-REAR_FAN_INSERT_LEADIN_DEPTH-0.1),
+                    ("backing shoulder", (REAR_FAN_MOUNT_HOLE_DIAMETER+REAR_FAN_INSERT_HOLE_DIAMETER)/4,
+                     face+0.1, entry-REAR_FAN_INSERT_DEPTH-0.1),
+                ):
+                    probe = cylinder_prism_axis("Fan_Insert_Material", angle, start, end,
+                                                 0.08, tangent+sy*radial_offset, z+sz*radial_offset)
+                    bpy.context.view_layer.update()  # synchronize new probe bounds
+                    full = math.pi * 0.08**2 * (end-start)
+                    overlap = intersection_metrics(base, probe, "fan_insert_material", force_exact=True)[2]
+                    bpy.data.objects.remove(probe, do_unlink=True)
+                    if full <= 0 or overlap < full * 0.98:
+                        raise RuntimeError(f"Rear fan insert {label} is missing at {record}: "
+                                           f"material={overlap:.6f} expected={full:.6f}")
+            count += 1
+    print(f"REAR_FAN_INSERTS PASS count={count} pilot={REAR_FAN_INSERT_HOLE_DIAMETER:.1f} "
+          f"depth={REAR_FAN_INSERT_DEPTH:.1f} backing={REAR_FAN_INSERT_BACKING_THICKNESS:.1f} "
+          "installation=outside pad_growth=inward")
 
 
 def rear_cable_entry_records(footprint):
@@ -17175,7 +17335,7 @@ def create_fan_vibration_gaskets(footprint):
             bm.free()
         gasket["recommended_material"] = "TPU 85A"
         gasket["installation_note"] = (
-            "Mount inside between the base pad and 10 mm fan. Allow 2 mm "
+            f"Mount inside between the base pad and {REAR_FAN_DEPTH:g} mm fan. Allow 2 mm "
             "additional screw grip length; avoid crushing the soft gasket."
         )
         gasket["fan_index"] = fan_index
@@ -20453,7 +20613,7 @@ def validate_rear_fan_body_clearances(
         start=1,
     ):
         if camera_is_adjustable(camera):
-            for yaw_delta in adjustable_yaw_samples(include_preview=True):
+            for yaw_delta in adjustable_physical_yaw_samples(camera):
                 posed = duplicate_object(
                     mockup,
                     f"Rear_Fan_Camera_{index}_Yaw_{yaw_delta:+.1f}",
@@ -20473,7 +20633,7 @@ def validate_rear_fan_body_clearances(
             targets.append((f"camera_{index}", mockup))
     if camera_carrier is not None:
         moving_camera = adjustable_camera(cameras)
-        for yaw_delta in adjustable_yaw_samples(include_preview=True):
+        for yaw_delta in adjustable_physical_yaw_samples(moving_camera):
             posed = posed_carrier_copy(
                 camera_carrier,
                 moving_camera,
@@ -24772,7 +24932,49 @@ def validate_carrier_pivot_hub_integrity(
     )
 
 
-def create_rotating_camera_carrier(camera, mechanism):
+def carrier_tray_clearance_profile(camera, footprint, z):
+    """Clip the lower tray to the fixed cavity at every reachable yaw angle."""
+    radial, tangent, _ = mission1.canonical_body_bounds(CAMERA_UPSIDE_DOWN)
+    profile = convex_hull_2d(adjustable_camera_pose_corners(
+        camera, (radial[0]-CAMERA_CARRIER_TRAY_RADIAL_MARGIN,
+                 radial[1]+CAMERA_CARRIER_TRAY_RADIAL_MARGIN),
+        (tangent[0]-CAMERA_CARRIER_TRAY_TANGENTIAL_MARGIN,
+         tangent[1]+CAMERA_CARRIER_TRAY_TANGENTIAL_MARGIN), 0.0))
+    cavity = inset_footprint_loop(scale_loop(footprint, body_scale_at_z(z)),
+                                 BODY_WALL_THICKNESS+CAMERA_CARRIER_SWEEP_CUT_CLEARANCE)
+    pivot = adjustable_camera_pivot(camera)
+    for yaw in adjustable_physical_yaw_samples(camera):
+        c, s = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
+        for i, point in enumerate(cavity):
+            other = cavity[(i+1)%len(cavity)]
+            normal = (other[1]-point[1], point[0]-other[0])
+            rotated = (c*normal[0]+s*normal[1], -s*normal[0]+c*normal[1])
+            limit = (normal[0]*(point[0]-pivot.x)+normal[1]*(point[1]-pivot.y)
+                     +rotated[0]*pivot.x+rotated[1]*pivot.y)
+            profile = clip_convex_polygon_halfplane(profile, rotated, limit)
+            if len(profile) < 3:
+                raise ValueError("Requested yaw leaves no tray inside the fixed case")
+    return convex_hull_2d(profile)
+
+
+def carrier_cavity_volume(footprint, clearance=0.0):
+    sections = tuple((z, inset_footprint_loop(scale_loop(footprint, scale),
+                                            BODY_WALL_THICKNESS+clearance))
+                     for z, scale in BODY_SECTIONS)
+    return loft_solid("Carrier_Fixed_Cavity", sections)
+
+
+def trim_carrier_to_fixed_shell(carrier, camera, footprint):
+    """Chamfer only material that cannot sweep within the existing shell."""
+    pivot = adjustable_camera_pivot(camera)
+    for yaw in adjustable_physical_yaw_samples(camera):
+        cavity = carrier_cavity_volume(footprint, CAMERA_CARRIER_SWEEP_CUT_CLEARANCE)
+        rotate_mesh_about_world_axis(cavity, pivot, (0,0,1), -yaw)
+        apply_boolean(carrier, cavity, "INTERSECT", "Carrier_Fixed_Shell_Trim", solver="MANIFOLD")
+    print("CARRIER_FIXED_SHELL_TRIM full_physical_sweep=True tray_frame=5mm outer_case=unchanged")
+
+
+def create_rotating_camera_carrier(camera, mechanism, footprint):
     """Create the moving tray, camera guides, sector gear, and pivot bore."""
     body_radial, body_tangent, body_vertical = mission1.canonical_body_bounds(
         CAMERA_UPSIDE_DOWN
@@ -24791,6 +24993,7 @@ def create_rotating_camera_carrier(camera, mechanism):
         camera["eye_tangent"] + body_tangent_center,
         (tray_z0 + tray_z1) / 2.0,
     )
+    tray_profile = carrier_tray_clearance_profile(camera, footprint, tray_z0)
     carrier = add_beveled_box(
         "Adjustable_Camera_Rotating_Carrier",
         (
@@ -24806,6 +25009,10 @@ def create_rotating_camera_carrier(camera, mechanism):
         rotation_z=math.radians(camera["angle"]),
         bevel=0.8,
     )
+
+    # Keep the original 5 mm frame around the reshaped corner. Restrict every
+    # vent to the inset of this profile instead of cutting away that new rim.
+    vent_profile = inset_footprint_loop(tray_profile, CAMERA_CARRIER_TRAY_FRAME_WIDTH)
 
     def debug_stage(label):
         if CAMERA_CARTRIDGE_DEBUG_MESH_STAGES:
@@ -24844,6 +25051,9 @@ def create_rotating_camera_carrier(camera, mechanism):
             rotation_z=math.radians(camera["angle"]),
             bevel=min(1.0, (tangent_max - tangent_min) / 4.0),
         )
+        vent_limit = polygon_prism_z("Carrier_Vent_Frame_Limit", vent_profile,
+                                     tray_z0-2*BOOLEAN_OVERLAP, tray_z1+2*BOOLEAN_OVERLAP)
+        apply_boolean(vent, vent_limit, "INTERSECT", "Preserve_Reshaped_Tray_Frame", solver="MANIFOLD")
         boolean_difference(
             carrier,
             [vent],
@@ -25363,12 +25573,12 @@ def create_rotating_camera_carrier(camera, mechanism):
         )
         pocket_start_deg = (
             center_angle_deg
-            - ADJUSTABLE_CAMERA_YAW_RANGE_DEG
+            - adjustable_hard_stop_geometry(camera)["yaw_max_deg"]
             - circle_angular_margin_deg
         )
         pocket_end_deg = (
             center_angle_deg
-            + ADJUSTABLE_CAMERA_YAW_RANGE_DEG
+            - adjustable_hard_stop_geometry(camera)["yaw_min_deg"]
             + circle_angular_margin_deg
         )
         lower_wheel_pocket = annular_sector_prism(
@@ -25406,8 +25616,8 @@ def create_rotating_camera_carrier(camera, mechanism):
         )
         print(
             "CAMERA_CARRIER_DIRECT_LOWER_WHEEL_POCKET "
-            f"yaw=[{-ADJUSTABLE_CAMERA_YAW_RANGE_DEG:.2f},"
-            f"{ADJUSTABLE_CAMERA_YAW_RANGE_DEG:.2f}] "
+            f"yaw=[{adjustable_yaw_bounds()[0]:.2f},"
+            f"{adjustable_yaw_bounds()[1]:.2f}] "
             f"radius={pocket_radius:.2f} "
             f"arc=({pocket_start_deg:.2f},{pocket_end_deg:.2f})deg "
             f"z=({tray_z0:.2f},"
@@ -25418,6 +25628,7 @@ def create_rotating_camera_carrier(camera, mechanism):
             f"structural_rim_radial_width={direct_rim_radial_width:.2f} "
             "support_free=underside_open"
         )
+    trim_carrier_to_fixed_shell(carrier, camera, footprint)
     debug_stage("protected_full_pivot_hub")
     if CAMERA_CARRIER_REMOVE_SMALL_FRAGMENTS:
         remove_small_disconnected_shells(
@@ -25481,6 +25692,7 @@ def create_rotating_camera_carrier(camera, mechanism):
     carrier["gear_pitch_radius"] = pitch_radius
     carrier["gear_equivalent_teeth"] = CAMERA_GEAR_EQUIVALENT_TEETH
     carrier["yaw_range_deg"] = ADJUSTABLE_CAMERA_YAW_RANGE_DEG
+    carrier["yaw_min_deg"], carrier["yaw_max_deg"] = adjustable_yaw_bounds()
     carrier["tray_vent_open_area_mm2"] = vent_open_area
     carrier["tray_vent_open_area_ratio"] = tray_open_area_ratio
     carrier["final_camera_plan_open_area_mm2"] = final_open_area
@@ -26818,13 +27030,13 @@ def create_adjustable_hardware_sweep_cutter(mechanism, name):
     sweep_start = (
         moving_camera["angle"]
         + sector_start
-        - ADJUSTABLE_CAMERA_YAW_RANGE_DEG
+        + adjustable_hard_stop_geometry(moving_camera)["yaw_min_deg"]
         - 1.0
     )
     sweep_end = (
         moving_camera["angle"]
         + sector_end
-        + ADJUSTABLE_CAMERA_YAW_RANGE_DEG
+        + adjustable_hard_stop_geometry(moving_camera)["yaw_max_deg"]
         + 1.0
     )
     return annular_sector_prism(
@@ -27570,13 +27782,13 @@ def add_adjustable_camera_base_hardware(base, cameras, footprint):
     sweep_start = (
         moving_camera["angle"]
         + sector_start
-        - ADJUSTABLE_CAMERA_YAW_RANGE_DEG
+        + adjustable_hard_stop_geometry(moving_camera)["yaw_min_deg"]
         - 1.0
     )
     sweep_end = (
         moving_camera["angle"]
         + sector_end
-        + ADJUSTABLE_CAMERA_YAW_RANGE_DEG
+        + adjustable_hard_stop_geometry(moving_camera)["yaw_max_deg"]
         + 1.0
     )
     gear_sweep_cutter = annular_sector_prism(
@@ -27642,7 +27854,7 @@ def add_adjustable_camera_base_hardware(base, cameras, footprint):
     ):
         """Relieve the base for one rigid carrier member over full yaw."""
         sweep_points = []
-        for yaw_delta in adjustable_yaw_samples():
+        for yaw_delta in adjustable_physical_yaw_samples(moving_camera):
             sweep_points.extend(
                 adjustable_camera_pose_corners(
                     moving_camera,
@@ -27663,6 +27875,10 @@ def add_adjustable_camera_base_hardware(base, cameras, footprint):
             z_bounds[0] - guide_clearance,
             z_bounds[1] + guide_clearance,
         )
+        # The reshaped carrier fits the original cavity. Never let its older
+        # rectangular member bounds cut through the unchanged outer shell.
+        apply_boolean(cutter, carrier_cavity_volume(footprint, 0.01), "INTERSECT",
+                      "Carrier_Member_Fixed_Shell_Limit", solver="MANIFOLD")
         # Apply each already-unified swept prism separately.  Joining dozens
         # of overlapping pose boxes into one self-intersecting cutter can make
         # Blender's exact Boolean detach otherwise healthy shell regions.
@@ -27670,6 +27886,7 @@ def add_adjustable_camera_base_hardware(base, cameras, footprint):
             base,
             [cutter],
             f"Adjustable_Carrier_Member_Sweep_Clearance_{cutter_index}",
+            solver="MANIFOLD",
         )
 
     # Relieve the inner wall for the tray's complete yaw envelope too.  The
@@ -28072,7 +28289,7 @@ def add_adjustable_camera_base_hardware(base, cameras, footprint):
         f"{mechanism['worm_center'].y:.2f},{worm_z:.2f}) "
         f"shaft_exit=({wall_point.x:.2f},{wall_point.y:.2f}) "
         f"wall_run={mechanism['wall_distance']:.2f} "
-        f"hard_stop_limit={mechanism['hard_stop_limit_deg']:.2f}deg "
+        f"hard_stop=({mechanism['hard_stop_yaw_min_deg']:.2f},{mechanism['hard_stop_yaw_max_deg']:.2f})deg "
         f"slot_center_limit="
         f"{mechanism['hard_stop_slot_center_limit_deg']:.2f}deg "
         f"hard_stop=reinforced_under_tray_arc_slot "
@@ -30376,8 +30593,8 @@ def add_adjustable_carrier_top_loading_chimney(base, cameras, footprint):
         "CAMERA_CARTRIDGE_LOADING_AIRFLOW_CHIMNEY "
         f"local_size=({radial_max - radial_min:.2f},"
         f"{tangent_max - tangent_min:.2f}) "
-        f"yaw_sweep=[{-ADJUSTABLE_CAMERA_YAW_RANGE_DEG:.2f},"
-        f"{ADJUSTABLE_CAMERA_YAW_RANGE_DEG:.2f}] "
+        f"yaw_sweep=[{adjustable_yaw_bounds()[0]:.2f},"
+        f"{adjustable_yaw_bounds()[1]:.2f}] "
         f"z=({z0:.2f},{z1:.2f}) wall_guard="
         f"{CAMERA_CARRIER_TOP_LOADING_CHIMNEY_WALL_GUARD:.2f}"
     )
@@ -34803,11 +35020,13 @@ def intersection_metrics(
     second,
     label: str,
     contact_surface_fn=None,
+    force_exact=False,
 ):
-    if not object_bounds_overlap(first, second):
+    if not force_exact and not object_bounds_overlap(first, second):
         return 0, 0, 0.0
     if (
-        contact_surface_fn is None
+        not force_exact
+        and contact_surface_fn is None
         and _ACTIVE_VALIDATION_BVH_CACHE is not None
         and not _ACTIVE_VALIDATION_BVH_CACHE.may_have_volume_intersection(
             first,
@@ -36424,7 +36643,7 @@ def cut_final_carrier_sweep_from_base(
     camera = adjustable_camera(cameras)
     relief_components = []
     for pose_index, yaw_delta in enumerate(
-        adjustable_yaw_samples(include_preview=True),
+        adjustable_physical_yaw_samples(camera),
         start=1,
     ):
         posed = posed_carrier_copy(
@@ -36543,7 +36762,7 @@ def cut_final_carrier_sweep_from_base(
     recalc_normals(base)
     print(
         "FINAL_CARRIER_BASE_RELIEF "
-        f"poses={len(adjustable_yaw_samples(include_preview=True))} "
+        f"poses={len(adjustable_physical_yaw_samples(camera))} "
         f"localized_components={len(relief_components)} "
         f"adaptive_cut={'yes' if relief_components else 'no'} "
         f"yaw_step={ADJUSTABLE_CAMERA_SWEEP_STEP_DEG:.2f}"
@@ -37336,7 +37555,7 @@ def validate_adjustable_hold_down_sweep(camera, bracket, camera_mockup):
     maximum_printed_lens_overlap = 0.0
     maximum_disk_lens_overlap = 0.0
     minimum_body_contact = math.inf
-    yaw_samples = adjustable_hold_down_yaw_samples(camera)
+    yaw_samples = adjustable_physical_yaw_samples(camera)
     try:
         for yaw_delta in yaw_samples:
             posed_lens = duplicate_object(
@@ -37435,6 +37654,7 @@ def validate_adjustable_camera_range(
     if not CAMERA_CARTRIDGE_WORM_ENABLED:
         return
     camera = adjustable_camera(cameras)
+    mechanism = adjustable_mechanism_layout(cameras, footprint)
     if camera is None or carrier is None or worm is None:
         raise RuntimeError("Adjustable camera parts were not generated")
     if CAMERA_IDLER_WHEEL_ENABLED:
@@ -37505,9 +37725,9 @@ def validate_adjustable_camera_range(
     )
     minimum_lens_eye_gap = math.inf
     worst_lens_eye_yaw = None
-    # A user can crank the gear to the physical ±12-degree stop, beyond the
-    # rated ±10-degree aiming range. Keep the real lens face clear there too.
-    for yaw_delta in adjustable_hold_down_yaw_samples(camera):
+    # Keep the real lens face clear through both physical stops, including
+    # the two degrees of overtravel beyond each rated endpoint.
+    for yaw_delta in adjustable_physical_yaw_samples(camera):
         for tangent, vertical in lens_loop:
             point = adjustable_camera_local_point(
                 camera, 0.0, tangent,
@@ -37533,7 +37753,7 @@ def validate_adjustable_camera_range(
                 worst_lens_eye_yaw = yaw_delta
     print(
         "LENS_EYE_SWEEP_CLEARANCE "
-        f"hard_stop=±{adjustable_hard_stop_geometry(camera)['hard_stop_limit_deg']:.2f}deg "
+        f"hard_stop=({mechanism['hard_stop_yaw_min_deg']:.2f},{mechanism['hard_stop_yaw_max_deg']:.2f})deg "
         f"minimum={minimum_lens_eye_gap:.3f}mm "
         f"worst_yaw={worst_lens_eye_yaw:+.2f}deg "
         f"required={required_lens_edge_clearance:.2f}mm"
@@ -37564,14 +37784,17 @@ def validate_adjustable_camera_range(
                 inner,
             )
         )
-    for yaw_delta in adjustable_yaw_samples(include_preview=True):
+    for yaw_delta in adjustable_physical_yaw_samples(camera):
         body_corners = adjustable_camera_pose_corners(
             camera,
             body_radial,
             body_tangent,
             yaw_delta,
         )
-        if not all(point_in_polygon(point, body_inner_loop) for point in body_corners):
+        # Square bounds include material outside the camera's rounded corners.
+        # At wide yaw those empty corners cross the wall; use the actual camera
+        # solid against the completed base below whenever it is available.
+        if moving_mockup is None and not all(point_in_polygon(point, body_inner_loop) for point in body_corners):
             raise RuntimeError(
                 f"Adjustable camera body leaves the cavity at yaw {yaw_delta:+.2f}"
             )
@@ -37633,7 +37856,7 @@ def validate_adjustable_camera_range(
         mechanism,
         "Actual_4mm_Worm_Shaft_Clearance_Envelope",
     )
-    for yaw_delta in adjustable_yaw_samples(include_preview=True):
+    for yaw_delta in adjustable_physical_yaw_samples(camera):
         posed_carrier = posed_carrier_copy(
             carrier,
             camera,
@@ -37890,8 +38113,8 @@ def validate_adjustable_camera_range(
         worm_radial_engagement = sector_radial_engagement
     print(
         "ADJUSTABLE_RANGE_VALIDATION "
-        f"yaw=[{-ADJUSTABLE_CAMERA_YAW_RANGE_DEG:.1f},"
-        f"{ADJUSTABLE_CAMERA_YAW_RANGE_DEG:.1f}] "
+        f"yaw=[{adjustable_yaw_bounds()[0]:.1f},"
+        f"{adjustable_yaw_bounds()[1]:.1f}] "
         f"carrier_base_overlap={carrier_base:.9f} "
         f"carrier_stationary_overlap={carrier_stationary_overlap:.9f} "
         f"camera_base_overlap={camera_base_overlap:.9f} "
@@ -40203,6 +40426,7 @@ def build_hockeymon_small_camera_case():
         camera_carrier = create_rotating_camera_carrier(
             moving_camera,
             mechanism,
+            footprint,
         )
         (
             camera_carrier_print_body,
@@ -40430,6 +40654,7 @@ def build_hockeymon_small_camera_case():
         if part is not None
     )
     add_rear_cable_entries(base, lid, footprint)
+    cut_rear_fan_lid_clearance(lid, footprint)
     rear_cable_clamps = create_rear_cable_clamps(footprint)
     lid_logo_inlay = create_lid_branding(lid)
     validate_camera_bracket_containment(camera_brackets, footprint)
@@ -40856,7 +41081,7 @@ def build_hockeymon_small_camera_case():
         camera_worm,
         worm_bearing_caps,
         base,
-        idler_stationary_hardware,
+        (*idler_stationary_hardware, lid, *rear_cable_clamps),
     )
     validate_rear_cable_entries(
         base, lid, footprint,
@@ -40867,6 +41092,7 @@ def build_hockeymon_small_camera_case():
     validate_rear_cable_clamps(base, lid, footprint, rear_cable_clamps,
         tuple(part for part in (*camera_brackets, *camera_mockups, camera_carrier,
               camera_worm, *worm_bearing_caps, *idler_stationary_hardware) if part is not None))
+    validate_rear_fan_insert_mounts(base, footprint)
     validate_fan_vibration_gaskets(fan_gaskets, footprint,
         (base, lid, *camera_mockups, *camera_brackets, camera_carrier,
          camera_worm, *worm_bearing_caps, *idler_stationary_hardware))

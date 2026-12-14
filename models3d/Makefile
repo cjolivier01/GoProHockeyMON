@@ -737,6 +737,7 @@ check-hockeymon-eye-closures:
 
 check-hockeymon-small-camera-case: hockeymon-small-camera-case
 	$(PDF_PYTHON) $(HOCKEYMON_SMALL_CAMERA_CASE_DIR)/check_small_camera_case_print.py
+	$(RUN_BLENDER) --python $(HOCKEYMON_SMALL_CAMERA_CASE_DIR)/check_small_camera_case_wide_yaw.py
 	$(RUN_BLENDER) --python $(HOCKEYMON_SMALL_CAMERA_CASE_DIR)/check_small_camera_case_pinion_post.py
 	$(RUN_BLENDER) --python $(HOCKEYMON_SMALL_CAMERA_CASE_DIR)/check_small_camera_case_lid_fasteners.py
 	$(PDF_PYTHON) $(HOCKEYMON_SMALL_CAMERA_CASE_DIR)/check_small_camera_case_dimension_pdf.py

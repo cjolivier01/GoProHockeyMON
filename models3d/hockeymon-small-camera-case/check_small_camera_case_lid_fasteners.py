@@ -11,7 +11,7 @@ m.update(FASTENER_POST_TARGETS_XY=targets, MANUAL_FASTENER_POST_POSITIONS_XY=tar
          FASTENER_POST_PLACEMENT="auto", FAN_MOUNT_MODE="rear_wall_pair",
          REAR_BATTERY_SLOT_ENABLED=False, REAR_CABLE_ENTRIES_ENABLED=True,
          FAN_ACOUSTIC_ATTENUATOR_ENABLED=False, REAR_HEIGHT_REDUCTION=0.0,
-         REAR_FAN_CENTER_TANGENTS=None, REAR_FAN_CENTERLINE_OFFSET=50.0,
+         REAR_FAN_CENTER_TANGENTS=None, REAR_FAN_CENTERLINE_OFFSET=55.0,
          REAR_FAN_ALIGN_TO_LOCAL_WALL=False, FAN_VIBRATION_ISOLATION_ENABLED=True)
 m["clear_scene"]()
 m["validate_config"]()
@@ -34,7 +34,7 @@ for record in records:
     limit = record["inner_wall"]-50.0-radius
     y = record["center_tangent"]
     m["validate_lid_post_fan_clearance"](((limit,y),),footprint)
-    for bad in ((limit+0.1,y), (15,y+21+radius-0.1)):
+    for bad in ((limit+0.1,y), (15,y+m["FAN_GASKET_OUTER_SIZE"]/2+radius-0.1)):
         try:
             m["validate_lid_post_fan_clearance"]((bad,),footprint)
         except ValueError as error:
