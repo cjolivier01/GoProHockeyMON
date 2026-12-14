@@ -37,11 +37,29 @@ The rear wall remains at X=40 mm and the shell is still 3.2 mm thick. Placement
 uses the original enclosure reference envelope; increasing travel cannot silently
 grow the case. The complete installed motion and service paths are validated.
 
-The original **bottom bolt seat and captive 1/4-inch nut assembly** remain in
-the base. Its position is solved within the shorter shell to keep access clear.
-For the wider range and fan inserts, reprint the **base, rotating camera cartridge
-and matching lid**, plus **both 62 mm fan gaskets** for the new fans. Keep the
-original bottom mounting hardware. The existing
+The original **bottom bolt seat and captive 1/4-inch nut assembly** now sit
+**11.585 mm farther forward**, toward the cameras, to bring the support closer
+to the front-heavy load. The mount moves from **X=−5.014 mm to X=−16.599 mm**
+and stays on **Y=0**, the exact left/right centerline. Its preferred position is
+the case's fore/aft midpoint; a nearby camera-bracket post limits forward travel.
+This moves the support toward the load without claiming an exact balance point
+for the purchased cameras, fans and cables.
+
+The **38.25 mm outer support rim** merges into the bracket-post root. The
+**24 mm raised nut boss** permits at most **0.4 mm of edge overlap** with the
+post's widest profile; its protected interior, nut pocket, snap lips and bolt
+passage remain clear. The post remains intact, and the support retains the
+same floor, seat and nut-holder dimensions. Tilted optional mounts retain the
+original full-rim post clearance.
+
+**For this mount relocation, reprint only the base.** All other parts from the
+60 mm fan / 65–90° revision remain compatible, including the bottom hardware.
+
+![Lower 18 mm section showing the outer rim joining the bracket post beside the raised nut boss](docs/images/external_power_mount.png)
+
+When upgrading from the earlier 40 mm fan / 60–80° case, also reprint the
+**rotating camera cartridge and matching lid**, plus **both 62 mm fan gaskets**.
+The existing
 adjustable-camera hold-down was checked against the new base/lid and the complete
 physical sweep and can be reused, even though its regenerated STL has a wider
 clearance cut. The former 42 mm gaskets must be replaced for the larger fans.
@@ -55,7 +73,7 @@ The lid uses **two outer M3 screws**, the existing hidden front anchor and the
 perimeter locating lip. The retained post centers are **X=1 mm, Y=±95 mm**,
 190 mm apart, matching the outer pair from the four-screw lid. Removing the
 inner pair clears the space directly in front of the rear fans without changing
-the **166.72 × 231.00 × 74.65 mm** body envelope or bottom mount location.
+the **166.72 × 231.00 × 74.65 mm** body envelope.
 
 Both posts sit beside the **60 mm fans and 62 mm gaskets**, with 3.75 mm from
 the post surface to the gasket's outer side. Any lid post that overlaps a fan/
@@ -241,6 +259,9 @@ and rejection of manual/automatic posts inside the 50 mm fan reservation.
 The range regression checks both actual asymmetric stop contacts, unchanged
 pivot/envelope dimensions, outside insert access, retained pilot walls and
 backing shoulders, including rejection of a pilot drilled through its shoulder.
+The bottom-mount regression checks forward travel, rim/post fusion, the 0.4 mm
+boss-edge limit, intact post-root material, nut/bolt access, rejection of excess
+overlap in manual placement, and the conservative tilted-mount fallback.
 
 The dimension guide is generated from the current source. Its feature catalog
 also documents optional legacy configurations. To use an internal battery

@@ -1833,6 +1833,12 @@ BOTTOM_MOUNT_HOLE_FRONT_TO_BACK_FRACTION = 0.50
 BOTTOM_MOUNT_HOLE_DIAMETER = 6.8
 BOTTOM_MOUNT_HOLE_EDGE_CLEARANCE = 3.0
 BOTTOM_MOUNT_HOLE_KEEP_OUT_CLEARANCE = 2.0
+# The low outer support rim may merge into a camera-bracket post. Protect the
+# raised nut boss instead, allowing at most one 0.4 mm print line at its edge.
+# This exception applies only to the flat, captive-nut mount: tilted seats
+# retain the full feature keepout so their pole-access cut cannot notch a post.
+BOTTOM_MOUNT_BRACKET_POST_RIM_OVERLAP_ENABLED = True
+BOTTOM_MOUNT_NUT_POST_MAX_EDGE_OVERLAP = 0.4
 # The preferred fraction remains authoritative when it fits.  When the camera
 # envelopes occupy that whole cross-section, this optional search chooses the
 # closest safe fore/aft station and prints the resolved fraction.
@@ -6700,6 +6706,11 @@ def validate_config() -> None:
         raise ValueError(
             "BOTTOM_MOUNT_HOLE_FRACTION_SEARCH_RANGE cannot exceed 1"
         )
+    if not (
+        math.isfinite(BOTTOM_MOUNT_NUT_POST_MAX_EDGE_OVERLAP)
+        and 0.0 <= BOTTOM_MOUNT_NUT_POST_MAX_EDGE_OVERLAP <= 0.4
+    ):
+        raise ValueError("Bottom nut boss/post overlap must be between 0 and 0.4 mm")
     if (
         not math.isfinite(float(BOTTOM_MOUNT_FORWARD_TILT_DEG))
         or abs(BOTTOM_MOUNT_FORWARD_TILT_DEG) >= 45.0
@@ -15405,6 +15416,39 @@ def point_inside_camera_keepout(position, camera, clearance: float) -> bool:
     )
 
 
+def bottom_mount_bracket_rim_overlap_enabled():
+    return (
+        BOTTOM_MOUNT_BRACKET_POST_RIM_OVERLAP_ENABLED
+        and BOTTOM_MOUNT_NUT_HOLDER_ENABLED
+        and abs(BOTTOM_MOUNT_FORWARD_TILT_DEG) < 1e-9
+    )
+
+
+def bottom_mount_bracket_post_min_distance():
+    """Protect the raised boss; only the low support rim may overlap freely."""
+    if bottom_mount_bracket_rim_overlap_enabled():
+        return (
+            BOTTOM_MOUNT_NUT_HOLDER_OUTER_DIAMETER / 2.0
+            + CAMERA_BRACKET_POST_BASE_DIAMETER / 2.0
+            - BOTTOM_MOUNT_NUT_POST_MAX_EDGE_OVERLAP
+        )
+    return (
+        bottom_mount_feature_radius()
+        + CAMERA_BRACKET_POST_BASE_DIAMETER / 2.0
+        + BOTTOM_MOUNT_HOLE_KEEP_OUT_CLEARANCE
+    )
+
+
+def validate_bottom_mount_bracket_post_clearance(position, bracket_position_pairs):
+    if position is None:
+        return
+    minimum = bottom_mount_bracket_post_min_distance()
+    for pair in bracket_position_pairs:
+        for post in pair:
+            if math.dist(position, post) < minimum - 1e-7:
+                raise ValueError("Bottom mount raised nut boss intrudes into a bracket post")
+
+
 def resolve_bottom_mount_hole_position(
     cameras,
     footprint,
@@ -15422,6 +15466,7 @@ def resolve_bottom_mount_hole_position(
     all_bracket_posts = [
         position for pair in bracket_position_pairs for position in pair
     ]
+    bracket_post_min_distance = bottom_mount_bracket_post_min_distance()
     fraction_offsets = [0.0]
     if BOTTOM_MOUNT_HOLE_AUTO_FRONT_TO_BACK:
         fraction_steps = int(
@@ -15443,6 +15488,23 @@ def resolve_bottom_mount_hole_position(
         if any(abs(fraction - existing) < 1e-9 for existing in fractions):
             continue
         fractions.append(fraction)
+
+    if BOTTOM_MOUNT_HOLE_AUTO_FRONT_TO_BACK and bottom_mount_bracket_rim_overlap_enabled():
+        # Include exact post-contact boundaries, rather than leaving up to one
+        # coarse search step of avoidable rearward offset on a front-heavy case.
+        # Keep the preferred fraction authoritative and prefer forward on ties.
+        for post_x, post_y in all_bracket_posts:
+            if abs(post_y) >= bracket_post_min_distance:
+                continue
+            dx = math.sqrt(bracket_post_min_distance ** 2 - post_y ** 2)
+            for contact_x in (post_x - dx, post_x + dx):
+                fraction = (contact_x - front_x) / (rear_x - front_x)
+                if (0.0 <= fraction <= 1.0 and
+                        abs(fraction - BOTTOM_MOUNT_HOLE_FRONT_TO_BACK_FRACTION)
+                        <= BOTTOM_MOUNT_HOLE_FRACTION_SEARCH_RANGE + 1e-9):
+                    fractions.append(fraction)
+        fractions.sort(key=lambda value: (
+            round(abs(value - BOTTOM_MOUNT_HOLE_FRONT_TO_BACK_FRACTION), 12), value))
 
     for fraction in fractions:
         x = front_x + fraction * (rear_x - front_x)
@@ -15487,14 +15549,11 @@ def resolve_bottom_mount_hole_position(
         ):
             continue
         if any(
-            math.dist(position, post) < (
-                feature_radius
-                + CAMERA_BRACKET_POST_BASE_DIAMETER / 2.0
-                + BOTTOM_MOUNT_HOLE_KEEP_OUT_CLEARANCE
-            )
+            math.dist(position, post) < bracket_post_min_distance - 1e-7
             for post in all_bracket_posts
         ):
             continue
+        validate_bottom_mount_bracket_post_clearance(position, bracket_position_pairs)
         print(
             "BOTTOM_MOUNT_HOLE_POSITION "
             f"requested_fraction="
@@ -28722,6 +28781,7 @@ def add_bottom_mount_hole(base, position):
         cutter_end,
     )
     boolean_difference(base, [cutter], "Bottom_Mount_Through_Hole")
+    base["bottom_mount_position_xy"] = position
     print(
         "BOTTOM_MOUNT_RECESSED_POST_SEAT "
         f"forward_tilt={BOTTOM_MOUNT_FORWARD_TILT_DEG:.2f}deg "
@@ -40857,6 +40917,8 @@ def build_hockeymon_small_camera_case():
         camera_worm_shaft,
         base,
     )
+    validate_bottom_mount_bracket_post_clearance(
+        bottom_mount_hole_position, bracket_position_pairs)
     validate_final_bottom_mount_nut_holder(base, bottom_mount_hole_position)
     validate_final_bottom_keystone_snap_sockets(
         base,
