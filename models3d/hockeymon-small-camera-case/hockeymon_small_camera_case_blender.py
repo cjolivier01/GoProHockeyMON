@@ -21002,6 +21002,41 @@ def polygon_prism_z(name, loop, z0, z1):
     return create_mesh_object(name, vertices, faces)
 
 
+def chamfered_roof_prism_z(name, loop, z0, z1, rise):
+    """Keep the full clearance prism and slope its roof inward at 45 degrees.
+
+    The horizontal cap is recessed by ``rise`` on every side; narrow corners
+    can close before reaching it. The cutter contains the entire original
+    prism, so the slope never refills the movement clearance below z1.
+    """
+    cutter = polygon_prism_z(name, loop, z0, z1 + rise)
+    bm = bmesh.new()
+    bm.from_mesh(cutter.data)
+    try:
+        for index, (x, y) in enumerate(loop):
+            nx, ny = loop[(index + 1) % len(loop)]
+            length = math.hypot(nx - x, ny - y)
+            normal = ((ny - y) / length, (x - nx) / length, 1.0)
+            bmesh.ops.bisect_plane(
+                bm,
+                geom=list(bm.verts) + list(bm.edges) + list(bm.faces),
+                dist=1e-6,
+                plane_co=(x, y, z1),
+                plane_no=normal,
+                clear_outer=True,
+                clear_inner=False,
+            )
+            boundary = [edge for edge in bm.edges if edge.is_boundary]
+            if boundary:
+                bmesh.ops.holes_fill(bm, edges=boundary, sides=0)
+        bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
+        bm.to_mesh(cutter.data)
+    finally:
+        bm.free()
+    cutter.data.update()
+    return cutter
+
+
 def airflow_guide_vanes_enabled() -> bool:
     # The floor-rooted guide topology is qualified for the broad single-120
     # opening.  Two smaller openings already pull directly from the two camera
@@ -27126,7 +27161,9 @@ def create_adjustable_hardware_sweep_cutter(mechanism, name):
     )
 
 
-def create_adjustable_carrier_member_sweep_cutters(moving_camera, prefix):
+def create_adjustable_carrier_member_sweep_cutters(
+    moving_camera, prefix, slope_tray_roof=False,
+):
     """Return convex swept envelopes for tray and structural guide members."""
     body_radial, body_tangent, body_vertical = (
         mission1.canonical_body_bounds(CAMERA_UPSIDE_DOWN)
@@ -27235,14 +27272,11 @@ def create_adjustable_carrier_member_sweep_cutters(moving_camera, prefix):
                     yaw_delta,
                 )
             )
-        cutters.append(
-            polygon_prism_z(
-                f"{prefix}_{index}_{name}",
-                convex_hull_2d(points),
-                z_bounds[0] - clearance,
-                z_bounds[1] + clearance,
-            )
-        )
+        args = (f"{prefix}_{index}_{name}", convex_hull_2d(points),
+                z_bounds[0] - clearance, z_bounds[1] + clearance)
+        cutters.append(chamfered_roof_prism_z(*args, rise=BODY_WALL_THICKNESS)
+                       if slope_tray_roof and name == "tray"
+                       else polygon_prism_z(*args))
     return cutters
 
 
@@ -27928,12 +27962,14 @@ def add_adjustable_camera_base_hardware(base, cameras, footprint):
                     yaw_delta,
                 )
             )
-        cutter = polygon_prism_z(
+        cutter_args = (
             f"Adjustable_Carrier_{member_name}_Sweep_Clearance",
             convex_hull_2d(sweep_points),
             z_bounds[0] - guide_clearance,
             z_bounds[1] + guide_clearance,
         )
+        cutter = (chamfered_roof_prism_z(*cutter_args, rise=BODY_WALL_THICKNESS)
+                  if member_name == "tray" else polygon_prism_z(*cutter_args))
         # The reshaped carrier fits the original cavity. Never let its older
         # rectangular member bounds cut through the unchanged outer shell.
         apply_boolean(cutter, carrier_cavity_volume(footprint, 0.01), "INTERSECT",
@@ -28306,9 +28342,13 @@ def add_adjustable_camera_base_hardware(base, cameras, footprint):
     )
     add_idler_shaft_support_to_base(base, mechanism)
     if CAMERA_WORM_BEARING_MOUNT_STYLE == "split_caps":
+        # This repeated cut also crosses the front wall. Keep the tray roof
+        # sloped here so it cannot restore a horizontal ledge after the first
+        # shell cut. Separate bearing caps retain their original envelopes.
         hardware_member_cutters = create_adjustable_carrier_member_sweep_cutters(
             moving_camera,
             "Adjustable_Worm_Split_Hardware_Carrier_Sweep",
+            slope_tray_roof=True,
         )
         for index, cutter in enumerate(hardware_member_cutters, start=1):
             boolean_difference(

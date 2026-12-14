@@ -747,6 +747,11 @@ check-hockeymon-small-camera-case: hockeymon-small-camera-case
 	$(RUN_BLENDER) --python $(HOCKEYMON_SMALL_CAMERA_CASE_DIR)/check_small_camera_case_rear_battery_slot.py
 	$(RUN_BLENDER) --python $(HOCKEYMON_SMALL_CAMERA_CASE_DIR)/check_small_camera_case_streamlined_fan_cover.py
 
+.PHONY: check-hockeymon-small-camera-case-supports
+# Optional slicer integration check; requires Bambu Studio and headless Xvfb.
+check-hockeymon-small-camera-case-supports: hockeymon-small-camera-case
+	$(PDF_PYTHON) $(HOCKEYMON_SMALL_CAMERA_CASE_DIR)/check_small_camera_case_supports.py
+
 check-print-3mf:
 	$(PDF_PYTHON) common/check_print_3mf.py
 
