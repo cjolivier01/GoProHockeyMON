@@ -87,7 +87,8 @@ def check_band_seats(shell):
             for fraction in (0.25, 0.5, 0.75):
                 edge = start.lerp(end, fraction)
                 point = edge + inward * 3.65
-                point.z = seam - direction * 0.7
+                local_seam = seam + (m.lower_seam_rise(edge) if name == "base" else 0)
+                point.z = local_seam - direction * 0.7
                 # Camera and I/O openings, and post sockets, interrupt the
                 # sleeve locally; the remaining perimeter must all locate.
                 # Local reliefs serve the screw ribs, lens flanges, shaft
@@ -104,8 +105,6 @@ def check_band_seats(shell):
                        and -55 < (m.camera_transform(i).inverted() @ point).y < -10 for i in (0, 1)):
                     continue
                 if point.y > 80 and m.IO_WINDOW[0] - 7 < point.x < m.IO_WINDOW[1] + 7:
-                    continue
-                if point.y < -90 and abs(point.x - m.WORM_X) < 8:
                     continue
                 if name == "lid" and point.y > 80 and 67 < point.x < 75:
                     continue
@@ -145,7 +144,8 @@ def check_post_outer_skin(parts):
             inward = Vector((-edge.y, edge.x, 0)).normalized()
             candidates.append(((point - center).length, point, inward))
         _, edge, inward = min(candidates, key=lambda row: row[0])
-        for z in [m.LOWER_SEAM + 0.05, *range(9, 44), m.BAND_TOP - 0.05]:
+        low = m.LOWER_SEAM + m.lower_seam_rise(edge)
+        for z in [low + 0.05, *range(math.ceil(low + 0.1), 44), m.BAND_TOP - 0.05]:
             point = edge + inward * 3.65
             point.z = z
             assert original.point_inside_closed_bvh(band, point), (
@@ -196,11 +196,12 @@ def check_case_screws(shell):
             bpy.data.objects.remove(gauge, do_unlink=True)
 
 
-def check_band_prints_unsupported(band):
-    """Upright on the bed, no band surface may be shallow enough to draw supports."""
+def check_band_overhangs(band):
+    """Only the raised front notch and existing lens lands may need support."""
     lands = [m.camera_transform(index).inverted() for index in (0, 1)]
     shallow = math.cos(math.radians(40))
     area = 0.0
+    notch_area = 0.0
     for polygon in band.data.polygons:
         center = band.matrix_world @ polygon.center
         normal = band.matrix_world.to_3x3() @ polygon.normal
@@ -212,7 +213,12 @@ def check_band_prints_unsupported(band):
             for pose in lands
         ):
             continue
+        if (center.y < -90 and abs(center.x - m.WORM_X) < m.SHAFT_SEAM_HALF_WIDTH + 1
+                and center.z < m.SHAFT_SEAM_TOP + m.SEAT_DEPTH + 2.1):
+            notch_area += polygon.area
+            continue
         area += polygon.area
+    print(f'Raised sleeve notch: {notch_area:.1f} mm² of supported underside')
     if area > 0.05:
         raise ValueError(f"Middle band needs supports under {area:.1f} mm² of overhang")
 
@@ -1234,6 +1240,58 @@ def check_mount_and_m3(parts):
             bpy.data.objects.remove(gauge, do_unlink=True)
 
 
+def check_raised_shaft_port(parts, shell):
+    """The base owns the complete port; the notched sleeve lifts off its rim."""
+    import hockeymom_cam_case_blender as original
+    base, band = shell['base'], shell['middle_band']
+    # Independent probes around the existing 10 mm seal seat, including the
+    # teardrop roof, must all belong to the base rather than the sleeve.
+    for dx, dz in ((-5.8, 0), (5.8, 0), (0, -5.8), (0, 8), (-4.5, 4.5), (4.5, 4.5)):
+        point = Vector((m.WORM_X + dx, m.PORT_FACE + 0.5, m.WORM_Z + dz))
+        assert original.point_inside_closed_bvh(base, point), 'Port wall is missing from base'
+        assert not original.point_inside_closed_bvh(band, point), 'Port wall still belongs to sleeve'
+    seat = surface(base, (m.WORM_X + 4.5, m.PORT_FACE + 0.1, m.WORM_Z), (0, 1, 0))
+    assert abs(seat.y - (m.PORT_FACE + 4.05)) < 0.01, 'Seal pocket depth changed'
+    back = surface(base, seat + Vector((0, 0.02, 0)), (0, 1, 0))
+    assert back.y - seat.y >= 3.8, 'Insufficient material behind seal seat'
+    seal = m.worm_axis_cylinder('Seal fit gauge', 4.95, m.PORT_FACE + 0.05, m.PORT_FACE + 3.95)
+    clear(seal, shell, 'seal insertion into base')
+    assert not original.point_inside_closed_bvh(base, Vector((m.WORM_X, m.PORT_FACE + 3.9, m.WORM_Z)))
+    bpy.data.objects.remove(seal, do_unlink=True)
+    # Check the complete curved groove, including the crown directly above
+    # the port, with gauges cut short of the clearance boundaries.
+    outline = [Vector((*point, 0)) for point in m.body_plan()]
+    crown = shoulders = 0
+    for a, b in zip(outline, outline[1:] + outline[:1]):
+        edge = (a + b) / 2
+        if edge.y > -90 or abs(edge.x - m.WORM_X) > 24:
+            continue
+        tangent = (b - a).normalized()
+        inward = Vector((-tangent.y, tangent.x, 0))
+        rise = (m.lower_seam_rise(a) + m.lower_seam_rise(b)) / 2
+        probe = edge + 3.65 * inward
+        probe.z = m.LOWER_SEAM + rise + 0.7
+        assert original.point_inside_closed_bvh(band, probe), 'Missing tongue on raised joint'
+        for ray in (-inward, inward):
+            gap = (surface(base, probe, ray) - surface(band, probe, ray)).dot(ray)
+            assert 0.25 < gap < 0.35, f'Raised groove clearance {gap:.3f} mm at {tuple(probe)}'
+        tip = surface(band, probe, (0, 0, -1))
+        floor = surface(base, probe, (0, 0, -1))
+        assert 0.15 < tip.z - floor.z < 0.25, 'Raised tongue bottoms in its groove'
+        if abs(edge.x - m.WORM_X) < 8:
+            assert abs(tip.z - 30.0) < 0.01, 'Seam does not pass above the whole seal boss'
+            crown += 1
+        else:
+            shoulders += 1
+    assert crown >= 12 and shoulders >= 25, 'Incomplete raised perimeter coverage'
+    hardware = m.scene_drive_hardware()
+    obstacles = {'base': base, 'knob': tree(parts['front_knob']),
+                 **{key: tree(hardware[key]) for key in ('input_shaft', 'shaft_seal')}}
+    for lift in (0.025, 0.25, 1, 3, 8, 15, 25, 40):
+        clear(parts['middle_band'], obstacles, f'sleeve lift with shaft installed ({lift:g} mm)', lift)
+    print(f'Verified base-owned seal port and curved groove: {crown} crown / {shoulders} shoulder stations; sleeve lifts clear of installed shaft')
+
+
 def check_lid_branding(parts):
     """Every yellow island is flush, backed by the roof, and clear of the hatch."""
     logo = parts['lid_logo_inlay']
@@ -1305,11 +1363,12 @@ def main():
         "lid seating",
         0.025,
     )
+    check_raised_shaft_port(parts, shell)
     check_lid_branding(parts)
     check_band_seats(shell)
     check_case_screws(shell)
     check_post_outer_skin(parts)
-    check_band_prints_unsupported(parts["middle_band"])
+    check_band_overhangs(parts["middle_band"])
     check_mount_and_m3(parts)
     check_m3_screw_length(parts)
     check_yaw_retention(parts)
@@ -1380,7 +1439,7 @@ def main():
     assert all(obj.name in bpy.context.scene.objects for obj in rebuilt.values())
     print("Verified Run Script rebuild with Purchased Drive Hardware active and lid hidden")
     print(
-        f"Verified saved Blender assembly with visible purchased worm, wheel and both shafts, {len(m.PARTS)} parts on five material-specific plates, dedicated base/sleeve/lid plates, two separately packaged purchased-drive reference exports, standard-length screws, stepped yaw retention and 5 mm board inserts, front worm drive and keyed spindle installation, bottom fan inlet and side exhaust, support-free band bores, mixed materials, TPU flange seating, LN056 focus and assumed-pupil crop clearance, B0251 board installation, camera and foot bolt access, both intact camera removal paths, direct brass-wheel sector engagement and travel stops, "
+        f"Verified saved Blender assembly with visible purchased worm, wheel and both shafts, {len(m.PARTS)} parts on five material-specific plates, dedicated base/sleeve/lid plates, two separately packaged purchased-drive reference exports, standard-length screws, stepped yaw retention and 5 mm board inserts, front worm drive and keyed spindle installation, bottom fan inlet and side exhaust, support-free vent roofs and supported raised front notch, mixed materials, TPU flange seating, LN056 focus and assumed-pupil crop clearance, B0251 board installation, camera and foot bolt access, both intact camera removal paths, direct brass-wheel sector engagement and travel stops, "
         "insert pockets, boss walls and screw depth at every M3 pilot, P3768 connectors and underboard airflow, reinforced backplate tracks, tray and lid locating channels and six 40 mm through screws"
     )
 

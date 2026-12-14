@@ -95,6 +95,12 @@ POST_PILOT_DEPTH = 9.0
 SEAT_CLEARANCE = 0.30
 SEAT_DEPTH = 1.5
 SEAT_AXIAL_CLEARANCE = 0.20
+# A local rise in the lower joint puts the complete input-shaft port in the
+# purple base. Its 18 mm crown clears the seal boss; rounded 16 mm shoulders
+# return to the normal seam without moving the shaft or the shell envelope.
+SHAFT_SEAM_TOP = 30.0
+SHAFT_SEAM_CROWN_HALF = 9.0
+SHAFT_SEAM_HALF_WIDTH = 25.0
 TONGUE_OUTER = 2.85
 TONGUE_INNER = 4.45
 CASE_SCREWS = ((3.5, -91), (91.5, -26), (93, 76), (62, 78), (-93, 76), (-91.5, -26))
@@ -349,7 +355,26 @@ def body_plan():
         for i in range(19):
             a = math.radians(start + 5 * i)
             points.append((cx + 10 * math.cos(a), 77 + 10 * math.sin(a)))
-    return points
+    # Subdivide existing straight segments only at the raised seam. This
+    # resolves the curved shoulders without changing the original XY outline.
+    refined = []
+    for a, b in zip(points, points[1:] + points[:1]):
+        steps = 4 if min(a[1], b[1]) < -85 and min(abs(a[0] - WORM_X), abs(b[0] - WORM_X)) < SHAFT_SEAM_HALF_WIDTH + 4 else 1
+        refined.extend(tuple(a[k] + (b[k] - a[k]) * j / steps for k in (0, 1))
+                       for j in range(steps))
+    return refined
+
+
+def lower_seam_rise(point):
+    """Height above the normal seam at an outer-perimeter station."""
+    x, y = point[:2]
+    distance = abs(x - WORM_X)
+    if y >= -85 or distance >= SHAFT_SEAM_HALF_WIDTH:
+        return 0.0
+    if distance <= SHAFT_SEAM_CROWN_HALF:
+        return SHAFT_SEAM_TOP - LOWER_SEAM
+    t = (distance - SHAFT_SEAM_CROWN_HALF) / (SHAFT_SEAM_HALF_WIDTH - SHAFT_SEAM_CROWN_HALF)
+    return (SHAFT_SEAM_TOP - LOWER_SEAM) * (1 + math.cos(math.pi * t)) / 2
 
 
 def loft(name, rings):
@@ -619,42 +644,90 @@ def build_boot(index, yaw=0, installed=False):
     return boot
 
 
-def perimeter_ring(name, sections):
-    """Closed annular loft from (z, outer inset, inner inset) sections."""
+def perimeter_ring(name, sections, *, rise_weights=None):
+    """Annular loft; raised sections share heights across the wall thickness."""
     body = body_plan()
-    loops = [[(x, y, z) for x, y in inset(body, outer)] for z, outer, _ in sections]
-    loops += [[(x, y, z) for x, y in inset(body, inner)]
-              for z, _, inner in reversed(sections)]
-    return ring_mesh(name, loops)
+    weights = rise_weights if rise_weights is not None else [0] * len(sections)
+    rises = [lower_seam_rise(point) for point in body]
+    def loop(z, offset, weight):
+        return [(x, y, z + weight * rise)
+                for (x, y), rise in zip(inset(body, offset), rises, strict=True)]
+    loops = [loop(z, outer, weight) for (z, outer, _), weight in zip(sections, weights, strict=True)]
+    loops += [loop(z, inner, weight) for (z, _, inner), weight in reversed(list(zip(sections, weights, strict=True)))]
+    obj = ring_mesh(name, loops)
+    if any(weights):
+        # Swept shoulder quads are nonplanar; use a consistent diagonal.
+        mesh = bmesh.new()
+        mesh.from_mesh(obj.data)
+        bmesh.ops.triangulate(mesh, faces=list(mesh.faces), quad_method='FIXED', ngon_method='BEAUTY')
+        mesh.to_mesh(obj.data)
+        mesh.free()
+        obj.data.update()
+    return obj
+
+
+def front_seam_patch(name, sections, rise_weights):
+    """Restrict a seam loft to the nose, leaving all other interfaces alone."""
+    obj = perimeter_ring(name, sections, rise_weights=rise_weights)
+    apply_boolean(obj, box('Front seam extent',
+                          WORM_X - SHAFT_SEAM_HALF_WIDTH - 1,
+                          WORM_X + SHAFT_SEAM_HALF_WIDTH + 1,
+                          -115, -85, -1, BAND_TOP),
+                  'INTERSECT', 'Front seam extent', solver='EXACT')
+    return obj
+
+
+def raise_band_front_seam(band):
+    # Replace the old lower tongue locally with the same cross section swept
+    # over the raised rim. The sleeve still assembles by straight vertical lift.
+    cut(band, front_seam_patch('Remove old low nose wall', [
+        (LOWER_SEAM - 0.3, -0.2, 4.75),
+        (LOWER_SEAM + SEAT_DEPTH + 2.0, -0.2, 4.75),
+    ], (0, 1)))
+    # The nearby case-screw sleeve keeps its original floor datum. Relieve
+    # only its front web where the raised base rim now passes in front of it.
+    cut(band, front_seam_patch('Raised rim web clearance', [
+        (LOWER_SEAM - 0.3, -0.2, 6.5),
+        (LOWER_SEAM + SEAT_DEPTH + SEAT_AXIAL_CLEARANCE, -0.2, 6.5),
+    ], (0, 1)))
+    fuse(band, front_seam_patch('Raised nose tongue', [
+        (LOWER_SEAM, TONGUE_OUTER + 0.3, TONGUE_INNER - 0.3),
+        (LOWER_SEAM + 0.3, TONGUE_OUTER, TONGUE_INNER),
+        (LOWER_SEAM + SEAT_DEPTH, TONGUE_OUTER, TONGUE_INNER),
+        # Overlap inside the retained wall rather than making coincident
+        # swept faces at the shoulder transition.
+        (LOWER_SEAM + SEAT_DEPTH + 2.0, BAND_SETBACK + 0.05, BAND_SETBACK + WALL - 0.05),
+        (LOWER_SEAM + SEAT_DEPTH + 3.0, BAND_SETBACK + 0.05, BAND_SETBACK + WALL - 0.05),
+    ], (1, 1, 1, 1, 1)))
 
 
 def add_band_seats(shell, seam, inverted=False):
     # A continuous rim hides the groove; all of it lies within the original
-    # outer envelope. Sleeve feet keep the axial datum at z=8 / z=44.
+    # outer envelope. The lower joint rises over the input-shaft port; screw
+    # sleeve feet keep the original axial datum at z=8 / z=44.
     direction = 1 if inverted else -1
     mouth = seam - direction * SEAT_DEPTH
+    weights = (0, 0) if inverted else (1, 1)
     outer = TONGUE_OUTER - SEAT_CLEARANCE
     inner = TONGUE_INNER + SEAT_CLEARANCE
     lip = perimeter_ring("Concealed perimeter rim", [
         (mouth, 0.8, 6.2), (seam + direction * 0.35, 0.8, 6.2),
-    ])
+    ], rise_weights=weights)
     for index in (0, 1):
         cut(lip, socket_tool(index, 4.5, -55, -10))
-    # Leave the existing removable panel/track and seal-boss interfaces clear.
+    # Leave the existing removable panel/track interface clear.
     cut(lip, box("Rear panel rim relief", IO_WINDOW[0] - IO_TRACK_DEPTH - IO_TRACK_WALL - 0.3,
                  IO_WINDOW[1] + IO_TRACK_DEPTH + IO_TRACK_WALL + 0.3,
                  IO_FACE - IO_TAB_THICKNESS - IO_SLIDE_CLEARANCE - IO_TRACK_WALL - 0.3,
                  IO_FACE + IO_SLIDE_CLEARANCE + IO_TRACK_WALL + 0.3,
                  min(mouth, seam) - 0.5, max(mouth, seam) + 0.5))
-    for apex in (math.pi / 2, -math.pi / 2):
-        cut(lip, worm_axis_teardrop("Seal boss rim relief", 7.55, PORT_FACE - 0.3, -94.0, apex))
     if inverted:
         cut(lip, box("Fan lead rim relief", 67.7, 74.3, 81.4, 88.3, mouth - 0.1, seam + 0.4))
     fuse(shell, lip)
     groove = perimeter_ring("Continuous recessed channel", [
         (mouth - direction * 0.1, outer, inner),
         (seam + direction * SEAT_AXIAL_CLEARANCE, outer, inner),
-    ])
+    ], rise_weights=weights)
     if inverted:
         for xy in CASE_SCREWS:
             cut(groove, cylinder("Keep post root", xy, LID_POST_RADIUS + 0.05,
@@ -769,7 +842,15 @@ def build_base():
         cut(base, polygon_prism_z("Bottom intake slot", loop, -0.2, FLOOR + 0.2))
     for xy in FEET:
         cut(base, cylinder("Rubber foot locator", xy, 7.2, -0.3, 0.35))
+    fuse(base, front_seam_patch('Raised shaft-port wall', [
+        (LOWER_SEAM - 0.6, 0.6, 6.2), (LOWER_SEAM, 0.6, 6.2),
+    ], (0, 1)))
+    for apex in (math.pi / 2, -math.pi / 2):
+        fuse(base, worm_axis_teardrop('Front seal boss', 7.25, PORT_FACE, -94.3, apex))
     add_band_seats(base, LOWER_SEAM)
+    cut(base, worm_axis_teardrop('Smooth shaft passage', 2.32, PORT_FACE - 0.3, -93.9))
+    cut(base, worm_axis_teardrop('4 x 10 x 4 lip seal pocket', 5.0,
+                                PORT_FACE - 0.3, PORT_FACE + 4.05))
     return base
 
 
@@ -835,18 +916,6 @@ def build_band():
                 )
                 vent.data.transform(Matrix.Rotation(math.pi / 2, 4, "Y"))
                 cut(band, vent)
-    # Face-mounted rotary shaft seal, backed by a shoulder. The undercut
-    # reaches the curved band on both sides of the flat front sealing face.
-    # The boss gains a roof over the seal pocket and a keel down to the bed.
-    for apex in (math.pi / 2, -math.pi / 2):
-        fuse(band, worm_axis_teardrop("Front seal boss", 7.25, PORT_FACE, -94.3, apex))
-    cut(band, worm_axis_teardrop("Smooth shaft passage", 2.32, PORT_FACE - 0.3, -93.9))
-    cut(
-        band,
-        worm_axis_teardrop(
-            "4 x 10 x 4 lip seal pocket", 5.0, PORT_FACE - 0.3, PORT_FACE + 4.05
-        ),
-    )
     # Build each track across the curved rear corner before cutting its slot.
     # Both retaining walls and the web behind the root have two full mm.
     groove_inner = IO_FACE - IO_TAB_THICKNESS - IO_SLIDE_CLEARANCE
@@ -867,6 +936,7 @@ def build_band():
     cut(band, box("Fan lead exit", 68, 74, 81.7, 88, BAND_TOP - 6, BAND_TOP + SEAT_DEPTH + 1))
     cut(band, box("Trim lower seam", -140, 140, -130, 130, 0, LOWER_SEAM))
     cut(band, box("Trim upper seam", -140, 140, -130, 130, BAND_TOP, TOP + 1))
+    raise_band_front_seam(band)
     # Explicit triangulation avoids an overlapping STL diagonal where a
     # sleeve foot meets the curved perimeter's concave bottom face.
     mesh = bmesh.new()
