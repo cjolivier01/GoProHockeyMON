@@ -28,7 +28,14 @@ The rated span is 25°; physical stops are at **−7° and +22°** (63–92° se
 The cartridge's stop slot and lower wheel pocket follow this asymmetric sweep.
 Its lower outer corner is reshaped to the existing cavity, retaining a 5 mm
 tray frame around the ventilation openings.
-Local base relief clears the cartridge through both physical stops. The lens
+Local base relief clears the cartridge through both physical stops. Its
+front-wall pockets have **45° sloping roofs**, removing the unsupported ledge
+below the adjustable camera opening. The slope removes material above the
+clearance pocket, preserving the full camera travel and external case size.
+Only the base needs reprinting for this change; all other parts from the
+60 mm fan / wider-travel revision remain compatible.
+
+The lens
 mouths are 62 × 60 mm; the adjustable mouth is recessed another 2.5 mm to
 retain lens protrusion at the wide end. The lid carries the matching upper opening.
 
@@ -238,6 +245,20 @@ make -C models3d hockeymon-small-camera-case-renderings
 MPLBACKEND=Agg make -C models3d hockeymon-small-camera-case-dim-pdf
 make -C models3d check-hockeymon-small-camera-case-dim-pdf-sync
 ```
+
+With Bambu Studio's CLI installed (`bambu-studio`, plus `xvfb-run` on a headless
+Linux machine), also run:
+
+```sh
+make -C models3d check-hockeymon-small-camera-case-supports
+```
+
+This slices the actual base plate with supports disabled and rejects slicing
+warnings or support toolpaths. It uses a temporary copy of the project and an
+isolated slicer data directory. The generated project's support settings remain
+unchanged; disable supports for the base when using this orientation. The
+0.20 mm Standard / P1S 0.4 mm project was checked with Bambu Studio 02.09.02.62;
+physical print quality still needs verification.
 
 The complete **twelve-plate 3MF** and **fifteen matching STLs** are generated together.
 The lid body and artwork form one compound object on the same plate. The
