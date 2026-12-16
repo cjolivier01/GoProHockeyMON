@@ -265,15 +265,18 @@ HOCKEYMON_SMALL_LID_FAN_COVER_ENABLED := $(shell $(PDF_PYTHON) -c "import ast; t
 HOCKEYMON_SMALL_REAR_BATTERY_SLOT_ENABLED := $(shell $(PDF_PYTHON) -c "import ast; tree=ast.parse(open('$(HOCKEYMON_SMALL_CAMERA_CASE_SOURCE)', encoding='utf-8').read()); print(next(ast.literal_eval(node.value) for node in tree.body if isinstance(node, ast.Assign) and any(isinstance(target, ast.Name) and target.id == 'REAR_BATTERY_SLOT_ENABLED' for target in node.targets)))")
 HOCKEYMON_SMALL_FAN_ACOUSTIC_ATTENUATOR_ENABLED := $(shell $(PDF_PYTHON) -c "import ast; tree=ast.parse(open('$(HOCKEYMON_SMALL_CAMERA_CASE_SOURCE)', encoding='utf-8').read()); print(next(ast.literal_eval(node.value) for node in tree.body if isinstance(node, ast.Assign) and any(isinstance(target, ast.Name) and target.id == 'FAN_ACOUSTIC_ATTENUATOR_ENABLED' for target in node.targets)))")
 HOCKEYMON_SMALL_IDLER_DRIVE_STYLE := $(shell $(PDF_PYTHON) -c "import ast; t=ast.parse(open('$(HOCKEYMON_SMALL_CAMERA_CASE_SOURCE)').read()); print(next(ast.literal_eval(n.value) for n in t.body if isinstance(n,ast.Assign) and any(isinstance(a,ast.Name) and a.id=='CAMERA_IDLER_SECTOR_DRIVE_STYLE' for a in n.targets)))")
-HOCKEYMON_SMALL_IDLER_POST_STL_NAME :=
+# Match Blender's print manifest order, with the pinion before the cap or the post after it.
+HOCKEYMON_SMALL_IDLER_STL_NAMES := hockeymon_small_camera_case_idler_shaft_cap.stl
 ifeq ($(HOCKEYMON_SMALL_IDLER_DRIVE_STYLE),purchased_wheel_direct)
-HOCKEYMON_SMALL_IDLER_POST_STL_NAME := hockeymon_small_camera_case_pinion_gear_post.stl
+HOCKEYMON_SMALL_IDLER_STL_NAMES += hockeymon_small_camera_case_pinion_gear_post.stl
+else ifeq ($(HOCKEYMON_SMALL_IDLER_DRIVE_STYLE),printed_coaxial_pinion)
+HOCKEYMON_SMALL_IDLER_STL_NAMES := hockeymon_small_camera_case_idler_spur_pinion.stl $(HOCKEYMON_SMALL_IDLER_STL_NAMES)
 endif
 HOCKEYMON_SMALL_CAMERA_CASE_CORE_STLS := $(addprefix $(HOCKEYMON_SMALL_CAMERA_CASE_DIR)/,\
 	hockeymon_small_camera_case_base.stl hockeymon_small_camera_case_lid.stl \
 	hockeymon_small_camera_case_camera_bracket_1.stl hockeymon_small_camera_case_camera_bracket_2.stl \
-	hockeymon_small_camera_case_rotating_camera_cartridge.stl hockeymon_small_camera_case_spring_plunger.stl hockeymon_small_camera_case_idler_shaft_cap.stl \
-	$(HOCKEYMON_SMALL_IDLER_POST_STL_NAME) \
+	hockeymon_small_camera_case_rotating_camera_cartridge.stl hockeymon_small_camera_case_spring_plunger.stl hockeymon_small_camera_case_cartridge_retainer.stl \
+	$(HOCKEYMON_SMALL_IDLER_STL_NAMES) \
 	hockeymon_small_camera_case_worm_inner_bearing_cap.stl hockeymon_small_camera_case_worm_outer_bearing_cap.stl \
 	hockeymon_small_camera_case_worm_knurled_thumb_knob.stl)
 HOCKEYMON_SMALL_CAMERA_CASE_ACOUSTIC_STLS := $(addprefix $(HOCKEYMON_SMALL_CAMERA_CASE_DIR)/,\
@@ -351,7 +354,7 @@ HOCKEYMOM_CAM_CASE_ALL_STLS := $(sort \
 	$(HOCKEYMOM_CAM_CASE_ACOUSTIC_STLS) \
 	$(HOCKEYMOM_CAM_CASE_LID_FAN_STLS) \
 	$(HOCKEYMOM_CAM_CASE_OPTIONAL_STLS))
-HOCKEYMON_SMALL_CAMERA_CASE_ALL_STLS := $(addprefix $(HOCKEYMON_SMALL_CAMERA_CASE_DIR)/,hockeymon_small_camera_case_spring_plunger.stl hockeymon_small_camera_case_pinion_gear_post.stl hockeymon_small_camera_case_rear_cable_clamp_1.stl hockeymon_small_camera_case_rear_cable_clamp_2.stl) $(subst hockeymom_cam_case,hockeymon_small_camera_case,$(subst $(HOCKEYMON_CAMERA_CASE_DIR),$(HOCKEYMON_SMALL_CAMERA_CASE_DIR),$(HOCKEYMOM_CAM_CASE_ALL_STLS)))
+HOCKEYMON_SMALL_CAMERA_CASE_ALL_STLS := $(addprefix $(HOCKEYMON_SMALL_CAMERA_CASE_DIR)/,hockeymon_small_camera_case_spring_plunger.stl hockeymon_small_camera_case_cartridge_retainer.stl hockeymon_small_camera_case_pinion_gear_post.stl hockeymon_small_camera_case_rear_cable_clamp_1.stl hockeymon_small_camera_case_rear_cable_clamp_2.stl) $(subst hockeymom_cam_case,hockeymon_small_camera_case,$(subst $(HOCKEYMON_CAMERA_CASE_DIR),$(HOCKEYMON_SMALL_CAMERA_CASE_DIR),$(HOCKEYMOM_CAM_CASE_ALL_STLS)))
 
 # Purge generated artifacts from before the hockeymom_cam_case rename so an
 # update cannot leave obsolete and current parts side by side.

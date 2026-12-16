@@ -3,6 +3,7 @@ from pathlib import Path
 import math
 
 import bmesh
+from mathutils import Vector
 
 source = Path(__file__).with_name("hockeymon_small_camera_case_blender.py")
 m = {"__name__": "bottom_mount_regression", "__file__": str(source)}
@@ -68,6 +69,20 @@ m["add_camera_bracket_posts"](base, cameras, brackets)
 m["add_bottom_mount_hole"](base, position)
 m["validate_object"](base)
 m["validate_final_bottom_mount_nut_holder"](base, position)
+
+# Check all four printed post faces independently of the travel calculation.
+# With higher posts the screws could bottom out before the rails engage.
+tree, inverse, mesh = m["object_bvh_record"](base)
+try:
+    for pair, expected_travel in zip(brackets, (1.20, 1.15)):
+        for x, y in pair:
+            seat, _ = m["camera_bracket_thumb_seat_z_bounds"](x, y)
+            top = seat - expected_travel
+            for offset, solid in ((-0.03, True), (0.03, False)):
+                sample = inverse @ Vector((x + 4, y, top + offset))
+                assert m["point_inside_closed_bvh"](tree, sample) == solid, (x, y, top)
+finally:
+    mesh.free()
 
 # The entire raised core, inset by the allowed single line, clears the post.
 core = m["add_cylinder_z"]("Protected_Nut_Boss_Core", 11.6,

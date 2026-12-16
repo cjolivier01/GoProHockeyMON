@@ -19,7 +19,7 @@ assert abs(mechanism["pivot"].x + 75.725403) < 0.001
 assert abs(mechanism["pivot"].y + 40.815754) < 0.001
 assert abs(max(x for x,y in footprint)-min(x for x,y in footprint)-166.71747) < 0.001
 assert abs(max(y for x,y in footprint)-min(y for x,y in footprint)-230.85688) < 0.001
-assert abs(m["BODY_HEIGHT"]-74.653) < 0.001
+assert abs(m["BODY_HEIGHT"]-78.653) < 0.001
 # Use production carrier geometry and the actual stationary stop-pin dimensions.
 carrier = m["create_rotating_camera_carrier"](cam,mechanism,footprint)
 m["validate_camera_support_seats"](cam, carrier)
@@ -32,16 +32,21 @@ assert 16.6 < min(lengths) < 16.7 and 27.5 < max(lengths) < 27.6
 assert min(v[2] for v in samples) > 14
 assert m["CAMERA_CARRIER_SPRING_MAX_SOLID_LENGTH"] + 2 < min(lengths)
 assert max(lengths) < m["CAMERA_CARRIER_SPRING_FREE_LENGTH"] - 2
-# Verify the stepped journal can capture the washer and that omitting
-# the counterbore would put the metal hardware inside the tray.
+# The ordinary M3 washer fits inside the journal. The printed ring must
+# clear the rotating tray when seated and catch it if it starts to lift.
 pivot = mechanism["pivot"]
 top = m["BOTTOM_THICKNESS"] + m["CAMERA_CARRIER_PIVOT_PIN_HEIGHT"]
-washer = m["add_annular_cylinder_z"]("Retainer_Probe", 6, 1.6, top, top + 0.8, pivot.x, pivot.y)
-assert m["intersection_metrics"](washer, carrier, "washer_clearance")[2] < 0.001
-washer.location.z -= 0.25
+assert m["CAMERA_CARRIER_RETAINER_SCREW_LENGTH"] == 6
+assert m["CAMERA_CARRIER_RETAINER_WASHER_OD"] == 7
+assert m["CAMERA_CARRIER_RETAINER_WASHER_THICKNESS"] == 0.5
+assert abs(top - m["CAMERA_CARRIER_RETAINER_INSERT_DEPTH"] - 2.0) < 1e-6
+assert abs(top - m["carrier_retainer_floor"]() - 0.15) < 1e-6
+ring = m["create_cartridge_retainer"](pivot)
+assert m["intersection_metrics"](ring, carrier, "ring_clearance")[2] < 0.001
+ring.location.z -= 0.25
 bpy.context.view_layer.update()
-assert m["intersection_metrics"](washer, carrier, "washer_retention", force_exact=True)[2] > 5
-bpy.data.objects.remove(washer, do_unlink=True)
+assert m["intersection_metrics"](ring, carrier, "ring_retention", force_exact=True)[2] > 5
+bpy.data.objects.remove(ring, do_unlink=True)
 x,y=mechanism["hard_stop_pin_position"]
 stop = m["add_cylinder_z"]("Stationary_Stop",m["CAMERA_HARD_STOP_PIN_DIAMETER"]/2,
     m["BOTTOM_THICKNESS"],m["BOTTOM_THICKNESS"]+m["CAMERA_CARRIER_BOTTOM_CLEARANCE"]
@@ -106,9 +111,14 @@ for setting,bad_value in (("REAR_FAN_INSERT_DEPTH",4.9),
                           ("REAR_FAN_INSERT_BACKING_THICKNESS",1.4),
                           ("CAMERA_CARRIER_RETAINER_SCREW_LENGTH",5.0),
                           ("CAMERA_CARRIER_RETAINER_WASHER_OD",9.0),
+                          ("CAMERA_CARRIER_RETAINER_RING_OD",9.0),
+                          ("CAMERA_CARRIER_RETAINER_INSERT_DEPTH",4.8),
+                          ("CAMERA_CARRIER_RETAINER_SCREW_LENGTH",4.0),
+                          ("CAMERA_CARRIER_RETAINER_SCREW_LENGTH",8.0),
                           ("CAMERA_CARRIER_RETAINER_RECESS_DEPTH",1.0),
-                          ("CAMERA_CARRIER_RETAINER_HEAD_HEIGHT",1.5),
-                          ("CAMERA_BRACKET_FIXED_PAD_THICKNESS",0.2),
+                          ("CAMERA_CARRIER_RETAINER_HEAD_HEIGHT",2.1),
+                          ("CAMERA_HOLD_DOWN_DEFLECTION",0.1),
+                          ("CAMERA_BRACKET_CLAMP_PRELOAD_Z",0.0),
                           ("ADJUSTABLE_CAMERA_PREVIEW_YAW_DEG",-6.0)):
     original=m[setting];m[setting]=bad_value
     try:
@@ -119,4 +129,29 @@ for setting,bad_value in (("REAR_FAN_INSERT_DEPTH",4.9),
         raise AssertionError(f"Invalid {setting} was accepted")
     finally:
         m[setting]=original
+# The thicker tray must also clear the optional printed pinion, including
+# at the negative stop where the tray corner sweeps nearest the teeth.
+m["clear_scene"]()
+m["CAMERA_IDLER_SECTOR_DRIVE_STYLE"] = "printed_coaxial_pinion"
+m["validate_config"]()
+cameras, footprint = m["resolve_camera_layout"]()
+footprint = m["radially_expand_loop"](footprint, m["CAMERA_CARTRIDGE_SHELL_EXPANSION"])
+footprint, mechanism = m["resolve_rear_envelope_converged"](footprint, cameras)
+cam = m["adjustable_camera"](cameras)
+carrier = m["create_rotating_camera_carrier"](cam, mechanism, footprint)
+pinion = m["create_idler_spur_pinion"](mechanism)
+center = mechanism["idler_center"]
+for yaw in (-7, -5, 0, 20, 22):
+    tray = m["posed_carrier_copy"](carrier, cam, yaw, "Tray")
+    drive = m["duplicate_object"](pinion, "Pinion")
+    m["rotate_mesh_about_world_axis"](drive, (center.x, center.y, 0), (0, 0, 1),
+                                      m["adjustable_idler_rotation_degrees"](yaw))
+    for drop in (0, m["CAMERA_CARRIER_THRUST_RUNNING_CLEARANCE"]):
+        tray.location.z -= drop
+        bpy.context.view_layer.update()
+        overlap = m["intersection_metrics"](tray, drive, "Pinion_Sweep", force_exact=True)[2]
+        assert overlap < 0.001, (yaw, drop, overlap)
+    for obj in (tray, drive):
+        bpy.data.objects.remove(obj, do_unlink=True)
+print("PRINTED_PINION PASS loose and seated trays at both physical stops, rated ends and zero")
 print("WIDE_YAW_REGRESSION PASS 65-90 rated separation, 63-92 physical stops, retained envelope/pivot, eight outside insert pockets and missing-shoulder rejection")

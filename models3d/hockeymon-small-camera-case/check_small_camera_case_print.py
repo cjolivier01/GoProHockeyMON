@@ -20,6 +20,12 @@ def main():
         settings = ET.fromstring(archive.read("Metadata/model_settings.config"))
     paths = [HERE / record["source"] for record in manifest["parts"]]
     assert HERE / (PREFIX + "spring_plunger.stl") in paths
+    ring = HERE / (PREFIX + "cartridge_retainer.stl")
+    assert ring in paths
+    ring_vertices, _ = stl_payload(ring)
+    radii = {round((x*x + y*y)**0.5, 2) for x, y, z in ring_vertices}
+    assert radii == {1.7, 6.0}
+    assert abs(max(z for x, y, z in ring_vertices) - 1.8) < 0.001
     tree = ast.parse((HERE / "hockeymon_small_camera_case_blender.py").read_text())
     drive_style = next(ast.literal_eval(node.value) for node in tree.body
                       if isinstance(node, ast.Assign) and any(
@@ -27,6 +33,8 @@ def main():
                           for target in node.targets))
     post = HERE / (PREFIX + "pinion_gear_post.stl")
     assert (post in paths) == (drive_style == "purchased_wheel_direct"), "Missing or unsupported printed post"
+    pinion = HERE / (PREFIX + "idler_spur_pinion.stl")
+    assert (pinion in paths) == (drive_style == "printed_coaxial_pinion"), "Missing or unsupported printed pinion"
     branded = any(record.get("inlays") for record in manifest["parts"])
     inlays = lid_inlays(HERE) if branded else {}
     validate_print_project(project, paths, plates=print_plates(paths), inlays=inlays)
@@ -55,9 +63,12 @@ def main():
             assert obj.find("metadata[@key='extruder']").get("value") == "6"
         if "rear_cable_clamp_" in shell:
             clamp_ids.add(obj.get("id"))
-        if "rear_cable_clamp_" in shell or shell.endswith(("pinion_gear_post.stl", "spring_plunger.stl")):
+        if "rear_cable_clamp_" in shell or shell.endswith(("pinion_gear_post.stl", "spring_plunger.stl", "cartridge_retainer.stl")):
             for key,value in (("extruder","2"), ("wall_loops","4"),
                               ("sparse_infill_density","100%"), ("enable_support","0")):
+                assert obj.find(f"metadata[@key='{key}']").get("value") == value
+        if "camera_bracket_" in shell:
+            for key, value in (("wall_loops", "4"), ("sparse_infill_density", "100%")):
                 assert obj.find(f"metadata[@key='{key}']").get("value") == value
         if "fan_gasket_" in shell:
             gasket_ids.add(obj.get("id"))

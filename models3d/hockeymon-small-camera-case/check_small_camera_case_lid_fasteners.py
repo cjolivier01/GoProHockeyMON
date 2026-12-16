@@ -24,7 +24,7 @@ assert all(abs(x-1.0)<0.001 and abs(abs(y)-95.0)<0.001 for x,y in positions)
 assert m["LID_FRONT_ANCHOR_ENABLED"] and m["LID_LIP_ENABLED"]
 assert abs(max(x for x,y in footprint)-min(x for x,y in footprint)-166.71747)<0.001
 assert abs(max(y for x,y in footprint)-min(y for x,y in footprint)-230.85688)<0.001
-assert m["BASE_HEIGHT"] == 70.0 and abs(m["BODY_HEIGHT"]-74.653)<0.001
+assert m["BASE_HEIGHT"] == 74.0 and abs(m["BODY_HEIGHT"]-78.653)<0.001
 
 # Check the 50 mm requirement to the post edge, including the gasket footprint.
 radius = m["FASTENER_POST_DIAMETER"]/2

@@ -11,10 +11,22 @@ fan fairing are omitted.
 
 ## Cartridge retention, spring and camera fit
 
-**Print the base, rotating cartridge, spring plunger and both camera brackets
-together for this revision.** The old taller pivot and unrelieved tray do
-not accept the new retainer. The lid, drive parts, fans, gaskets, cable
-clamps and external dimensions are unchanged. Looking down with the lenses
+**Upgrading from the previous spring-loaded case?** Reprint four parts and
+add the small red retainer ring. The case is 4 mm taller.
+
+| Plate | Parts to print |
+| --- | --- |
+| 1 | Base with the taller pivot and revised bracket posts |
+| 3 | Camera bracket 1 for the fixed camera |
+| 4 | Camera bracket 2 for the rotating camera |
+| 5 | Rotating camera cartridge and new cartridge retainer ring |
+
+Reuse the spring plunger on plate 5 if you have it. The old lid has extra
+clearance at the rear fans and still fits. Reuse the lid and inlay, drive
+parts, gaskets and cable clamps. If upgrading from a case without a spring
+guide, print the plunger too.
+
+Looking down with the lenses
 pointing away, the spring guide sits behind the right half of the rotating
 cartridge. The plunger presses the rear face so the spring stays straight
 and keeps one set of gear flanks loaded as the camera turns.
@@ -23,11 +35,11 @@ and keeps one set of gear flanks loaded as the camera turns.
 
 ### Hardware and installation
 
-1. Fit one **M3 × 3 mm heat-set insert** flush in the stationary Ø8 mm
-   pivot. Choose one suitable for the **Ø4.0 × 3.8 mm blind pilot** with
-   a 4.8 mm entry. The floor beneath it is 2 mm thick. Keep the outside
-   of the journal round and remove any raised plastic. Fit the existing
-   **8.5 ID × 16 OD × 0.25 mm low-friction thrust washer** on its land.
+1. Fit one **M3 × 4 mm long heat-set insert** flush in the stationary
+   Ø8 mm pivot. Choose one suitable for a **Ø4.0 × 5.0 mm blind pilot**
+   with a Ø4.8 mm entry. The floor beneath it is 2 mm thick. Remove any
+   raised plastic and keep the journal round. Fit the existing **8.5 ID ×
+   16 OD × 0.25 mm low-friction thrust washer** under the cartridge.
 2. With the cartridge out, slide the **0.6 mm wire × 6 mm OD × 30 mm
    free-length compression spring** into the guide from the cartridge end.
    Slide the printed plunger in flat end first, flat print face down, with
@@ -36,15 +48,16 @@ and keeps one set of gear flanks loaded as the camera turns.
    the slot and the plunger's 2.4 mm hole. Retract about 3 mm beyond its
    zero-yaw position, leaving about 17 mm of spring length.
 3. Seat the cartridge at zero on the pivot and stop pin before fitting
-   the purchased wheel. Fit a **[3.2 ID × 12 OD × 0.8 mm fender washer](https://belmetric.com/content/A-PDF_Drawings/WFE3X12SS.pdf)**
-   and **[M3 × 4 mm ultra-low-head screw](https://www.nbk1560.com/images/ja-JP/product/lowsmallheadscrew/SEC-TBZ/SEC-TBZ_1.pdf)**
-   (head at most 0.8 mm high and 7 mm across) from above. Snug the
-   screw fully against the fixed post. The washer overhangs the stepped
-   bore by 1.875 mm per side and clears the tray by 0.15 mm nominal,
-   0.20 mm seated. The new recess leaves 2 mm of journal engagement.
-   The head clears the seated camera by only **0.25 mm**. Check the real
-   hardware with a straightedge across the camera seats. A taller head,
-   proud insert, warped washer or burr can lift the camera or lock the tray.
+   the purchased wheel. Place the **printed Ø12 × 1.8 mm ring** in the
+   recess, then a **standard M3 flat washer** (3.2 ID × 7 OD × 0.5 mm,
+   DIN 125) and an **M3 × 6 mm button-head screw** (ISO 7380-1).
+   Snug the screw against the fixed post. The screw engages 3.7 mm of
+   the insert. A 4 mm screw gives too little engagement and an 8 mm
+   screw bottoms out. The ring overlaps the bore by 1.875 mm per side,
+   with 0.20 mm running clearance and 3.2 mm of journal engagement.
+   A 5.7 mm wide head up to 1.70 mm high leaves **0.65 mm clearance**
+   below the seated camera. Check with a straightedge across the camera
+   seats and confirm the tray turns freely with the screw tight.
 4. Control the cartridge as you release the pin. Check the motion by
    hand, then hold the cartridge at zero while lowering the wheel and cap
    as described below. For removal,
@@ -59,19 +72,22 @@ rate or solid length. Check coil spacing at the short end and continuous
 contact at the long end. A stiff spring can overload the teeth. Try the
 full travel with the knob before installing cameras and stop if it binds.
 
-### Upper pads and cable
+### Camera hold-downs and USB cable
 
-| Bond to the underside of the printed bracket | Free thickness including adhesive | Nominal take-up on seating |
-| --- | ---: | ---: |
-| Fixed camera, one 7 × 4 mm high-grip foam pad centered on each rail | 1.0 mm | 0.25 mm each |
-| Rotating camera, one Ø13.6 mm compliant disk with thin PTFE facing the camera | 1.0 mm total | 0.20 mm |
+Both brackets have integral contact surfaces. **Omit the old adhesive
+pads.** Print the brackets and retainer in PETG-HF with four walls and
+100% infill as set in the 3MF. Smooth any burrs on the sliding contact.
+Seat each camera fully. The fixed bracket's rear lip fits against the
+camera back. Check that it slides down freely and the camera stays flat
+on its lower seats. Tighten each pair of M3 thumbscrews evenly until the
+bracket seats rest on their posts. The arms flex upward and press the
+cameras down. Stop there. If the lip catches, back off the screws and
+check alignment and print burrs before continuing.
 
-Use resilient foam and leave the camera-facing surfaces unglued. The fixed
-pads are 62 mm apart. The stationary center pad holds the other camera
-down against both cartridge seats while its PTFE face lets the camera turn.
-The seated value allows for 0.05 mm of downward travel onto the thrust
-washer. The old 0.25 mm disk alone leaves a gap. Install both brackets
-with the existing M3 thumbscrews and tighten evenly to the post faces.
+| Camera | Printed contact | Nominal flex at full seating |
+| --- | --- | --- |
+| Fixed | Two rails 62 mm apart | 0.40 mm near the posts and 1.00 mm at the more flexible far rail |
+| Rotating | Rounded Ø14 mm boss just behind the yaw axis | 0.90 mm after the tray settles 0.05 mm onto the thrust washer |
 
 The fixed camera's right-side USB tee can stay plugged in as the bracket
 drops over it. The open notch clears a **12 mm wide × 12 mm high tee
@@ -85,13 +101,14 @@ radius. There is no new opening through the lid.
 
 ![Green USB tee and initial cable bend with the case hidden](docs/images/external_power_usb.png)
 
-Check pad contact with thin paper strips at both fixed rails and under
-the sliding disk. With the screws seated, all three should resist a pull.
-Check for rocking at each lens, free button travel, and steady motion
-through both stops with cables fitted. Correct pad thickness if a strip
-slides free or the camera binds. The model verifies geometric take-up
-and contact area. Actual pressure, bracket flex, wear, gear backlash
-under vibration and cable stiffness still need a bench test.
+Before closing the lid, check contact with thin paper strips under both
+fixed rails and the sliding boss. All three should resist a pull. Remove
+the strips and check for rocking at each lens, free button travel and
+smooth rotation through both stops with the cables fitted. If a strip
+slips free or the camera binds, check seat heights, print warp, burrs and
+the pivot hardware stack. Repeat after a warm recording session. The CAD
+checks contact and travel. Actual clamping force, creep, wear and backlash
+under vibration still need a physical test.
 
 ## Size and retained hardware
 
@@ -99,18 +116,19 @@ under vibration and cable stiffness still need a bench test.
 | --- | ---: | ---: |
 | Front to back, X | 248.58 mm | 166.72 mm |
 | Across, Y | 231.18 mm | 231.00 mm |
-| Closed height, Z | 81.65 mm before top fan | 74.65 mm |
+| Closed height, Z | 81.65 mm before top fan | 78.65 mm |
 
-This saves **81.86 mm front to back** and **7 mm in body height**, removes the
-entire top fan assembly, and reduces body bounding-box volume by about **39%**.
+This saves **81.86 mm front to back** and **3 mm in body height**, removes the
+entire top fan assembly, and reduces body bounding-box volume by about **35%**.
 The existing side knob extends beyond the body envelope.
 
-The camera-side outline, camera positions, pivots, gears, worm supports and
-shaft exit are retained. The adjustable camera now travels **−5° to +20°**
+Both cameras and their lens openings sit 4 mm higher. The footprint, camera
+centers in plan, gears, worm supports and shaft exit are retained. The adjustable camera now travels **−5° to +20°**
 relative to its original zero pose, giving **65–90° between the camera axes**.
 The rated span is 25°; physical stops are at **−7° and +22°** (63–92° separation).
 The cartridge's stop slot and lower wheel pocket follow this asymmetric sweep.
-Its lower outer corner is reshaped to the existing cavity, retaining a 5 mm
+The optional printed pinion has its own clearance cut in the thicker tray.
+The lower outer corner follows the existing cavity, retaining a 5 mm
 tray frame around the ventilation openings.
 Local base relief clears the cartridge through both physical stops. Its
 front-wall pockets have **45° sloping roofs**, removing the unsupported ledge
@@ -164,7 +182,7 @@ The lid uses **two outer M3 screws**, the existing hidden front anchor and the
 perimeter locating lip. The retained post centers are **X=1 mm, Y=±95 mm**,
 190 mm apart, matching the outer pair from the four-screw lid. Removing the
 inner pair clears the space directly in front of the rear fans without changing
-the **166.72 × 231.00 × 74.65 mm** body envelope.
+the **166.72 × 231.00 × 78.65 mm** body envelope.
 
 Both posts sit beside the **60 mm fans and 62 mm gaskets**, with 3.75 mm from
 the post surface to the gasket's outer side. Any lid post that overlaps a fan/
@@ -246,8 +264,8 @@ inserts. The 5 mm inserts seat flush with the outside rear face. Select screw
 length for the actual fan, gasket compression, pad stack and desired thread
 engagement; do not assume the previous through-bolt length. The fans mount
 inside and blow toward the cameras. Their centers are **Y=±55 mm, Z=37 mm**;
-this keeps the larger frames clear of the USB clamp bars. Local rear lid-lip
-reliefs clear the taller pads and gaskets while retaining the roof and two screws.
+this keeps the larger frames clear of the USB clamp bars. Raising the lid clears the rear fan pads and gaskets.
+The previous lid's deeper reliefs also clear them.
 The 50 mm pattern follows the [60 mm fan reference mounting dimensions](https://www.noctua.at/en/products/nf-a6x25-pwm/specifications);
 the configured fan thickness is the requested **15 mm**. Keep loose
 cable loops away from their blades and the moving gear. Fan power distribution,
@@ -255,8 +273,8 @@ connector sizes and any splitter boards must be checked against the actual
 chosen hardware; no electronics or third power entry is modeled.
 
 The two lens openings provide about **3628 mm²** of free exhaust area, versus
-**4752 mm²** of gross fan openings. The existing 4.5 mm under-camera gap and
-open cartridge floor remain. The larger lens mouths retain the configured
+**4752 mm²** of gross fan openings. The gap under the cameras is now 8.5 mm and
+the cartridge floor remains open. The larger lens mouths retain the configured
 **0.75 minimum exhaust/inlet area ratio** with the larger fans. Final-mesh ray
 checks also verify unobstructed rear-face coverage for both cameras across the
 rated range. These are geometric airflow checks, not measured flow or temperature
@@ -268,14 +286,14 @@ temperatures and fan noise with the actual cameras, fans and cable routing.
 The closed lid carries the same **HockeyMON lettering, crossed hockey sticks,
 puck and four blocks** as the sports-camera lid. The **0.8 mm flush orange
 inlay** faces the camera openings and prints together with the purple lid.
-The case dimensions and mechanical interfaces are unchanged.
+The artwork fits the existing lid and leaves its mating surfaces clear.
 
 ![Purple lid with orange HockeyMON artwork](docs/images/external_power_lid.png)
 
 | Project filament | Printed parts | Material / color |
 | --- | --- | --- |
 | 1 | Base | White Bambu PETG HF |
-| 2 | Camera clamps, cable clamps, rotating cartridge, spring plunger, bearing caps and pinion-gear post | Red Bambu PETG HF |
+| 2 | Camera brackets, cable clamps, rotating cartridge, retainer ring, spring plunger, bearing caps and pinion-gear post | Red Bambu PETG HF |
 | 3 | Lid body | Purple Bambu TPU for AMS |
 | 4 | HockeyMON lettering and all symbols | Orange Bambu TPU for AMS |
 | 5 (external feed) | Both fan gaskets | Black TPU 85A, custom 0.4 mm profile |
@@ -300,7 +318,7 @@ flexible boot seals and TPU fan covers retain purple TPU for AMS.
 
 Two **62 × 62 × 2 mm black TPU 85A gaskets** fit between the base's internal
 fan pads and the **15 mm fans**. The mounting stack extends **17 mm inward**
-from each thickened pad. The case's width, depth and height are unchanged.
+from each thickened pad. The gaskets fit inside the rear wall.
 Each flat gasket keeps the **55 mm airway**, **50 mm screw spacing** and
 **3.4 mm screw-clearance holes**. Allow an additional 2 mm of screw grip length
 and tighten only enough to seat the gasket; screw clamping can transmit noise.
@@ -341,9 +359,10 @@ unchanged; disable supports for the base when using this orientation. The
 0.20 mm Standard / P1S 0.4 mm project was checked with Bambu Studio 02.09.02.62;
 physical print quality still needs verification.
 
-The complete **twelve-plate 3MF** and **sixteen matching STLs** are generated together.
+The complete **twelve-plate 3MF** and **seventeen matching STLs** are generated together.
 The lid body and artwork form one compound object on the same plate. The
-cartridge and plunger share one red PETG-HF plate, the two cable clamps share another,
+cartridge, retainer and plunger share one red PETG-HF plate,
+the two cable clamps share another,
 and both gaskets share the last plate. All plates
 use the P1S 256 × 256 mm bed and its excluded front-left corner. Purchased fans, cameras and drivetrain
 references are excluded. Use the 3MF to preserve the lid's material assignments;
@@ -363,12 +382,15 @@ insert pockets and blind floors, clamp/screw/driver clearances, removable bars,
 The guide regression renders explicit, symmetric and automatic fan positions.
 The post regression compares its delivered STL with the original camera case's
 shaft/collar mesh and checks the collar-down print orientation.
-The lid regression checks the two bores, closed former holes, unchanged envelope
+The lid regression checks the two bores, closed former holes, lid envelope
 and rejection of manual/automatic posts inside the 50 mm fan reservation.
-The range regression checks both actual asymmetric stop contacts, unchanged
-pivot/envelope dimensions, outside insert access, retained pilot walls and
+The range regression checks both physical stops, pivot location, ring capture,
+screw engagement, outside insert access, retained pilot walls and
 backing shoulders, including rejection of a pilot drilled through its shoulder.
-The bottom-mount regression checks forward travel, rim/post fusion, the 0.4 mm
+It also checks the thicker tray against the optional printed pinion at both
+physical stops, both rated endpoints and zero, before and after seating.
+The bottom-mount regression checks all four bracket post heights, forward
+travel, rim/post fusion, the 0.4 mm
 boss-edge limit, intact post-root material, nut/bolt access, rejection of excess
 overlap in manual placement, and the conservative tilted-mount fallback.
 
