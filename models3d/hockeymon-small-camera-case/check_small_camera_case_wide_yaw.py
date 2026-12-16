@@ -22,6 +22,26 @@ assert abs(max(y for x,y in footprint)-min(y for x,y in footprint)-230.85688) < 
 assert abs(m["BODY_HEIGHT"]-74.653) < 0.001
 # Use production carrier geometry and the actual stationary stop-pin dimensions.
 carrier = m["create_rotating_camera_carrier"](cam,mechanism,footprint)
+m["validate_camera_support_seats"](cam, carrier)
+# Sample between the 1-degree final-mesh checks. The spring length must
+# increase monotonically and the moment arm must never cross the pivot.
+samples = [m["spring_pose"](cam, i / 10) for i in range(-70, 221)]
+lengths = [v[1] for v in samples]
+assert all(a < b for a, b in zip(lengths, lengths[1:]))
+assert 16.6 < min(lengths) < 16.7 and 27.5 < max(lengths) < 27.6
+assert min(v[2] for v in samples) > 14
+assert m["CAMERA_CARRIER_SPRING_MAX_SOLID_LENGTH"] + 2 < min(lengths)
+assert max(lengths) < m["CAMERA_CARRIER_SPRING_FREE_LENGTH"] - 2
+# Verify the stepped journal can capture the washer and that omitting
+# the counterbore would put the metal hardware inside the tray.
+pivot = mechanism["pivot"]
+top = m["BOTTOM_THICKNESS"] + m["CAMERA_CARRIER_PIVOT_PIN_HEIGHT"]
+washer = m["add_annular_cylinder_z"]("Retainer_Probe", 6, 1.6, top, top + 0.8, pivot.x, pivot.y)
+assert m["intersection_metrics"](washer, carrier, "washer_clearance")[2] < 0.001
+washer.location.z -= 0.25
+bpy.context.view_layer.update()
+assert m["intersection_metrics"](washer, carrier, "washer_retention", force_exact=True)[2] > 5
+bpy.data.objects.remove(washer, do_unlink=True)
 x,y=mechanism["hard_stop_pin_position"]
 stop = m["add_cylinder_z"]("Stationary_Stop",m["CAMERA_HARD_STOP_PIN_DIAMETER"]/2,
     m["BOTTOM_THICKNESS"],m["BOTTOM_THICKNESS"]+m["CAMERA_CARRIER_BOTTOM_CLEARANCE"]
@@ -34,6 +54,26 @@ for yaw, blocked in ((-6.9,False), (21.9,False), (-7.5,True), (22.5,True)):
     volume = m["intersection_metrics"](stop, posed, "physical_stop_contact")[2]
     bpy.data.objects.remove(posed, do_unlink=True)
     assert volume > 0.005 if blocked else volume < 0.001, (yaw, volume, blocked)
+
+# Preview posing happens only after neutral-pose exports. The plunger
+# must follow the rear cheek instead of rotating with the cartridge.
+plunger = m["create_spring_plunger"](cam, m["spring_pose"](cam, 0)[0])
+worm = m["create_camera_worm"](mechanism)
+preview = m["ADJUSTABLE_CAMERA_PREVIEW_YAW_DEG"]
+try:
+    m["ADJUSTABLE_CAMERA_PREVIEW_YAW_DEG"] = 20.0
+    m["apply_adjustable_preview_pose"](carrier, worm, None, None, mechanism,
+                                       spring_plunger=plunger)
+    bpy.context.view_layer.update()
+    m["check_retention_clearance"](plunger, (carrier,))
+    angle = m["spring_station"](cam)[0]
+    plunger.location -= m["axis_point"](angle, 0.1, 0, 0)
+    bpy.context.view_layer.update()
+    assert m["intersection_metrics"](plunger, carrier, "preview_contact")[2] > 0.25
+finally:
+    m["ADJUSTABLE_CAMERA_PREVIEW_YAW_DEG"] = preview
+    for obj in (plunger, worm, carrier):
+        bpy.data.objects.remove(obj, do_unlink=True)
 
 # Complete curved shell fixture exercises the real pad and pocket construction.
 outer=tuple((z,m["scale_loop"](footprint,scale)) for z,scale in m["BODY_SECTIONS"])
@@ -64,6 +104,11 @@ bpy.data.objects.remove(bad_base,do_unlink=True)
 m["_RESOLVED_CAMERA_LENS_FACE_OUTSET"] = None
 for setting,bad_value in (("REAR_FAN_INSERT_DEPTH",4.9),
                           ("REAR_FAN_INSERT_BACKING_THICKNESS",1.4),
+                          ("CAMERA_CARRIER_RETAINER_SCREW_LENGTH",5.0),
+                          ("CAMERA_CARRIER_RETAINER_WASHER_OD",9.0),
+                          ("CAMERA_CARRIER_RETAINER_RECESS_DEPTH",1.0),
+                          ("CAMERA_CARRIER_RETAINER_HEAD_HEIGHT",1.5),
+                          ("CAMERA_BRACKET_FIXED_PAD_THICKNESS",0.2),
                           ("ADJUSTABLE_CAMERA_PREVIEW_YAW_DEG",-6.0)):
     original=m[setting];m[setting]=bad_value
     try:

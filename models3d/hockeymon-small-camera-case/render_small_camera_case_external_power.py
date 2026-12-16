@@ -1,4 +1,5 @@
 """Rebuild and render the validated external-power case and purchased fans."""
+import math
 from pathlib import Path
 
 import bpy
@@ -14,6 +15,37 @@ def main():
     m["EXPORT_STL"] = False
     m["EXPORT_3MF"] = False
     base, lid = m["build_hockeymon_small_camera_case"]()
+    cameras, _ = m["resolve_camera_layout"]()
+    fixed, moving = cameras
+    tee, riser, bend = m["fixed_usb_path_objects"](fixed)
+    bpy.data.objects.remove(riser, do_unlink=True)
+    for obj in (tee, bend):
+        m["assign_material"](obj, "Tee_Green", (0.05, 0.5, 0.24, 1))
+        obj["reference_only"] = True
+    # Show the wire in the slot instead of the solid collision envelope.
+    # Turns are illustrative. The user specifies wire, OD and free length.
+    bpy.data.objects["Compression_Spring_Envelope"].hide_render = True
+    angle, origin, tangent = m["spring_station"](moving)
+    travel, length, _ = m["spring_pose"](moving, m["ADJUSTABLE_CAMERA_PREVIEW_YAW_DEG"])
+    wire = m["CAMERA_CARRIER_SPRING_WIRE_DIAMETER"]
+    radius = (m["CAMERA_CARRIER_SPRING_OUTER_DIAMETER"] - wire)/2
+    start = origin + travel + m["CAMERA_CARRIER_SPRING_PLUNGER_TAIL"]
+    coil = bpy.data.curves.new("Compression Spring Reference", "CURVE")
+    coil.dimensions = "3D"
+    coil.bevel_depth = wire/2
+    coil.bevel_resolution = 3
+    helix = coil.splines.new("POLY")
+    helix.points.add(512)
+    for i, point in enumerate(helix.points):
+        t = i/512
+        a = 2*math.pi*16*t
+        center = m["axis_point"](angle, start + wire/2 + t*(length-wire),
+            tangent + radius*math.cos(a), m["CAMERA_CARRIER_SPRING_CENTER_Z"] + radius*math.sin(a))
+        point.co = (*center, 1)
+    spring = bpy.data.objects.new("Illustrative spring", coil)
+    bpy.context.collection.objects.link(spring)
+    coil.materials.append(bpy.data.materials["Retention_Steel"])
+    spring["reference_only"] = True
     footprint = m["_RESOLVED_REAR_ENVELOPE"]["footprint"]
     for index, tangent in enumerate(m["rear_fan_center_tangents"](), 1):
         station = m["rear_fan_station_geometry"](footprint, tangent)
@@ -115,6 +147,34 @@ def main():
         camera.data.ortho_scale = 1.12*max(max(xs)-min(xs),(max(ys)-min(ys))*4/3)
         scene.render.filepath = str(output / f"external_power_{label}.png")
         bpy.ops.render.render(write_still=True)
+    # Look forward over the open base, with the lenses facing away.
+    visibility = [(obj, obj.hide_render) for obj in scene.objects if obj.type == "MESH"]
+    for obj, _ in visibility:
+        if obj is lid or "inlay_depth_mm" in obj or "Keepout_Mockup" in obj.name or (
+                "Retaining_Bracket" in obj.name or "Stationary_Hold_Down" in obj.name):
+            obj.hide_render = True
+    target = Vector((-61, -19, 11))
+    camera.location = target + Vector((32, 0, 150))
+    camera.rotation_euler = (target-camera.location).to_track_quat("-Z", "Y").to_euler()
+    camera.data.ortho_scale = 126
+    scene.render.filepath = str(output / "external_power_retention.png")
+    bpy.ops.render.render(write_still=True)
+    for obj, hidden in visibility:
+        obj.hide_render = hidden
+    # Remove the near wall for a clear view of the vertical cable leg.
+    target = Vector((-28, 98, 41))
+    camera.location = target + Vector((55, 100, 45))
+    camera.rotation_euler = (target-camera.location).to_track_quat("-Z", "Y").to_euler()
+    camera.data.ortho_scale = 83
+    lid.hide_render = True
+    spring.hide_render = True
+    for obj, _ in visibility:
+        obj.hide_render = obj.name not in {
+            "Camera_1_Keepout_Mockup", "MISSION1_Camera_Retaining_Bracket_1", tee.name, bend.name}
+    scene.render.filepath = str(output / "external_power_usb.png")
+    bpy.ops.render.render(write_still=True)
+    for obj, hidden in visibility:
+        obj.hide_render = hidden
     # Explode one clamp to show the insert pockets; restore before saving.
     lid.hide_render = True
     for obj in scene.objects:
@@ -169,6 +229,7 @@ def main():
     bpy.data.objects.remove(detail, do_unlink=True)
     for obj, hidden in visibility:
         obj.hide_render = hidden
+    spring.hide_render = False
     # Save the closed overview camera rather than the assembly-detail crop.
     target = Vector((-35,0,30))
     camera.location = target+Vector((480,-280,230))
