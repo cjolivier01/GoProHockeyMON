@@ -31,14 +31,15 @@ def print_plates(paths):
     gaskets = tuple(p.stem for p in paths if "fan_gasket_" in p.stem)
     clamps = tuple(p.stem for p in paths if "rear_cable_clamp_" in p.stem)
     plates = []
+    ring = PREFIX + "cartridge_retainer"
     plunger = PREFIX + "spring_plunger"
     for path in paths:
-        if path.stem in (*gaskets, *clamps, plunger):
+        if path.stem in (*gaskets, *clamps, plunger, ring):
             continue
         name = path.stem.removeprefix(PREFIX)
         if name == "rotating_camera_cartridge":
-            plates.append(PrintPlate("Rotating cartridge and spring plunger",
-                                     ((path.stem, plunger),), 10))
+            plates.append(PrintPlate("Rotating cartridge, retainer and spring plunger",
+                                     ((path.stem, ring, plunger),), 10))
         else:
             label = ("Green TPU for AMS thumb knob" if name == "worm_knurled_thumb_knob"
                      else name.replace("_", " "))
@@ -64,9 +65,13 @@ def configure_print_project(project, flexible_parts=()):
             source = part.find("metadata[@key='source_file']").get("value")
             part.find("metadata[@key='extruder']").set(
                 "value", str(filament_slot(source, flexible_parts)))
-        if "rear_cable_clamp_" in shell or shell.endswith(("pinion_gear_post.stl", "spring_plunger.stl")):
+        if "rear_cable_clamp_" in shell or shell.endswith(("pinion_gear_post.stl", "spring_plunger.stl", "cartridge_retainer.stl")):
             for key, value in (("wall_loops", "4"), ("sparse_infill_density", "100%"),
                                ("enable_support", "0")):
+                ET.SubElement(obj, "metadata", {"key": key, "value": value})
+        if "camera_bracket_" in shell:
+            # The spring arms carry sustained load. Keep their section solid.
+            for key, value in (("wall_loops", "4"), ("sparse_infill_density", "100%")):
                 ET.SubElement(obj, "metadata", {"key": key, "value": value})
         if slot == 5:
             # Thin skins and one perimeter leave a compliant sparse core.
