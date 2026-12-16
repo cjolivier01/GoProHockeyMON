@@ -46,7 +46,8 @@ and keeps one set of gear flanks loaded as the camera turns.
    hardware with a straightedge across the camera seats. A taller head,
    proud insert, warped washer or burr can lift the camera or lock the tray.
 4. Control the cartridge as you release the pin. Check the motion by
-   hand, then fit the wheel and cap as described below. For removal,
+   hand, then hold the cartridge at zero while lowering the wheel and cap
+   as described below. For removal,
    return to zero and hold the plunger back before lifting the cartridge.
    Keep control of the plunger as it leaves the open end.
 

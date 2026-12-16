@@ -38006,7 +38006,8 @@ def validate_retainer_and_spring(camera, carrier, base, mockup, stationary, plun
     driver = add_cylinder_z("Pivot_Service_Access", CAMERA_CARRIER_RETAINER_WASHER_OD/2,
         top + 0.01, BASE_HEIGHT + 1, pivot.x, pivot.y)
     seat = origin + CAMERA_CARRIER_SPRING_PLUNGER_TAIL + CAMERA_CARRIER_SPRING_MID_LENGTH
-    preview, length, _ = spring_pose(camera, ADJUSTABLE_CAMERA_PREVIEW_YAW_DEG)
+    _, length, _ = spring_pose(camera, ADJUSTABLE_CAMERA_PREVIEW_YAW_DEG)
+    neutral = spring_pose(camera, 0)[0]
     spring = cylinder_prism_axis("Compression_Spring_Envelope", angle, seat-length, seat,
         CAMERA_CARRIER_SPRING_OUTER_DIAMETER/2, tangent, z)
     for part in (washer, screw, spring):
@@ -38048,7 +38049,7 @@ def validate_retainer_and_spring(camera, carrier, base, mockup, stationary, plun
     for yaw, travel, length, arm in samples:
         posed = posed_carrier_copy(carrier, camera, yaw, "Spring_Contact_Face")
         shoe = duplicate_object(plunger, "Sliding_Shoe")
-        shoe.location += axis * (travel - preview)
+        shoe.location += axis * (travel - neutral)
         bpy.context.view_layer.update()
         try:
             check_retention_clearance(shoe, (base, posed, *stationary))
@@ -40649,6 +40650,7 @@ def apply_adjustable_preview_pose(
     camera_mockups=(),
     camera_carrier_companion_parts=(),
     camera_worm_companion_parts=(),
+    spring_plunger=None,
 ):
     """Pose generated moving parts after validation/export for Blender view."""
     if (
@@ -40659,6 +40661,10 @@ def apply_adjustable_preview_pose(
     ):
         return
     yaw_delta = ADJUSTABLE_CAMERA_PREVIEW_YAW_DEG
+    if spring_plunger is not None:
+        camera = mechanism["camera"]
+        travel = spring_pose(camera, yaw_delta)[0] - spring_pose(camera, 0)[0]
+        spring_plunger.location += axis_point(spring_station(camera)[0], travel, 0, 0)
     pivot = mechanism["pivot"]
     rotate_mesh_about_world_axis(
         camera_carrier,
@@ -41179,8 +41185,9 @@ def build_hockeymon_small_camera_case():
         )
         restore_final_adjustable_pivot_thrust_stack(base, mechanism)
         add_spring_guide(base, moving_camera)
-        spring_plunger = create_spring_plunger(
-            moving_camera, spring_pose(moving_camera, ADJUSTABLE_CAMERA_PREVIEW_YAW_DEG)[0])
+        # All STL exports, including the optional combined reference,
+        # use the unposed cartridge. Apply the preview shift only afterwards.
+        spring_plunger = create_spring_plunger(moving_camera, spring_pose(moving_camera, 0)[0])
         validate_object(spring_plunger)
         assign_material(spring_plunger, "Plunger_Red", CAMERA_CARRIER_COLOR)
         validate_final_adjustable_base_feature_integrity(base, mechanism)
@@ -41933,6 +41940,7 @@ def build_hockeymon_small_camera_case():
         mechanism,
         cameras,
         camera_mockups,
+        spring_plunger=spring_plunger,
         camera_carrier_companion_parts=(camera_carrier_front_stop,),
         camera_worm_companion_parts=(
             camera_worm_shaft,

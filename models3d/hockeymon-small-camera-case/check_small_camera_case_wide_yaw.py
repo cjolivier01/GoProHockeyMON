@@ -55,6 +55,26 @@ for yaw, blocked in ((-6.9,False), (21.9,False), (-7.5,True), (22.5,True)):
     bpy.data.objects.remove(posed, do_unlink=True)
     assert volume > 0.005 if blocked else volume < 0.001, (yaw, volume, blocked)
 
+# Preview posing happens only after neutral-pose exports. The plunger
+# must follow the rear cheek instead of rotating with the cartridge.
+plunger = m["create_spring_plunger"](cam, m["spring_pose"](cam, 0)[0])
+worm = m["create_camera_worm"](mechanism)
+preview = m["ADJUSTABLE_CAMERA_PREVIEW_YAW_DEG"]
+try:
+    m["ADJUSTABLE_CAMERA_PREVIEW_YAW_DEG"] = 20.0
+    m["apply_adjustable_preview_pose"](carrier, worm, None, None, mechanism,
+                                       spring_plunger=plunger)
+    bpy.context.view_layer.update()
+    m["check_retention_clearance"](plunger, (carrier,))
+    angle = m["spring_station"](cam)[0]
+    plunger.location -= m["axis_point"](angle, 0.1, 0, 0)
+    bpy.context.view_layer.update()
+    assert m["intersection_metrics"](plunger, carrier, "preview_contact")[2] > 0.25
+finally:
+    m["ADJUSTABLE_CAMERA_PREVIEW_YAW_DEG"] = preview
+    for obj in (plunger, worm, carrier):
+        bpy.data.objects.remove(obj, do_unlink=True)
+
 # Complete curved shell fixture exercises the real pad and pocket construction.
 outer=tuple((z,m["scale_loop"](footprint,scale)) for z,scale in m["BODY_SECTIONS"])
 inner=tuple((z,m["inset_footprint_loop"](m["scale_loop"](footprint,m["body_scale_at_z"](z)),
