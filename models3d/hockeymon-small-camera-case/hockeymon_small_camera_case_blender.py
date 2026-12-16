@@ -25224,6 +25224,34 @@ def create_spring_plunger(camera, travel):
     return shoe
 
 
+def carrier_idler_sweep(camera, mechanism):
+    """Return the idler tip envelope in carrier coordinates at both physical stops."""
+    pivot = mechanism["pivot"]
+    idler_offset = mechanism["idler_center"] - pivot
+    idler_distance = idler_offset.length
+    pocket_radius = (
+        camera_idler_sector_drive_tip_radius()
+        + CAMERA_IDLER_DIRECT_LOWER_WHEEL_POCKET_CLEARANCE
+    )
+    center_angle_deg = math.degrees(
+        math.atan2(idler_offset.y, idler_offset.x)
+    )
+    circle_angular_margin_deg = math.degrees(
+        math.asin(min(pocket_radius / idler_distance, 0.99))
+    )
+    pocket_start_deg = (
+        center_angle_deg
+        - adjustable_hard_stop_geometry(camera)["yaw_max_deg"]
+        - circle_angular_margin_deg
+    )
+    pocket_end_deg = (
+        center_angle_deg
+        - adjustable_hard_stop_geometry(camera)["yaw_min_deg"]
+        + circle_angular_margin_deg
+    )
+    return idler_distance, pocket_radius, pocket_start_deg, pocket_end_deg
+
+
 def create_rotating_camera_carrier(camera, mechanism, footprint):
     """Create the moving tray, camera guides, sector gear, and pivot bore."""
     body_radial, body_tangent, body_vertical = mission1.canonical_body_bounds(
@@ -25497,19 +25525,9 @@ def create_rotating_camera_carrier(camera, mechanism, footprint):
             )
         ),
     )
-    # The direct-drive purchased wheel extends below the sector's working
-    # face.  Keep the structural under-web behind the tooth roots so that
-    # lower wheel band has a real running pocket; the raised rim still joins
-    # the complete tooth roots over the configured 3.6 mm face.  The legacy
-    # coaxial-pinion stack sits above this web and retains its wider web.
-    lower_web_outer_radius = (
-        root_radius
-        if (
-            CAMERA_IDLER_WHEEL_ENABLED
-            and camera_idler_uses_direct_purchased_wheel()
-        )
-        else tip_radius
-    )
+    # Both idler styles reach into the thicker tray. Keep the continuous
+    # web behind the tooth roots so the idler can enter the tooth spaces.
+    lower_web_outer_radius = root_radius if CAMERA_IDLER_WHEEL_ENABLED else tip_radius
     lower_sector = annular_sector_prism(
         "Adjustable_Carrier_Gear_Lower_Web",
         pivot,
@@ -25522,6 +25540,17 @@ def create_rotating_camera_carrier(camera, mechanism, footprint):
         sector_samples,
     )
     boolean_union(carrier, lower_sector, "Adjustable_Carrier_Gear_Lower_Web")
+    if CAMERA_IDLER_WHEEL_ENABLED and not camera_idler_uses_direct_purchased_wheel():
+        # Clear the tray corner at the negative stop before adding the teeth.
+        distance, radius, start, end = carrier_idler_sweep(camera, mechanism)
+        z0, z1 = camera_idler_pinion_z_bounds()
+        pocket = annular_sector_prism(
+            "Carrier_Pinion_Pocket", pivot, distance - radius,
+            distance + radius + BOOLEAN_OVERLAP, start, end,
+            z0 - BOOLEAN_OVERLAP, z1 + BOOLEAN_OVERLAP,
+            CAMERA_IDLER_DIRECT_LOWER_WHEEL_POCKET_ARC_SAMPLES,
+        )
+        boolean_difference(carrier, [pocket], "Carrier_Pinion_Clearance", solver="MANIFOLD")
     debug_stage("gear_lower_web")
     rim = annular_sector_prism(
         "Adjustable_Carrier_Gear_Rim",
@@ -25809,27 +25838,8 @@ def create_rotating_camera_carrier(camera, mechanism, footprint):
         # printable torque member: the broad inner rim survives below it, and
         # the full tooth roots remain joined to that rim above the tiny face
         # relief.  Both real load-path dimensions are validated on the mesh.
-        idler_offset = mechanism["idler_center"] - pivot
-        idler_distance = idler_offset.length
-        pocket_radius = (
-            camera_idler_sector_drive_tip_radius()
-            + CAMERA_IDLER_DIRECT_LOWER_WHEEL_POCKET_CLEARANCE
-        )
-        center_angle_deg = math.degrees(
-            math.atan2(idler_offset.y, idler_offset.x)
-        )
-        circle_angular_margin_deg = math.degrees(
-            math.asin(min(pocket_radius / idler_distance, 0.99))
-        )
-        pocket_start_deg = (
-            center_angle_deg
-            - adjustable_hard_stop_geometry(camera)["yaw_max_deg"]
-            - circle_angular_margin_deg
-        )
-        pocket_end_deg = (
-            center_angle_deg
-            - adjustable_hard_stop_geometry(camera)["yaw_min_deg"]
-            + circle_angular_margin_deg
+        idler_distance, pocket_radius, pocket_start_deg, pocket_end_deg = (
+            carrier_idler_sweep(camera, mechanism)
         )
         lower_wheel_pocket = annular_sector_prism(
             "Adjustable_Carrier_Direct_Lower_Wheel_Sweep_Pocket",

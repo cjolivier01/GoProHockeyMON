@@ -33,6 +33,8 @@ def main():
                           for target in node.targets))
     post = HERE / (PREFIX + "pinion_gear_post.stl")
     assert (post in paths) == (drive_style == "purchased_wheel_direct"), "Missing or unsupported printed post"
+    pinion = HERE / (PREFIX + "idler_spur_pinion.stl")
+    assert (pinion in paths) == (drive_style == "printed_coaxial_pinion"), "Missing or unsupported printed pinion"
     branded = any(record.get("inlays") for record in manifest["parts"])
     inlays = lid_inlays(HERE) if branded else {}
     validate_print_project(project, paths, plates=print_plates(paths), inlays=inlays)

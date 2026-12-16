@@ -129,4 +129,29 @@ for setting,bad_value in (("REAR_FAN_INSERT_DEPTH",4.9),
         raise AssertionError(f"Invalid {setting} was accepted")
     finally:
         m[setting]=original
+# The thicker tray must also clear the optional printed pinion, including
+# at the negative stop where the tray corner sweeps nearest the teeth.
+m["clear_scene"]()
+m["CAMERA_IDLER_SECTOR_DRIVE_STYLE"] = "printed_coaxial_pinion"
+m["validate_config"]()
+cameras, footprint = m["resolve_camera_layout"]()
+footprint = m["radially_expand_loop"](footprint, m["CAMERA_CARTRIDGE_SHELL_EXPANSION"])
+footprint, mechanism = m["resolve_rear_envelope_converged"](footprint, cameras)
+cam = m["adjustable_camera"](cameras)
+carrier = m["create_rotating_camera_carrier"](cam, mechanism, footprint)
+pinion = m["create_idler_spur_pinion"](mechanism)
+center = mechanism["idler_center"]
+for yaw in (-7, -5, 0, 20, 22):
+    tray = m["posed_carrier_copy"](carrier, cam, yaw, "Tray")
+    drive = m["duplicate_object"](pinion, "Pinion")
+    m["rotate_mesh_about_world_axis"](drive, (center.x, center.y, 0), (0, 0, 1),
+                                      m["adjustable_idler_rotation_degrees"](yaw))
+    for drop in (0, m["CAMERA_CARRIER_THRUST_RUNNING_CLEARANCE"]):
+        tray.location.z -= drop
+        bpy.context.view_layer.update()
+        overlap = m["intersection_metrics"](tray, drive, "Pinion_Sweep", force_exact=True)[2]
+        assert overlap < 0.001, (yaw, drop, overlap)
+    for obj in (tray, drive):
+        bpy.data.objects.remove(obj, do_unlink=True)
+print("PRINTED_PINION PASS loose and seated trays at both physical stops, rated ends and zero")
 print("WIDE_YAW_REGRESSION PASS 65-90 rated separation, 63-92 physical stops, retained envelope/pivot, eight outside insert pockets and missing-shoulder rejection")

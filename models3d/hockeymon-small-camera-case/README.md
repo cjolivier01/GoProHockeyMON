@@ -77,9 +77,12 @@ full travel with the knob before installing cameras and stop if it binds.
 Both brackets have integral contact surfaces. **Omit the old adhesive
 pads.** Print the brackets and retainer in PETG-HF with four walls and
 100% infill as set in the 3MF. Smooth any burrs on the sliding contact.
-With the cameras seated, tighten each pair of M3 thumbscrews evenly until
-the bracket seats rest on their posts. The arms flex upward and press
-the cameras down. Stop there.
+Seat each camera fully. The fixed bracket's rear lip fits against the
+camera back. Check that it slides down freely and the camera stays flat
+on its lower seats. Tighten each pair of M3 thumbscrews evenly until the
+bracket seats rest on their posts. The arms flex upward and press the
+cameras down. Stop there. If the lip catches, back off the screws and
+check alignment and print burrs before continuing.
 
 | Camera | Printed contact | Nominal flex at full seating |
 | --- | --- | --- |
@@ -124,7 +127,8 @@ centers in plan, gears, worm supports and shaft exit are retained. The adjustabl
 relative to its original zero pose, giving **65–90° between the camera axes**.
 The rated span is 25°; physical stops are at **−7° and +22°** (63–92° separation).
 The cartridge's stop slot and lower wheel pocket follow this asymmetric sweep.
-Its lower outer corner is reshaped to the existing cavity, retaining a 5 mm
+The optional printed pinion has its own clearance cut in the thicker tray.
+The lower outer corner follows the existing cavity, retaining a 5 mm
 tray frame around the ventilation openings.
 Local base relief clears the cartridge through both physical stops. Its
 front-wall pockets have **45° sloping roofs**, removing the unsupported ledge
@@ -289,7 +293,7 @@ The artwork fits the existing lid and leaves its mating surfaces clear.
 | Project filament | Printed parts | Material / color |
 | --- | --- | --- |
 | 1 | Base | White Bambu PETG HF |
-| 2 | Camera clamps, cable clamps, rotating cartridge, spring plunger, bearing caps and pinion-gear post | Red Bambu PETG HF |
+| 2 | Camera brackets, cable clamps, rotating cartridge, retainer ring, spring plunger, bearing caps and pinion-gear post | Red Bambu PETG HF |
 | 3 | Lid body | Purple Bambu TPU for AMS |
 | 4 | HockeyMON lettering and all symbols | Orange Bambu TPU for AMS |
 | 5 (external feed) | Both fan gaskets | Black TPU 85A, custom 0.4 mm profile |
@@ -383,6 +387,8 @@ and rejection of manual/automatic posts inside the 50 mm fan reservation.
 The range regression checks both physical stops, pivot location, ring capture,
 screw engagement, outside insert access, retained pilot walls and
 backing shoulders, including rejection of a pilot drilled through its shoulder.
+It also checks the thicker tray against the optional printed pinion at both
+physical stops, both rated endpoints and zero, before and after seating.
 The bottom-mount regression checks all four bracket post heights, forward
 travel, rim/post fusion, the 0.4 mm
 boss-edge limit, intact post-root material, nut/bolt access, rejection of excess
