@@ -165,6 +165,7 @@ LID_LOGO_INLAY_STL_NAME = "hockeymon_small_camera_case_lid_logo_inlay.stl"
 ASSEMBLY_STL_NAME = "hockeymon_small_camera_case_ASSEMBLY_REFERENCE_NOT_FOR_PRINT.stl"
 CAMERA_BRACKET_1_STL_NAME = "hockeymon_small_camera_case_camera_bracket_1.stl"
 CAMERA_BRACKET_2_STL_NAME = "hockeymon_small_camera_case_camera_bracket_2.stl"
+CAMERA_PLUNGER_STL_NAME = "hockeymon_small_camera_case_spring_plunger.stl"
 CAMERA_CARRIER_STL_NAME = "hockeymon_small_camera_case_rotating_camera_cartridge.stl"
 CAMERA_CARRIER_FRONT_STOP_STL_NAME = (
     "hockeymon_small_camera_case_cartridge_removable_front_stop.stl"
@@ -767,11 +768,31 @@ CAMERA_CARRIER_PIVOT_CLEARANCE = 0.25
 CAMERA_CARRIER_PIVOT_HUB_DIAMETER = 18.0
 CAMERA_CARRIER_PIVOT_HUB_MIN_RADIAL_WALL = 4.0
 CAMERA_CARRIER_PIVOT_BRIDGE_WIDTH = 10.0
-# The raised camera datum and thicker tray give the pin 3.10 mm of radial
-# bearing engagement instead of the former 1.70 mm, materially reducing lens
-# rocking while retaining a vented under-camera floor.
-CAMERA_CARRIER_PIVOT_PIN_HEIGHT = 3.55
-CAMERA_CARRIER_MIN_PIVOT_ENGAGEMENT = 3.0
+# A low head and fender washer seat on the fixed post inside a stepped
+# bore. Leave room for the camera above and a continuous journal below.
+CAMERA_CARRIER_PIVOT_PIN_HEIGHT = 2.60
+CAMERA_CARRIER_MIN_PIVOT_ENGAGEMENT = 2.0
+CAMERA_CARRIER_RETAINER_RECESS_DEPTH = 1.20
+CAMERA_CARRIER_RETAINER_RECESS_DIAMETER = 13.0
+CAMERA_CARRIER_RETAINER_INSERT_DEPTH = 3.80
+CAMERA_CARRIER_RETAINER_WASHER_OD = 12.0
+CAMERA_CARRIER_RETAINER_WASHER_THICKNESS = 0.8
+CAMERA_CARRIER_RETAINER_SCREW_LENGTH = 4.0
+CAMERA_CARRIER_RETAINER_HEAD_HEIGHT = 0.8
+
+# Straight, guided compression spring on the right rear cheek. The shoe
+# slides instead of making the spring bend as its contact point traverses
+# the flat. Solid length is a selection limit, not implied by OD/wire/length.
+CAMERA_CARRIER_SPRING_WIRE_DIAMETER = 0.6
+CAMERA_CARRIER_SPRING_OUTER_DIAMETER = 6.0
+CAMERA_CARRIER_SPRING_FREE_LENGTH = 30.0
+CAMERA_CARRIER_SPRING_MAX_SOLID_LENGTH = 13.0
+CAMERA_CARRIER_SPRING_CENTER_Z = 17.0
+CAMERA_CARRIER_SPRING_PLUNGER_WIDTH = 6.8
+CAMERA_CARRIER_SPRING_PLUNGER_TAIL = 21.0
+CAMERA_CARRIER_SPRING_MID_LENGTH = 23.0
+CAMERA_CARRIER_SPRING_GUIDE_START = 8.0
+CAMERA_CARRIER_SPRING_GUIDE_CLEARANCE = 0.30
 CAMERA_CARRIER_THRUST_PAD_DIAMETER = 18.0
 # A replaceable low-friction washer carries the yaw load.  The printed pad is
 # only its flat seat; the final value in this stack is intentional free play.
@@ -1102,8 +1123,11 @@ CAMERA_HOLD_DOWN_CENTER_PLATE_DIAMETER = 18.0
 # rearward axis.  Five millimetres keeps the complete disk on the body roof
 # throughout the yaw sweep while retaining a compact, low-moment interface.
 CAMERA_HOLD_DOWN_PAD_REARWARD_OFFSET = 5.0
-# Bond a replaceable PTFE/UHMW/acetal disk to the printed contact pad.
-CAMERA_HOLD_DOWN_PAD_MATERIAL_THICKNESS = 0.25
+# Thickness includes adhesive and a thin PTFE sliding face on the moving
+# camera's compliant backing. The fixed pair use high-grip foam instead.
+CAMERA_HOLD_DOWN_PAD_MATERIAL_THICKNESS = 1.0
+CAMERA_HOLD_DOWN_EXTRA_PRELOAD = 0.10
+CAMERA_BRACKET_FIXED_PAD_THICKNESS = 1.0
 CAMERA_HOLD_DOWN_PAD_MATERIAL_CLEARANCE = 0.20
 CAMERA_HOLD_DOWN_MIN_FINAL_PAD_AREA_RATIO = 0.95
 # Validate the tightened printed bridge and its replaceable disk against an
@@ -1177,6 +1201,10 @@ CAMERA_USB_ACCESS_RADIAL_CLEARANCE = 2.0
 CAMERA_USB_ACCESS_VERTICAL_CLEARANCE = 2.0
 CAMERA_USB_PLUG_OUTWARD_DEPTH = 30.0
 CAMERA_USB_PLUG_BODY_OVERLAP = 1.0
+CAMERA_USB_TEE_WIDTH = 12.0
+CAMERA_USB_TEE_DEPTH = 12.0
+CAMERA_USB_RISER_OFFSET = 7.0
+CAMERA_USB_RISER_DIAMETER = 8.0
 # Extra plan-view clearance between either swept USB plug corridor and the
 # opposite camera.  The camera-radius solver grows the case when needed.
 CAMERA_USB_ACCESS_OTHER_CAMERA_CLEARANCE = 1.0
@@ -1251,8 +1279,8 @@ SHOW_CAMERA_BRACKETS_AFTER_BUILD = True
 CAMERA_BRACKET_THICKNESS = 4.8
 # In the loose/generated pose the plate clears the highest feature (the top
 # button) while two rails reach down toward the solid main-body top.  Tightening
-# moves the bracket by body-clearance + preload; the rails then flex against the
-# body while the plate still clears the button.
+# takes up the gap and compresses the two bonded pads against the body
+# while the plate still clears the button.
 CAMERA_BRACKET_TOP_FEATURE_CLEARANCE_Z = 0.8
 CAMERA_BRACKET_BODY_CONTACT_CLEARANCE_Z = 0.2
 CAMERA_BRACKET_CLAMP_PRELOAD_Z = 0.15
@@ -1264,12 +1292,11 @@ CAMERA_BRACKET_BUTTON_MIN_CLEARANCE_Z = 0.35
 CAMERA_BRACKET_CONTACT_RAIL_WIDTH = 5.0
 CAMERA_BRACKET_CONTACT_RAIL_EDGE_INSET = 8.0
 CAMERA_BRACKET_CONTACT_RAIL_RADIAL_LENGTH = 8.0
-# One contact rail is sufficient because the fixed lower guide and removable
-# upper locator prevent yaw/tangential motion.  Keeping the rail on the same
-# local side as the upper locator avoids a plate spanning the whole camera.
+# Compact mode keeps the existing post pair and rear lip around the
+# primary rail. A second contact on the opposite end resists rocking.
 # "outer" retains the older globally-outboard selection when desired;
 # "non_usb" moves all removable retention away from the connector side.
-# Disable compact mode to restore two full-width contact rails.
+# Disable compact mode for full-width post and rear-lip placement.
 CAMERA_BRACKET_COMPACT_OUTER_RAIL_ONLY = True
 CAMERA_BRACKET_COMPACT_RAIL_SIDE = "outer"  # "usb", "non_usb", or "outer"
 CAMERA_BRACKET_COMPACT_REAR_LIP_WIDTH = 20.0
@@ -7934,10 +7961,22 @@ def validate_config() -> None:
             + CAMERA_CARRIER_TRAY_THICKNESS
         ):
             raise ValueError("Pivot pin would protrude through the carrier tray")
-        pivot_engagement = (
-            CAMERA_CARRIER_PIVOT_PIN_HEIGHT
-            - CAMERA_CARRIER_BOTTOM_CLEARANCE
-        )
+        pivot_engagement = CAMERA_CARRIER_TRAY_THICKNESS - CAMERA_CARRIER_RETAINER_RECESS_DEPTH
+        post_top = BOTTOM_THICKNESS + CAMERA_CARRIER_PIVOT_PIN_HEIGHT
+        pocket_floor = carrier_retainer_floor()
+        screw_depth = CAMERA_CARRIER_RETAINER_SCREW_LENGTH - CAMERA_CARRIER_RETAINER_WASHER_THICKNESS
+        if not (
+            0.10 - 1e-6 <= post_top - pocket_floor <= 0.20 + 1e-6
+            and post_top + CAMERA_CARRIER_RETAINER_WASHER_THICKNESS
+            + CAMERA_CARRIER_RETAINER_HEAD_HEIGHT <= support_top - 0.20
+            and 3.0 <= screw_depth <= CAMERA_CARRIER_RETAINER_INSERT_DEPTH - 0.4
+            and post_top - CAMERA_CARRIER_RETAINER_INSERT_DEPTH >= HEAT_INSERT_MIN_BOTTOM_WEB - 1e-6
+            and CAMERA_CARRIER_PIVOT_PIN_DIAMETER + CAMERA_CARRIER_PIVOT_CLEARANCE + 2.0
+            <= CAMERA_CARRIER_RETAINER_WASHER_OD
+            <= CAMERA_CARRIER_RETAINER_RECESS_DIAMETER - 0.8
+            <= CAMERA_CARRIER_PIVOT_HUB_DIAMETER - 4.8
+        ):
+            raise ValueError("Carrier retainer would bind, bottom out or lose its bearing land")
         if pivot_engagement < CAMERA_CARRIER_MIN_PIVOT_ENGAGEMENT:
             raise ValueError(
                 "Carrier pivot engagement is too short for the configured "
@@ -8205,7 +8244,7 @@ def validate_config() -> None:
                 "CAMERA_HOLD_DOWN_MIN_FINAL_PAD_AREA_RATIO must be in (0, 1]"
             )
         if CAMERA_HOLD_DOWN_PAD_MATERIAL_THICKNESS <= (
-            CAMERA_BRACKET_CLAMP_PRELOAD_Z
+            CAMERA_BRACKET_CLAMP_PRELOAD_Z + CAMERA_HOLD_DOWN_EXTRA_PRELOAD
         ):
             raise ValueError("Hold-down disk is too thin for the clamp preload")
         radial_engagement = (
@@ -8426,8 +8465,12 @@ def validate_config() -> None:
                 "Tightened fixed bracket plate would load the camera's "
                 "highest control"
             )
+        if CAMERA_BRACKET_FIXED_PAD_THICKNESS <= (
+            CAMERA_BRACKET_CLAMP_PRELOAD_Z + CAMERA_BRACKET_FIXED_EXTRA_POST_LOWERING_Z
+        ):
+            raise ValueError("Fixed camera pads would bottom out")
         loose_contact_bottom = (
-            body_top + CAMERA_BRACKET_BODY_CONTACT_CLEARANCE_Z
+            body_top + CAMERA_BRACKET_BODY_CONTACT_CLEARANCE_Z + CAMERA_BRACKET_FIXED_PAD_THICKNESS
         )
         if loose_contact_bottom >= plate_underside:
             raise ValueError("Bracket contact rails have no positive depth")
@@ -24897,7 +24940,9 @@ def final_carrier_lateral_inlet_metrics(
                 start.y -= math.sin(angle) * probe_half_span
                 end.x += math.cos(angle) * probe_half_span
                 end.y += math.sin(angle) * probe_half_span
-                blocked = point_inside_closed_bvh(
+                # The new overhanging contact face creates concave corners
+                # where the nearest triangle's normal is ambiguous.
+                blocked = point_inside_bvh_parity(
                     record[0],
                     record[1] @ point,
                 ) or segment_intersects_bvh_record(
@@ -24942,6 +24987,10 @@ def validate_carrier_pivot_hub_integrity(
         (bore_radius + hub_radius) / 2.0,
         hub_radius - radial_inset,
     )
+    # The complete annulus ends at the retainer shoulder. Probe the
+    # narrower outer wall above the shoulder separately.
+    hub_top = tray_z1
+    tray_z1 = carrier_retainer_floor()
     z_inset = min(0.30, (tray_z1 - tray_z0) / 4.0)
     probe_heights = (
         tray_z0 + z_inset,
@@ -24963,8 +25012,12 @@ def validate_carrier_pivot_hub_integrity(
         ) or point_inside_bvh_parity(record[0], local)
 
     try:
-        for z in probe_heights:
-            for radius in probe_radii:
+        for z in (*probe_heights, hub_top - z_inset):
+            radii = probe_radii if z < tray_z1 else (
+                CAMERA_CARRIER_RETAINER_RECESS_DIAMETER / 2 + radial_inset,
+                hub_radius - radial_inset,
+            )
+            for radius in radii:
                 for index in range(72):
                     angle = 2.0 * math.pi * index / 72.0
                     point = (
@@ -25068,6 +25121,127 @@ def trim_carrier_to_fixed_shell(carrier, camera, footprint):
     print("CARRIER_FIXED_SHELL_TRIM full_physical_sweep=True tray_frame=5mm outer_case=unchanged")
 
 
+def carrier_retainer_floor():
+    return (BOTTOM_THICKNESS + CAMERA_CARRIER_BOTTOM_CLEARANCE
+            + CAMERA_CARRIER_TRAY_THICKNESS - CAMERA_CARRIER_RETAINER_RECESS_DEPTH)
+
+
+def fixed_usb_center(camera):
+    radial, _, vertical = camera_usb_local_access_bounds()
+    side = camera_usb_side_sign()
+    body_side = mission1.canonical_body_bounds(CAMERA_UPSIDE_DOWN)[1][int(side > 0)]
+    return camera_local_point_world(camera, (sum(radial)/2, body_side, sum(vertical)/2))
+
+
+def fixed_usb_notch(camera):
+    angle = camera["angle"]
+    side = camera_usb_side_sign()
+    center = fixed_usb_center(camera)
+    half_width = CAMERA_USB_TEE_WIDTH/2 + 3.5
+    # Carry the cut out through the free edge and the locator gusset.
+    offset = axis_point(angle, 0, side * 9.5, 0)
+    return add_beveled_box("USB_Tee_Side_Exit", (2*half_width, 20, BASE_HEIGHT),
+        (center.x + offset.x, center.y + offset.y, BASE_HEIGHT/2 + 5),
+        rotation_z=math.radians(angle), bevel=0)
+
+
+def spring_face_radial():
+    return (mission1.canonical_body_bounds(CAMERA_UPSIDE_DOWN)[0][0]
+            - CAMERA_CARRIER_CAMERA_CLEARANCE - CAMERA_CARRIER_GUIDE_THICKNESS)
+
+
+def add_spring_contact_face(carrier, camera):
+    # Continue the right rear cheek over the air inlet with a 45 degree
+    # underside. The shoe stays on a flat even at the wide physical stop.
+    radial = camera["radial"] + CAMERA_BODY_DEPTH/2 + spring_face_radial()
+    tangent = camera["eye_tangent"] + adjustable_camera_pivot_tangential(camera)
+    z = CAMERA_CARRIER_SPRING_CENTER_Z
+    profile = [(tangent + t, z + dz) for t, dz in
+               ((-28, -8.5), (-22, -8.5), (-13, 0.5), (-13, 4), (-28, 4))]
+    extension = axis_profile_prism("Cartridge_Spring_Land", camera["angle"] + 90,
+                                   profile, -radial - 4, -radial)
+    boolean_union(carrier, extension, "Spring_Land", solver="MANIFOLD")
+
+
+def spring_station(camera):
+    # Coordinates along the straight guide, increasing away from the tray.
+    # Zero is the center of the rounded tip at mid travel.
+    angle = camera["angle"] - 180 + 3
+    tip = adjustable_camera_local_point(
+        camera, spring_face_radial() - CAMERA_CARRIER_SPRING_PLUNGER_WIDTH/2,
+        adjustable_camera_pivot_tangential(camera) - 21,
+        CAMERA_CARRIER_SPRING_CENTER_Z, ADJUSTABLE_CAMERA_YAW_CENTER_DEG)
+    axis = axis_point(angle, 1, 0, 0)
+    origin = tip.dot(axis)
+    tangent = tip.dot(axis_point(angle, 0, 1, 0))
+    return angle, origin, tangent
+
+
+def spring_pose(camera, yaw):
+    angle, origin, tangent = spring_station(camera)
+    normal = axis_point(camera["angle"] + yaw, -1, 0, 0)
+    axis = axis_point(angle, 1, 0, 0)
+    pivot = adjustable_camera_pivot(camera)
+    line = axis_point(angle, origin, tangent, 0) - pivot
+    offset = (ADJUSTABLE_CAMERA_PIVOT_RADIAL - spring_face_radial()
+              + CAMERA_CARRIER_SPRING_PLUNGER_WIDTH/2)
+    travel = (offset - line.dot(normal)) / axis.dot(normal)
+    # Moment arm of the normal reaction, measured about the yaw pivot.
+    arm = (line + axis*travel).cross(-normal).z
+    return travel, CAMERA_CARRIER_SPRING_MID_LENGTH - travel, arm
+
+
+def add_spring_guide(base, camera):
+    angle, origin, tangent = spring_station(camera)
+    z = CAMERA_CARRIER_SPRING_CENTER_Z
+    half = CAMERA_CARRIER_SPRING_PLUNGER_WIDTH/2 + CAMERA_CARRIER_SPRING_GUIDE_CLEARANCE
+    start = origin + CAMERA_CARRIER_SPRING_GUIDE_START
+    seat = origin + CAMERA_CARRIER_SPRING_PLUNGER_TAIL + CAMERA_CARRIER_SPRING_MID_LENGTH
+    top = z + half + 1.6
+    bottom = BOTTOM_THICKNESS - BOOLEAN_OVERLAP
+    center = axis_point(angle, (start + seat + 2.4)/2, tangent, (bottom + top)/2)
+    guide = add_beveled_box("Spring_Guide",
+        (seat + 2.4 - start, 2*half + 4, top - bottom),
+        tuple(center), rotation_z=math.radians(angle), bevel=0)
+    # Self-supporting lips trap the coil and shoe. The open slot accepts
+    # a pin to retract the shoe during carrier installation and removal.
+    profile = [(tangent + t, h) for t, h in (
+        (-half, z-half), (half, z-half), (half, z+half-1.8),
+        (half-1.8, z+half), (half-1.8, top+1), (1.8-half, top+1),
+        (1.8-half, z+half), (-half, z+half-1.8))]
+    channel = axis_profile_prism("Spring_Channel", angle + 90, profile, -seat, 1-start)
+    boolean_difference(guide, [channel], "Spring_Channel", solver="MANIFOLD")
+    boolean_union(base, guide, "Case_Spring_Guide", solver="MANIFOLD")
+
+
+def create_spring_plunger(camera, travel):
+    angle, origin, tangent = spring_station(camera)
+    z = CAMERA_CARRIER_SPRING_CENTER_Z
+    radius = CAMERA_CARRIER_SPRING_PLUNGER_WIDTH/2
+    nose = origin + travel
+    tail = nose + CAMERA_CARRIER_SPRING_PLUNGER_TAIL
+    profile = [(tangent + t, z + h) for t, h in (
+        (-radius, -radius), (radius, -radius), (radius, radius-1.8),
+        (radius-1.8, radius), (1.8-radius, radius), (-radius, radius-1.8))]
+    shoe = axis_profile_prism("Spring_Plunger", angle + 90, profile, -tail, radius+1-nose)
+    # Clip just the nose. A cylindrical contact allows the camera to yaw
+    # without imposing a changing end angle on the spring.
+    loop = [(tail+1, tangent-radius-1), (tail+1, tangent+radius+1),
+            (nose, tangent+radius+1)]
+    for i in range(73):
+        a = math.radians(90 + 180*i/72)
+        loop.append((nose + radius*math.cos(a), tangent + radius*math.sin(a)))
+    loop.append((nose, tangent-radius-1))
+    clip = polygon_prism_z("Plunger_Nose",
+        [axis_point(angle, r, t, 0).xy for r, t in loop], z-radius-1, z+radius+1)
+    apply_boolean(shoe, clip, "INTERSECT", "Round_Plunger", solver="MANIFOLD")
+    hole = axis_point(angle, tail-4, tangent, z)
+    pin = add_cylinder_z("Retract_Pin", 1.2, z-radius-1, z+radius+1, hole.x, hole.y)
+    boolean_difference(shoe, [pin], "Retract_Pin", solver="MANIFOLD")
+    triangulate_mesh(shoe)
+    return shoe
+
+
 def create_rotating_camera_carrier(camera, mechanism, footprint):
     """Create the moving tray, camera guides, sector gear, and pivot bore."""
     body_radial, body_tangent, body_vertical = mission1.canonical_body_bounds(
@@ -25162,7 +25336,7 @@ def create_rotating_camera_carrier(camera, mechanism, footprint):
             camera["angle"],
             lens_face_radius + body_radial_center,
             camera["eye_tangent"] + pad_tangent,
-            (tray_z1 + support_top) / 2.0,
+            (tray_z1 - BOOLEAN_OVERLAP + support_top) / 2.0,
         )
         pad = add_beveled_box(
             f"Adjustable_Carrier_Support_Pad_{index}",
@@ -25722,6 +25896,11 @@ def create_rotating_camera_carrier(camera, mechanism, footprint):
             f"structural_rim_radial_width={direct_rim_radial_width:.2f} "
             "support_free=underside_open"
         )
+    add_spring_contact_face(carrier, camera)
+    recess = add_cylinder_z("Retainer_Washer_Recess",
+        CAMERA_CARRIER_RETAINER_RECESS_DIAMETER / 2, carrier_retainer_floor(),
+        support_top + BOOLEAN_OVERLAP, pivot.x, pivot.y)
+    boolean_difference(carrier, [recess], "Retainer_Washer_Seat", solver="MANIFOLD")
     trim_carrier_to_fixed_shell(carrier, camera, footprint)
     debug_stage("protected_full_pivot_hub")
     if CAMERA_CARRIER_REMOVE_SMALL_FRAGMENTS:
@@ -25831,7 +26010,7 @@ def create_rotating_camera_carrier(camera, mechanism, footprint):
         f"{CAMERA_CARRIER_THRUST_WASHER_THICKNESS:.2f} "
         f"running_clearance={CAMERA_CARRIER_THRUST_RUNNING_CLEARANCE:.2f} "
         f"pivot_engagement="
-        f"{CAMERA_CARRIER_PIVOT_PIN_HEIGHT - CAMERA_CARRIER_BOTTOM_CLEARANCE:.2f}"
+        f"{CAMERA_CARRIER_TRAY_THICKNESS - CAMERA_CARRIER_RETAINER_RECESS_DEPTH:.2f}"
     )
     print(
         "CAMERA_WORM_DRIVE_PROTOTYPE_WARNING "
@@ -28493,6 +28672,15 @@ def restore_final_adjustable_pivot_thrust_stack(base, mechanism):
         "Adjustable_Carrier_Final_Pivot_Pin_Restore",
         solver="MANIFOLD",
     )
+    top = BOTTOM_THICKNESS + CAMERA_CARRIER_PIVOT_PIN_HEIGHT
+    receiver = case_body_fastener_profile(4.0, CAMERA_CARRIER_RETAINER_INSERT_DEPTH, 4.8, 0.4)
+    hole = add_cylinder_z("Retainer_Pilot", receiver["hole_diameter"]/2,
+                          top - receiver["hole_depth"], top + BOOLEAN_OVERLAP, pivot.x, pivot.y)
+    boolean_difference(base, [hole], "Retainer_Pilot", solver="MANIFOLD")
+    if not case_body_uses_tpu():
+        entry = add_tapered_cylinder_z("Retainer_Entry", 2.0, 2.5,
+                                       top - 0.4, top + 0.1, pivot.x, pivot.y)
+        boolean_difference(base, [entry], "Retainer_Entry", solver="MANIFOLD")
     print(
         "FINAL_ADJUSTABLE_PIVOT_THRUST_STACK "
         f"pad={CAMERA_CARRIER_THRUST_PAD_DIAMETER:.2f}ODx"
@@ -29264,6 +29452,7 @@ def create_adjustable_camera_hold_down(camera, post_positions):
         body_top
         + CAMERA_BRACKET_BODY_CONTACT_CLEARANCE_Z
         + CAMERA_HOLD_DOWN_PAD_MATERIAL_THICKNESS
+        - CAMERA_HOLD_DOWN_EXTRA_PRELOAD
     )
     pad = add_cylinder_z(
         "Adjustable_Hold_Down_Pivot_Pad",
@@ -29407,11 +29596,11 @@ def create_adjustable_camera_hold_down(camera, post_positions):
     bridge["clamp_travel_z"] = camera_bracket_clamp_travel(camera)
     print(
         "ADJUSTABLE_HOLD_DOWN_INTERFACE "
-        f"disk=PTFE/UHMW/acetal "
+        f"disk=PTFE_faced_foam "
         f"diameter={bridge['low_friction_disk_diameter_mm']:.2f} "
         f"thickness={CAMERA_HOLD_DOWN_PAD_MATERIAL_THICKNESS:.2f} "
         f"rearward_offset={CAMERA_HOLD_DOWN_PAD_REARWARD_OFFSET:.2f} "
-        f"designed_compression={CAMERA_BRACKET_CLAMP_PRELOAD_Z:.2f}"
+        f"nominal_takeup={CAMERA_BRACKET_CLAMP_PRELOAD_Z + CAMERA_HOLD_DOWN_EXTRA_PRELOAD:.2f}"
     )
     return bridge
 
@@ -29857,14 +30046,21 @@ def create_camera_bracket(camera, post_positions):
 
     # One compact outer rail (or two when configured) bypasses the top/shutter
     # button and puts clamp load onto the broad solid camera top.  Its nominal gap is consumed
-    # when the bracket screws are tightened, followed by the configured flex
-    # preload before the bracket bears on its post tops.
+    # when the bracket screws are tightened, followed by compression of
+    # the bonded pads before the bracket bears on its post tops.
     body_top = camera_eye_center_z() + body_vertical[1]
-    rail_bottom = body_top + CAMERA_BRACKET_BODY_CONTACT_CLEARANCE_Z
+    rail_bottom = (body_top + CAMERA_BRACKET_BODY_CONTACT_CLEARANCE_Z
+                   + CAMERA_BRACKET_FIXED_PAD_THICKNESS)
+    if len(rail_tangents) == 1:
+        opposite = 2 * body_tangent_center - rail_tangents[0]
+        rail_tangents = (*rail_tangents, opposite)
+    bracket["fixed_rail_tangents"] = rail_tangents
+    bracket["fixed_rail_bottom_z"] = rail_bottom
     rail_radial_max = body_back + CAMERA_BRACKET_OVER_CAMERA_DEPTH
     rail_radial_min = (
         rail_radial_max - CAMERA_BRACKET_CONTACT_RAIL_RADIAL_LENGTH
     )
+    bracket["fixed_rail_center_r"] = (rail_radial_min + rail_radial_max) / 2
     for rail_index, rail_tangent in enumerate(rail_tangents, start=1):
         rail_center = axis_point(
             camera["angle"],
@@ -29881,7 +30077,7 @@ def create_camera_bracket(camera, post_positions):
             ),
             tuple(rail_center),
             rotation_z=angle,
-            bevel=0.6,
+            bevel=0.2,
         )
         bracket_union(
             bracket,
@@ -30171,7 +30367,7 @@ def create_camera_bracket(camera, post_positions):
     )
     if button_vertical[1] > body_vertical[1] + 1e-6:
         relief_margin = CAMERA_BRACKET_BUTTON_RELIEF_MARGIN
-        relief_z0 = rail_bottom - BOOLEAN_OVERLAP
+        relief_z0 = rail_bottom - CAMERA_BRACKET_FIXED_PAD_THICKNESS - BOOLEAN_OVERLAP
         relief_z1 = top + BOOLEAN_OVERLAP
         relief_center = axis_point(
             camera["angle"],
@@ -30195,6 +30391,12 @@ def create_camera_bracket(camera, post_positions):
             [relief],
             f"Camera_Bracket_{camera['index']}_Top_Button_Relief_Cut",
         )
+
+    if CAMERA_USB_ACCESS_ENABLED:
+        # Open both the outboard and front edges so a pre-plugged lead
+        # can stay in place as the bracket slides straight down.
+        cutter = fixed_usb_notch(camera)
+        boolean_difference(bracket, [cutter], "Fixed_USB_Riser", solver="MANIFOLD")
 
     clearance_cutters = []
     thumbscrew_head_clearance_cutters = []
@@ -30604,6 +30806,8 @@ def create_camera_brackets(cameras, bracket_position_pairs):
                 f"{CAMERA_BRACKET_BODY_CONTACT_CLEARANCE_Z:.2f} "
                 f"tightening_travel={travel:.2f} preload="
                 f"{CAMERA_BRACKET_CLAMP_PRELOAD_Z:.2f} "
+                f"adjustable_extra="
+                f"{(CAMERA_HOLD_DOWN_EXTRA_PRELOAD if camera_is_adjustable(camera) else 0.0):.2f} "
                 f"fixed_extra="
                 f"{(0.0 if camera_is_adjustable(camera) else CAMERA_BRACKET_FIXED_EXTRA_POST_LOWERING_Z):.2f} "
                 f"final_plate_underside={plate_underside - travel:.2f}"
@@ -37247,10 +37451,11 @@ def validate_final_adjustable_base_feature_integrity(base, mechanism):
             (BOTTOM_THICKNESS + pivot_top) / 2.0,
             pivot_top - 0.30,
         ):
-            pivot_points.append((pivot.x, pivot.y, z))
+            if is_solid((pivot.x, pivot.y, z)):
+                raise RuntimeError("Blocked pivot screw pilot")
             for index in range(8):
                 angle = 2.0 * math.pi * index / 8.0
-                radius = CAMERA_CARRIER_PIVOT_PIN_DIAMETER * 0.25
+                radius = CAMERA_CARRIER_PIVOT_PIN_DIAMETER * 0.375
                 pivot_points.append(
                     (
                         pivot.x + radius * math.cos(angle),
@@ -37258,7 +37463,8 @@ def validate_final_adjustable_base_feature_integrity(base, mechanism):
                         z,
                     )
                 )
-        require_solid("pivot pin", pivot_points)
+        require_solid("pivot pin annulus", pivot_points)
+        require_solid("blind pivot floor", [(pivot.x, pivot.y, 1.8)])
 
         if CAMERA_WORM_BEARING_MOUNT_STYLE == "split_caps":
             mount = worm_split_mount_geometry(mechanism)
@@ -37690,6 +37896,176 @@ def validate_idler_drivetrain_stack(
     )
 
 
+def validate_camera_support_seats(camera, support):
+    """Check the lower datums that set the actual pad take-up."""
+    if not CAMERA_CRADLES_ENABLED and not camera_is_adjustable(camera):
+        return
+    radial, _, vertical = mission1.canonical_body_bounds(CAMERA_UPSIDE_DOWN)
+    record = object_bvh_record(support)
+    try:
+        for t in camera_support_pad_tangent_centers():
+            for dr in (-5, 0, 5):
+                p = camera_local_point_world(camera, (sum(radial)/2 + dr, t, vertical[0]))
+                hit = record[0].ray_cast(record[1] @ (p + Vector((0, 0, 0.5))),
+                                         Vector((0, 0, -1)), 1.0)[3]
+                if hit is None or abs(hit - 0.5) > 0.01:
+                    raise RuntimeError(f"Camera {camera['index']} support off datum at {p}: {hit}")
+    finally:
+        record[2].free()
+
+
+def check_retention_clearance(probe, obstacles):
+    for obj in obstacles:
+        if obj is None:
+            continue
+        volume = intersection_metrics(probe, obj, "Retention_Clearance")[2]
+        if volume > 0.001:
+            raise RuntimeError(f"{probe.name} hits {obj.name} by {volume:.5f} mm^3")
+
+
+def fixed_usb_path_objects(camera):
+    angle = camera["angle"]
+    side = camera_usb_side_sign()
+    port = fixed_usb_center(camera)
+    rise = port + axis_point(angle, 0, side*CAMERA_USB_RISER_OFFSET, 0)
+    tee = add_beveled_box("Fixed_USB_Tee", (CAMERA_USB_TEE_WIDTH, CAMERA_USB_TEE_DEPTH, 12),
+        tuple(port + axis_point(angle, 0, side*CAMERA_USB_TEE_DEPTH/2, 0)),
+        rotation_z=math.radians(angle), bevel=0)
+    riser = add_cylinder_z("Fixed_USB_Vertical_Passage", CAMERA_USB_RISER_DIAMETER/2,
+                            port.z, BASE_HEIGHT - 0.5, rise.x, rise.y)
+    # A 6 mm lead can turn diagonally out of the open notch toward the
+    # existing rear entries. The free loop beyond the bracket is user routed.
+    path = [(0, 0, port.z)]
+    for i in range(19):
+        a = math.radians(5*i)
+        path.append((12*(1-math.cos(a)), 0, 51 + 12*math.sin(a)))
+    path.append((15, 0, 63))
+    bend = add_xz_polyline_tube("Fixed_USB_Initial_Bend", path, REAR_CABLE_DIAMETER/2)
+    bend.rotation_euler.z = math.radians(angle + 180 - side*50)
+    bend.location = Vector((rise.x, rise.y, 0))
+    return tee, riser, bend
+
+
+def validate_fixed_usb_riser(camera, base, lid, bracket):
+    if not CAMERA_USB_ACCESS_ENABLED or not VALIDATE_CAMERA_USB_ACCESS:
+        return
+    tee, riser, bend = fixed_usb_path_objects(camera)
+    tightened = duplicate_object(bracket, "Installed_Fixed_Bracket")
+    tightened.location.z -= bracket["clamp_travel_z"]
+    bpy.context.view_layer.update()
+    try:
+        for probe in (tee, riser, bend):
+            check_retention_clearance(probe, (base, lid, bracket, tightened))
+    finally:
+        for part in (tee, riser, bend, tightened):
+            bpy.data.objects.remove(part, do_unlink=True)
+    print(f"FIXED_USB_RISER PASS tee_depth={CAMERA_USB_TEE_DEPTH:.2f} "
+          f"rise_diameter={CAMERA_USB_RISER_DIAMETER:.2f} initial_bend_radius=12")
+
+
+def validate_fixed_contact_pads(bracket, tightened, mockup, travel):
+    # Prove both individual pad footprints sit on the printed rails and
+    # contact the real body. A rear lip touching a corner cannot count.
+    check_retention_clearance(tightened, (mockup,))
+    z = bracket["fixed_rail_bottom_z"] - travel
+    radial = bracket["fixed_rail_center_r"]
+    contacts = []
+    for tangent in bracket["fixed_rail_tangents"]:
+        center = axis_point(bracket["camera_angle_deg"], radial, tangent, z)
+        pad = add_beveled_box("Fixed_Foam_Pad", (7, 4, CAMERA_BRACKET_FIXED_PAD_THICKNESS),
+            (center.x, center.y, z - CAMERA_BRACKET_FIXED_PAD_THICKNESS/2),
+            rotation_z=math.radians(bracket["camera_angle_deg"]), bevel=0)
+        try:
+            volume = intersection_metrics(pad, mockup, "Fixed_Rail_Preload", force_exact=True)[2]
+            pad.location.z += 0.2
+            bpy.context.view_layer.update()
+            backing = intersection_metrics(pad, tightened, "Fixed_Rail_Backing", force_exact=True)[2]
+            if backing < 0.98 * 28 * 0.2 or not 0.20 <= volume / 28 <= 0.30:
+                raise RuntimeError(f"Unsupported fixed pad or incorrect take-up at {tangent:.2f} "
+                                   f"backing={backing:.3f} contact={volume:.3f}")
+            contacts.append(volume)
+        finally:
+            bpy.data.objects.remove(pad, do_unlink=True)
+    if len(contacts) != 2:
+        raise RuntimeError("Both fixed camera contact pads are required")
+    print("FIXED_PAD_CONTACT PASS takeup_mm=" + ",".join(f"{v/28:.3f}" for v in contacts))
+    return sum(contacts)
+
+
+def validate_retainer_and_spring(camera, carrier, base, mockup, stationary, plunger):
+    pivot = adjustable_camera_pivot(camera)
+    angle, origin, tangent = spring_station(camera)
+    axis = axis_point(angle, 1, 0, 0)
+    z = CAMERA_CARRIER_SPRING_CENTER_Z
+    top = BOTTOM_THICKNESS + CAMERA_CARRIER_PIVOT_PIN_HEIGHT
+    head = top + CAMERA_CARRIER_RETAINER_WASHER_THICKNESS
+    washer = add_annular_cylinder_z("Pivot_Fender_Washer", CAMERA_CARRIER_RETAINER_WASHER_OD/2,
+        1.6, top, head, pivot.x, pivot.y)
+    screw = add_cylinder_z("Pivot_M3_Head", 3.5, head,
+        head + CAMERA_CARRIER_RETAINER_HEAD_HEIGHT, pivot.x, pivot.y)
+    driver = add_cylinder_z("Pivot_Service_Access", CAMERA_CARRIER_RETAINER_WASHER_OD/2,
+        top + 0.01, BASE_HEIGHT + 1, pivot.x, pivot.y)
+    seat = origin + CAMERA_CARRIER_SPRING_PLUNGER_TAIL + CAMERA_CARRIER_SPRING_MID_LENGTH
+    preview, length, _ = spring_pose(camera, ADJUSTABLE_CAMERA_PREVIEW_YAW_DEG)
+    spring = cylinder_prism_axis("Compression_Spring_Envelope", angle, seat-length, seat,
+        CAMERA_CARRIER_SPRING_OUTER_DIAMETER/2, tangent, z)
+    for part in (washer, screw, spring):
+        part["reference_only"] = True
+        assign_material(part, "Retention_Steel", (0.34, 0.38, 0.42, 1))
+        part.hide_render = not SHOW_CAMERA_CARTRIDGE_AFTER_BUILD
+        part.hide_set(not SHOW_CAMERA_CARTRIDGE_AFTER_BUILD)
+    check_retention_clearance(driver, (base, carrier, *stationary))
+    bpy.data.objects.remove(driver, do_unlink=True)
+    check_retention_clearance(washer, (base, carrier, mockup))
+    check_retention_clearance(screw, (carrier, mockup))
+    floor = camera_eye_center_z() + mission1.canonical_body_bounds(CAMERA_UPSIDE_DOWN)[2][0]
+    gap = floor - CAMERA_CARRIER_THRUST_RUNNING_CLEARANCE - head - CAMERA_CARRIER_RETAINER_HEAD_HEIGHT
+    if gap < 0.2:
+        raise RuntimeError("Retainer screw too high under seated camera")
+    # The complete spring sweep is the longest cylinder. Its rear seat
+    # never moves. The service pose retracts the shoe past the zero pose.
+    samples = [(yaw, *spring_pose(camera, yaw)) for yaw in adjustable_physical_yaw_samples(camera)]
+    lengths = [length for _, _, length, _ in samples]
+    arms = [arm for _, _, _, arm in samples]
+    if (min(lengths) < CAMERA_CARRIER_SPRING_MAX_SOLID_LENGTH + 2
+            or CAMERA_CARRIER_SPRING_MID_LENGTH - spring_pose(camera, 0)[0] - 3
+            < CAMERA_CARRIER_SPRING_MAX_SOLID_LENGTH + 2
+            or max(lengths) > CAMERA_CARRIER_SPRING_FREE_LENGTH - 2
+            or min(arms) < 10 or seat - max(lengths) - (origin + CAMERA_CARRIER_SPRING_GUIDE_START) < 8):
+        raise RuntimeError(f"Spring bind, loss of preload or inadequate guide engagement {samples}")
+    envelope = cylinder_prism_axis("Spring_Sweep", angle, seat-max(lengths), seat-0.01,
+        CAMERA_CARRIER_SPRING_OUTER_DIAMETER/2 + 0.15, tangent, z)
+    check_retention_clearance(envelope, (base, *stationary))
+    # Spring and plunger feed through the open end before the carrier.
+    # Check the full length up to the mouth, including the lead-in.
+    entrance = origin + CAMERA_CARRIER_SPRING_GUIDE_START
+    loading = cylinder_prism_axis("Spring_Loading", angle,
+        entrance - CAMERA_CARRIER_SPRING_FREE_LENGTH, seat-0.01,
+        CAMERA_CARRIER_SPRING_OUTER_DIAMETER/2, tangent, z)
+    check_retention_clearance(loading, (base, *stationary))
+    bpy.data.objects.remove(loading, do_unlink=True)
+    bpy.data.objects.remove(envelope, do_unlink=True)
+    for yaw, travel, length, arm in samples:
+        posed = posed_carrier_copy(carrier, camera, yaw, "Spring_Contact_Face")
+        shoe = duplicate_object(plunger, "Sliding_Shoe")
+        shoe.location += axis * (travel - preview)
+        bpy.context.view_layer.update()
+        try:
+            check_retention_clearance(shoe, (base, posed, *stationary))
+            # Moving a further 0.10 mm must touch the actual printed cheek.
+            shoe.location -= axis * 0.10
+            bpy.context.view_layer.update()
+            contact = intersection_metrics(shoe, posed, "Spring_Land_Contact", force_exact=True)[2]
+            if contact < 0.25:
+                raise RuntimeError(f"Spring plunger loses contact at {yaw} degrees ({contact})")
+        finally:
+            for part in (shoe, posed):
+                bpy.data.objects.remove(part, do_unlink=True)
+    print(f"CARTRIDGE_RETENTION PASS seated_head_gap={gap:.2f} spring_length={min(lengths):.2f}..{max(lengths):.2f} "
+          f"moment_arm={min(arms):.2f}..{max(arms):.2f} samples={len(samples)} "
+          f"washer_gap={top-carrier_retainer_floor():.2f}")
+
+
 def validate_adjustable_hold_down_sweep(camera, bracket, camera_mockup):
     """Prove body preload and lens clearance over the complete yaw sweep."""
     if not VALIDATE_TIGHTENED_BRACKET_CLEARANCES:
@@ -37741,6 +38117,10 @@ def validate_adjustable_hold_down_sweep(camera, bracket, camera_mockup):
                     yaw_delta,
                 )
             try:
+                # The load takes up the gap below the tray first.
+                posed_camera.location.z -= CAMERA_CARRIER_THRUST_RUNNING_CLEARANCE
+                bpy.context.view_layer.update()
+                check_retention_clearance(tightened, (posed_camera,))
                 printed_overlap = intersection_metrics(
                     tightened,
                     posed_lens,
@@ -37782,7 +38162,13 @@ def validate_adjustable_hold_down_sweep(camera, bracket, camera_mockup):
                         "Adjustable hold-down enters the lens clearance "
                         f"envelope at yaw {yaw_delta:+.1f}"
                     )
-                if body_contact < CAMERA_BRACKET_MIN_PRELOAD_CONTACT_VOLUME:
+                takeup = (disk_thickness - (disk_top - camera_eye_center_z()
+                          - mission1.canonical_body_bounds(CAMERA_UPSIDE_DOWN)[2][1])
+                          - CAMERA_CARRIER_THRUST_RUNNING_CLEARANCE)
+                disk_area = math.pi * (bracket["low_friction_disk_diameter_mm"]/2)**2
+                if not 0.15 <= takeup <= 0.30 or body_contact < max(
+                    CAMERA_BRACKET_MIN_PRELOAD_CONTACT_VOLUME, disk_area * takeup * 0.95
+                ):
                     raise RuntimeError(
                         "Adjustable hold-down loses required body preload at "
                         f"yaw {yaw_delta:+.1f}: {body_contact:.9f} mm^3"
@@ -37800,7 +38186,7 @@ def validate_adjustable_hold_down_sweep(camera, bracket, camera_mockup):
         f"lens_clearance={CAMERA_HOLD_DOWN_LENS_CLEARANCE:.2f} "
         f"max_printed_lens_overlap={maximum_printed_lens_overlap:.9f} "
         f"max_disk_lens_overlap={maximum_disk_lens_overlap:.9f} "
-        f"min_body_contact={minimum_body_contact:.9f}"
+        f"min_body_contact={minimum_body_contact:.9f} seated_takeup={takeup:.3f}"
     )
 
 
@@ -38160,6 +38546,16 @@ def validate_adjustable_camera_range(
                 sector_drive_overlap,
                 pose_sector_drive_overlap,
             )
+        # With the upper pad loaded, the tray settles onto its lower
+        # thrust washer. Check that pose too, with the same gear phase.
+        seated = duplicate_object(posed_carrier, "Seated_Tray")
+        seated.location.z -= CAMERA_CARRIER_THRUST_RUNNING_CLEARANCE
+        bpy.context.view_layer.update()
+        try:
+            check_retention_clearance(seated, (base, posed_worm, posed_idler_wheel,
+                                               posed_idler_pinion, idler_shaft))
+        finally:
+            bpy.data.objects.remove(seated, do_unlink=True)
         posed_camera = None
         if moving_mockup is not None:
             posed_camera = duplicate_object(
@@ -39867,6 +40263,7 @@ def validate_assembly_clearances(base, lid, camera_brackets, camera_mockups):
             )[2][1]
             final_printed_pad_gap = (
                 bracket["contact_pad_bottom_z"] - travel - body_top
+                + CAMERA_CARRIER_THRUST_RUNNING_CLEARANCE
             )
             disk_compression = max(
                 disk_thickness - final_printed_pad_gap,
@@ -39880,11 +40277,7 @@ def validate_assembly_clearances(base, lid, camera_brackets, camera_mockups):
                 f"compression={disk_compression:.3f}"
             )
         else:
-            _, _, contact_volume = intersection_metrics(
-                tightened,
-                own_camera,
-                f"tightened_bracket_{index + 1}_preload",
-            )
+            contact_volume = validate_fixed_contact_pads(bracket, tightened, own_camera, travel)
         print(
             f"TIGHTENED_PRELOAD bracket_{index + 1}: "
             f"contact_volume={contact_volume:.9f}"
@@ -40579,6 +40972,7 @@ def build_hockeymon_small_camera_case():
     )
     camera_carrier = None
     camera_carrier_print_body = None
+    spring_plunger = None
     camera_carrier_front_stop = None
     camera_worm = None
     camera_worm_shaft = None
@@ -40784,6 +41178,11 @@ def build_hockeymon_small_camera_case():
             footprint,
         )
         restore_final_adjustable_pivot_thrust_stack(base, mechanism)
+        add_spring_guide(base, moving_camera)
+        spring_plunger = create_spring_plunger(
+            moving_camera, spring_pose(moving_camera, ADJUSTABLE_CAMERA_PREVIEW_YAW_DEG)[0])
+        validate_object(spring_plunger)
+        assign_material(spring_plunger, "Plunger_Red", CAMERA_CARRIER_COLOR)
         validate_final_adjustable_base_feature_integrity(base, mechanism)
     fan_gaskets = create_fan_vibration_gaskets(footprint)
     acoustic_cassette = create_fan_acoustic_cassette(
@@ -41207,14 +41606,37 @@ def build_hockeymon_small_camera_case():
         camera_idler_shaft,
         camera_idler_cap,
     )
+    for camera, bracket in zip(cameras, camera_brackets):
+        if not camera_is_adjustable(camera):
+            validate_fixed_usb_riser(camera, base, lid, bracket)
+    for camera in cameras:
+        validate_camera_support_seats(camera, camera_carrier if camera_is_adjustable(camera) else base)
+    if spring_plunger is not None:
+        validate_retainer_and_spring(moving_camera, camera_carrier, base, moving_camera_mockup,
+            (camera_worm, *worm_bearing_caps, *idler_stationary_hardware), spring_plunger)
     validate_assembly_clearances(base, lid, camera_brackets, camera_mockups)
+    service_parts = []
+    if spring_plunger is not None:
+        # Hold the shoe 3 mm back from its zero-yaw contact with a 2 mm pin.
+        travel = spring_pose(moving_camera, 0)[0] + 3
+        angle, origin, tangent = spring_station(moving_camera)
+        shoe = create_spring_plunger(moving_camera, travel)
+        pin_xy = axis_point(angle, origin + travel + CAMERA_CARRIER_SPRING_PLUNGER_TAIL - 4,
+                            tangent, 0)
+        pin = add_cylinder_z("Shoe_Service_Pin", 1, CAMERA_CARRIER_SPRING_CENTER_Z,
+                             BASE_HEIGHT + 10, pin_xy.x, pin_xy.y)
+        check_retention_clearance(shoe, (base,))
+        check_retention_clearance(pin, (base, shoe))
+        service_parts.extend((shoe, pin))
     validate_adjustable_carrier_installation_path(
         base,
         camera_carrier_print_body,
         cameras,
         mechanism,
-        (camera_worm, *worm_bearing_caps),
+        (camera_worm, *worm_bearing_caps, *service_parts),
     )
+    for part in service_parts:
+        bpy.data.objects.remove(part, do_unlink=True)
     validate_camera_installation_paths(
         base,
         camera_mockups,
@@ -41311,6 +41733,8 @@ def build_hockeymon_small_camera_case():
                     directory / CAMERA_CARRIER_STL_NAME,
                     camera_carrier_print_body,
                 )
+            if spring_plunger is not None:
+                export_single_stl(directory / CAMERA_PLUNGER_STL_NAME, spring_plunger)
             if camera_carrier_front_stop is not None:
                 export_single_stl(
                     directory / CAMERA_CARRIER_FRONT_STOP_STL_NAME,
@@ -41454,6 +41878,7 @@ def build_hockeymon_small_camera_case():
                     ),
                     *camera_brackets,
                     *camera_carrier_print_parts,
+                    *([spring_plunger] if spring_plunger is not None else []),
                     *(
                         [camera_worm_input_knob]
                         if camera_worm_input_knob is not None
@@ -41542,6 +41967,9 @@ def build_hockeymon_small_camera_case():
         camera_carrier_front_stop=camera_carrier_front_stop,
         lid_fan_pod=lid_fan_pod,
     )
+    if spring_plunger is not None:
+        spring_plunger.hide_set(not SHOW_CAMERA_CARTRIDGE_AFTER_BUILD)
+        spring_plunger.hide_render = not SHOW_CAMERA_CARTRIDGE_AFTER_BUILD
     if lid_logo_inlay is not None:
         lid_logo_inlay.hide_set(lid.hide_get())
         lid_logo_inlay.hide_render = lid.hide_render

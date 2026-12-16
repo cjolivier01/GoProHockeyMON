@@ -1211,7 +1211,18 @@ def _catalog_scene_lid_fasteners(ax, entry):
 
 def _catalog_scene_carrier(ax, entry):
     name = entry.name
-    if any(token in name for token in ("PIVOT", "THRUST", "WASHER")):
+    if "_SPRING_" in name:
+        ax.add_patch(Rectangle((55, 15), 130, 20, facecolor="#e1e5e8", edgecolor=BLUE))
+        ax.add_patch(Rectangle((55, 19), 125, 12, facecolor=WHITE, edgecolor=BLUE))
+        ax.add_patch(FancyBboxPatch((26, 20), 53, 10, boxstyle="round,pad=0,rounding_size=4",
+                                    facecolor="#f3c7aa", edgecolor=ORANGE))
+        ax.add_patch(Circle((70, 25), 2, edgecolor=INK, facecolor=WHITE))
+        ax.plot([79+101*i/32 for i in range(33)],
+                [25+4.5*math.sin(i*math.pi/2) for i in range(33)], color=GREEN)
+        return _catalog_scene("RIGHT REAR SPRING GUIDE / SLIDING PLUNGER",
+            h=(79, 180, 10, 19), v=(19, 31, 190, 185), diameter=(128, 25, 5),
+            position=((55, 15), (79, 25)), gap=((61, 19), (61, 20)))
+    if any(token in name for token in ("PIVOT", "THRUST", "WASHER", "RETAINER")):
         ax.add_patch(Rectangle((38, 10), 154, 4, facecolor="#cce0ec", edgecolor=BLUE, lw=1.0))
         ax.add_patch(Circle((115, 17), 15, facecolor="#dcebdd", edgecolor=GREEN, lw=1.0))
         ax.add_patch(Rectangle((110, 10), 10, 28, facecolor="#dce8ef", edgecolor=INK, lw=0.9))
@@ -3043,14 +3054,13 @@ def page_retention(pdf):
     leader(ax3,(root_x,20),(40,46),"monolithic root into\nsolid front shell",BLUE,"right")
     setup(ax3,-48,48,-2,50)
 
-    note_box(fig,[0.57,0.18,0.365,0.22],"FIT / STRENGTH CONTROLS",
-             ["Cradle fit: CAMERA_CRADLE_SIDE_CLEARANCE",
-              "Lower stop: CAMERA_FRONT_STOP_LOWER_MIN_RADIAL_THICKNESS / CAMERA_FRONT_STOP_SHELL_ROOT_OUTER_SKIN",
-              "Upper contact: CAMERA_FRONT_STOP_UPPER_CONTACT_WIDTH / CAMERA_FRONT_STOP_UPPER_CONTACT_HEIGHT",
-              "Upper gusset: CAMERA_FRONT_STOP_UPPER_GUSSET_PRINT_ANGLE_DEG",
-              "Upper placement: CAMERA_FRONT_STOP_UPPER_SIDE / CAMERA_FRONT_STOP_UPPER_BODY_TOP_INSET / CAMERA_FRONT_STOP_UPPER_MOUTH_LAND",
-              "Clamp fit: CAMERA_BRACKET_USB_SIDE_LOCATOR_CLEARANCE",
-              "USB case-wall openings are disabled; internal access remains."],ORANGE)
+    note_box(fig,[0.57,0.18,0.365,0.22],"UPPER PADS AND FIXED USB TEE",
+             [f"Bond two 7 x 4 x {C['CAMERA_BRACKET_FIXED_PAD_THICKNESS']:g} mm foam pads to the fixed rails.",
+              f"Use a {C['CAMERA_HOLD_DOWN_PAD_MATERIAL_THICKNESS']:g} mm PTFE-faced foam disk on the rotating camera.",
+              "Both thicknesses include adhesive. Check actual grip and free yaw.",
+              f"Fixed tee envelope {C['CAMERA_USB_TEE_WIDTH']:g} mm wide, {C['CAMERA_USB_TEE_DEPTH']:g} mm out.",
+              f"Vertical passage diameter {C['CAMERA_USB_RISER_DIAMETER']:g} mm at {C['CAMERA_USB_RISER_OFFSET']:g} mm from the side.",
+              "Lead turns outboard and back below the lid to the rear slots."], ORANGE)
     pdf.savefig(fig); plt.close(fig)
 
 
@@ -3395,12 +3405,12 @@ def page_carrier_guard(pdf):
     leader(ax3,(-22,0),(30,-35),"front datum is solved on flat body land\nand checked at every yaw sample",GREEN)
     setup(ax3,-48,55,-52,52)
 
-    note_box(fig,[0.66,0.15,0.275,0.20],"OPEN-MOUTH / CHIMNEY LIMITS",
-             ["The eye mouth is permanently direct-open; no ring toggle exists.",
-              "Camera/cartridge collision validations remain active.",
-              f"chimney wall guard = {mm('CAMERA_CARRIER_TOP_LOADING_CHIMNEY_WALL_GUARD',0.60,2)}",
-              f"sweep-cut clearance = {mm('CAMERA_CARRIER_SWEEP_CUT_CLEARANCE',0.30,2)}",
-              "Top-loading lid closure and visor use the same mouth boundary."],GREEN)
+    note_box(fig,[0.66,0.15,0.275,0.20],"PIVOT AND RIGHT REAR SPRING",
+             [f"M3 x {C['CAMERA_CARRIER_RETAINER_SCREW_LENGTH']:g} screw with {C['CAMERA_CARRIER_RETAINER_HEAD_HEIGHT']:g} mm low head.",
+              f"Washer 3.2 x {C['CAMERA_CARRIER_RETAINER_WASHER_OD']:g} x {C['CAMERA_CARRIER_RETAINER_WASHER_THICKNESS']:g} mm on stationary post.",
+              "Seat screw fully and verify free cartridge travel.",
+              f"Spring wire {C['CAMERA_CARRIER_SPRING_WIRE_DIAMETER']:g} mm, OD {C['CAMERA_CARRIER_SPRING_OUTER_DIAMETER']:g} mm, free length {C['CAMERA_CARRIER_SPRING_FREE_LENGTH']:g} mm.",
+              f"Check solid length <= {C['CAMERA_CARRIER_SPRING_MAX_SOLID_LENGTH']:g} mm before assembly."],GREEN)
     pdf.savefig(fig); plt.close(fig)
 
 
