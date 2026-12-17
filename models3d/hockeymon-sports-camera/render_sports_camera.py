@@ -345,6 +345,7 @@ def render_drive_mesh(parts, drive):
 
         text("PURCHASED WORM / WHEEL / PRINTED SECTOR", -44, 29, 2.3)
         text("Installed positions; housing and shafts hidden to show both meshes", -44, 25.5, 1.4)
+        text("Sector tips +0.30 mm / nominal radial engagement 0.90 mm", -44, 22.5, 1.4)
         for body, u, v, target in (
             ("Single-start worm / 10 x 20 mm", -44, 15,
              (model.WORM_X, model.WORM_Y - 4, model.WORM_Z + 4)),

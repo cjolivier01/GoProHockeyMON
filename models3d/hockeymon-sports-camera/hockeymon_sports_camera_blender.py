@@ -1190,26 +1190,17 @@ CARTRIDGE_BOSS_TOP = 9.8
 SECTOR_SPAN = 7
 SECTOR_TOP = WHEEL_Z + 5.8
 SECTOR_RIM_INNER = MODULE * STAGE_TEETH / 2 - 6.0
-# A module-0.5 involute tooth tapers to 0.28 mm at its tip, thinner than one
-# 0.42 mm extrusion bead, and the backoff below puts exactly that tip in
-# mesh. Use the fattened trapezoidal tooth hockeymon-camera-case drives with
-# this same brass wheel: fixed fractions of the circular pitch at root and
-# tip, less the backlash allowance.
-# A standard 1-module addendum only reaches 0.40 mm into the brass wheel.
-# Narrow the tip so the tooth can stand 0.70 mm proud
-# and still fit the wheel's tooth space, which buys 0.60 mm of engagement
-# and keeps the tip a printable 0.51 mm, 0.76 mm where the brass reaches.
-SECTOR_ADDENDUM = 0.70
+# Retain printable trapezoidal teeth, extending their tips by 0.30 mm for
+# 0.90 mm nominal radial engagement. The root stays recessed to clear the
+# brass addendum. Sweeping the tooth phase through the wheel's lead below
+# lets these longer teeth enter its spaces without thinning their tips
+# below a 0.42 mm extrusion bead.
+SECTOR_ADDENDUM = 1.00
 SECTOR_ROOT_FRACTION = 0.78
 SECTOR_TIP_FRACTION = 0.40
 SECTOR_BACKLASH = 0.12
-# The brass band is cut for a worm, so its teeth lean 2.25 degrees across the
-# face instead of standing parallel to the printed ones. Draw the sector
-# flanks back radially, the way hockeymon-camera-case opens the center
-# distance for its own direct drive, and keep the ratio on tooth counts. In
-# CAD the pair stops binding just under 0.50 mm; the camera case's own 0.60
-# leaves room for a printed tooth that comes out thick. With the taller
-# tooth above it costs 0.18 degrees of total yaw backlash.
+# Keep the original root relief and gear centers. The tooth lead follows
+# the same nominal worm pitch radius used by the purchased-wheel reference.
 SECTOR_MESH_BACKOFF = 0.60
 # The fixed post carries a separate stepped cap. Its broad lip retains the
 # turntable below the PCB; its narrow neck raises a normal M3 washer and
@@ -1477,8 +1468,14 @@ def worm_wheel_reference():
     return wheel
 
 
-def sector_contour():
-    """Trapezoidal flanks centered on a space, to clear the wheel's tooth."""
+def sector_tooth_phase(z):
+    """Match the brass wheel's lead, holding its lower phase below the band."""
+    height = min(SECTOR_TOP, max(WHEEL_Z, z)) - WORM_Z
+    return math.atan2(height, 4.5) / STAGE_TEETH
+
+
+def sector_contour(z=WORM_Z):
+    """Printable flanks centered on a space at each height of the wheel."""
     pitch = MODULE * STAGE_TEETH / 2
     root = pitch - 1.25 * MODULE - SECTOR_MESH_BACKOFF
     tip = pitch + SECTOR_ADDENDUM - SECTOR_MESH_BACKOFF
@@ -1486,7 +1483,7 @@ def sector_contour():
     slack = SECTOR_BACKLASH / pitch
     half_root = (step * SECTOR_ROOT_FRACTION - slack) / 2
     half_tip = (step * SECTOR_TIP_FRACTION - slack) / 2
-    center = math.pi - math.radians(CAMERA_YAWS[1])
+    center = math.pi - math.radians(CAMERA_YAWS[1]) + sector_tooth_phase(z)
     contour = []
     for index in range(-SECTOR_SPAN, SECTOR_SPAN):
         middle = center + (index + 0.5) * step
@@ -1504,7 +1501,7 @@ def sector_contour():
 
 def build_turntable():
     stage = cylinder("Rotary stage", (0, 0), 14, STAGE_Z, FOOT_BOTTOM, sides=72)
-    contour = sector_contour()
+    contour = sector_contour(STAGE_Z)
     fuse(
         stage,
         polygon_prism_z("Sector web", [(0, 0)] + contour, STAGE_Z, FOOT_BOTTOM),
@@ -1515,14 +1512,17 @@ def build_turntable():
     # atan2, which would wrap once the sector reaches past half a turn.
     step = math.tau / STAGE_TEETH
     reach = (SECTOR_SPAN - 0.5) * step + (step * SECTOR_ROOT_FRACTION) / 2
-    center = math.pi - math.radians(CAMERA_YAWS[1])
-    inner = [
-        (SECTOR_RIM_INNER * math.cos(a), SECTOR_RIM_INNER * math.sin(a))
-        for a in (center + reach - 2 * reach * i / 48 for i in range(49))
-    ]
+    rings = []
+    for z in [FOOT_BOTTOM - 0.15, *[WHEEL_Z + 0.5 * i for i in range(12)], SECTOR_TOP]:
+        center = math.pi - math.radians(CAMERA_YAWS[1]) + sector_tooth_phase(z)
+        inner = [
+            (SECTOR_RIM_INNER * math.cos(a), SECTOR_RIM_INNER * math.sin(a))
+            for a in (center + reach - 2 * reach * i / 48 for i in range(49))
+        ]
+        rings.append((sector_contour(z) + inner, z))
     fuse(
         stage,
-        polygon_prism_z("Sector rim", contour + inner, FOOT_BOTTOM, SECTOR_TOP),
+        loft("Sector rim", rings),
     )
     fuse(stage, box("Stop ear", -7.7, 7.7, 8, 18.0, STAGE_Z, FOOT_BOTTOM))
     cut(stage, clamp_slot())
@@ -1829,7 +1829,7 @@ def configure_print_project(project):
         if name in ("yaw retainer", "pinion shaft"):
             for key, value in (("wall_loops", "4"), ("sparse_infill_density", "100%")):
                 ET.SubElement(obj, "metadata", {"key": key, "value": value})
-        if name in ("fixed camera carrier", "adjustable camera carrier"):
+        if name in ("fixed camera carrier", "adjustable camera carrier", "yaw turntable"):
             ET.SubElement(obj, "metadata", {"key": "wall_loops", "value": "4"})
         if name == "pinion shaft":
             for key, value in (("brim_type", "outer_only"), ("brim_width", "6"),

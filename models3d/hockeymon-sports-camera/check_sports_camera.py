@@ -654,10 +654,59 @@ def check_scene_drive_hardware(parts):
     return hardware
 
 
+def check_sector_engagement(parts, hardware):
+    """Measure the longer printed teeth and load both flanks with opened centers."""
+    stage, wheel = parts["yaw_turntable"], hardware["wheel"]
+    # Read the saved meshes, independently of the contour parameters. The
+    # former 27.60 mm tips could not reach deeply enough into the 8 mm wheel.
+    tooth_vertices = [v.co for v in stage.data.vertices if 14.49 < v.co.z < 20.31]
+    tip = max(math.hypot(v.x, v.y) for v in tooth_vertices)
+    wheel_tip = max(math.hypot(v.co.x, v.co.y) for v in wheel.data.vertices)
+    centers = (stage.matrix_world.translation - wheel.matrix_world.translation).xy.length
+    overlap = tip + wheel_tip - centers
+    assert 0.85 < overlap < 1.0, f"Insufficient radial tooth engagement: {overlap:.3f} mm"
+    assert centers - tip - 6.875 > 0.20, "Sector tips bottom in the nominal wheel roots"
+    # Every sampled height must retain at least one extrusion width at the
+    # actual tip edges; extra reach made from a sub-bead spike is not useful.
+    tips = {}
+    for v in tooth_vertices:
+        if abs(math.hypot(v.x, v.y) - tip) < 0.002:
+            tips.setdefault(round(v.z, 3), set()).add(tuple(round(c, 5) for c in v))
+    assert len(tips) >= 12, "Missing swept tooth faces"
+    for z, points in tips.items():
+        assert len(points) >= 28, f"Missing tooth tips at Z={z}"
+        width = min((Vector(a) - Vector(b)).length for a in points for b in points if a != b)
+        assert width > 0.42, f"Unprintable tooth tip at Z={z}: {width:.3f} mm"
+    stage_home, wheel_home = stage.matrix_world.copy(), wheel.matrix_world.copy()
+    try:
+        for yaw_step in range(-48, 49):
+            yaw = yaw_step / 4
+            stage.matrix_world = m.camera_transform(1, yaw)
+            stage_surface = tree(stage, (0, 0, 0.025))
+            for opening in (-0.10, 0.65):
+                # This isolates the sector mesh margin, not the complete
+                # drivetrain's bearing/deflection tolerance stack. A 0.65 mm
+                # opening exceeds the old pair's 0.58 mm free-running limit.
+                for nudge in (0, -3, 3):
+                    wheel.matrix_world = (
+                        Matrix.Translation((-opening, 0, 0)) @ wheel_home
+                        @ Matrix.Rotation(math.radians(-yaw * 110 / 30 + nudge), 4, "Z")
+                    )
+                    contact = bool(stage_surface.overlap(tree(wheel)))
+                    assert contact == bool(nudge), (
+                        f"Sector mesh at yaw {yaw}, center opening {opening}, wheel nudge {nudge}"
+                    )
+    finally:
+        stage.matrix_world, wheel.matrix_world = stage_home, wheel_home
+    print(f"Verified {overlap:.2f} mm sector engagement and printable swept tips; "
+          "97 yaw positions retain both flanks with centers opened 0.65 mm")
+
+
 def check_worm_drive(parts, shell):
     hardware = check_scene_drive_hardware(parts)
     check_drive_exports(hardware)
     check_pinion_fit(parts, hardware)
+    check_sector_engagement(parts, hardware)
     shell_and_cap = {**shell, "idler cap": tree(parts["idler_cap"])}
     for name, obj in hardware.items():
         if name != "shaft_seal":
@@ -696,10 +745,9 @@ def check_worm_drive(parts, shell):
     across = (reach - root) / (tip - root)
     thinnest = 2 * (half_root + (half_tip - half_root) * across) * reach
     assert min(thinnest, 2 * half_tip * tip) > 0.42, "Sub-bead sector flank"
-    # Preserve the existing nominal engagement. The smaller replacement
-    # shaft increases nominal journal play; this centered sweep does not
-    # certify engagement at every combination of printed bearing tolerances.
-    assert tip - reach > 0.55, "Reduced nominal sector engagement"
+    # The measured mesh and offset sweep above enforce the engagement
+    # margin; this nominal sweep additionally checks the complete mechanism.
+    assert tip - reach > 0.85, "Reduced nominal sector engagement"
     # Follow both reference tooth flanks through one complete worm
     # revolution; each subsequent turn advances the wheel by one tooth.
     worm, wheel = hardware["worm"], hardware["wheel"]
@@ -1408,7 +1456,7 @@ def main():
         assert len(project["flush_volumes_matrix"]) == 16
         types = project["filament_type"]
         for obj, name in zip(settings.findall("object"), m.PRINT_PARTS, strict=True):
-            if name.endswith("camera_carrier"):
+            if name.endswith("camera_carrier") or name == "yaw_turntable":
                 assert obj.find("metadata[@key='wall_loops']").get("value") == "4"
             if name in ("yaw_retainer", "pinion_shaft"):
                 assert obj.find("metadata[@key='wall_loops']").get("value") == "4"
