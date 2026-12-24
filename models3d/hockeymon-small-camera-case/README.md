@@ -9,6 +9,30 @@ fan fairing are omitted.
 
 ![Open case with the retained mechanism and two purchased fan references](docs/images/external_power_open.png)
 
+## Front microphone paths
+
+**Upgrading from the standard M3 pivot version?** Reprint the **base (plate 1)**
+and **fixed camera bracket 1 (plate 3)**. Reuse the lid and rotating assembly.
+
+Each camera's mic nearest the lens faces out through the existing lens opening.
+The fixed bracket's 3 mm front tab now sits between that mic and the lens.
+The other mic faces a **7 mm round port** on the fixed side and an
+**11.91 × 7 mm rounded slot** on the rotating side. The slot follows the
+mic's projected position from −7° to +22°. Both paths point along the
+corresponding case opening's axis as the camera turns.
+
+[GoPro's manual, pages 6–7](https://www.bhphotovideo.com/lit_files/1331243.pdf#page=4)
+identifies both front openings as item 9. Scaling the
+[straight-on product photo](https://www.xtreme.eu/data/tmp/0/1/22501_0.jpg?1779199495_1)
+to the 78 × 51 mm body gives estimated centers **15 and 32 mm from the left,
+7 mm down from the top**, looking into the lens. Check these on your camera
+before printing and adjust `CAMERA_MIC_FRONT_*` if needed. The build checks
+rays at the center and around a 1.75 mm radius at each sampled pose.
+
+After assembly, check that the tab clears the mic and the camera stays seated.
+Compare a rink-side recording with the fans on and off. The geometry checks
+establish line of sight; fan noise and recording quality need a physical test.
+
 ## Cartridge retention, spring and camera fit
 
 **Upgrading from the previous spring-loaded case?** Reprint four parts and

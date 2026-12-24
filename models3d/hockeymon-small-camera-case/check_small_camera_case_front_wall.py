@@ -1,4 +1,4 @@
-"""Check the exported front skin and reject a watertight wall with a hole."""
+"""Check the exported front microphone ports and continuous lower skin."""
 import argparse
 from pathlib import Path
 import sys
@@ -49,6 +49,29 @@ def main():
         [(x + offsets[0], y + offsets[1], z) for x, y, z in vertices], faces)
     m["validate_object"](base)
     m["validate_lower_front_wall"](base, footprint)
+
+    # Pin the physical reference independently of the port cutters. Looking
+    # into the lens, the outer mic is farther left than the lens-side mic.
+    outer, inner = m["front_microphones"]()
+    for local, tangent in ((outer, -44.1), (inner, -27.1)):
+        assert tuple(round(x, 3) for x in local) == (-16.6, tangent, 13.5)
+    m["validate_front_mic_paths"](cameras, (base,))
+    # Simulate a blocked port or the old fixed bracket tab. Each mic must
+    # independently fail, including the rotating camera at its far stop.
+    for camera, yaw in zip(cameras, (0.0, 22.0)):
+        for mic, local in enumerate((outer, inner), 1):
+            origin = m["camera_local_point_world"](camera, local, yaw)
+            center = origin + m["axis_point"](camera["angle"], 1.5, 0, 0)
+            plug = m["add_beveled_box"]("Mic_Plug", (0.5,) * 3, tuple(center), bevel=0)
+            try:
+                m["validate_front_mic_paths"](cameras, (base, plug))
+            except RuntimeError as error:
+                assert f"Camera {camera['index']} front mic {mic} blocked by Mic_Plug" in str(error), error
+            else:
+                raise AssertionError("Blocked front microphone was accepted")
+            finally:
+                bpy.data.objects.remove(plug, do_unlink=True)
+    print("FRONT_MIC_REGRESSION PASS exported paths clear; all four obstructions rejected")
 
     # A 1 mm square through-hole still leaves a valid single closed mesh.
     # The skin witness must reject it on either side of the front wall.
