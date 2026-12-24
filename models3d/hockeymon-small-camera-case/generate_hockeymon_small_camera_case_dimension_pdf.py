@@ -1155,6 +1155,26 @@ def _catalog_scene_brackets(ax, entry):
 
 
 def _catalog_scene_cradle(ax, entry):
+    if entry.name.startswith("CAMERA_MIC_FRONT_"):
+        # Front view: use the body edges, not the lens or shutter envelope.
+        left, bottom, height = 79, 11, 30
+        scale = height / cam("BODY_HEIGHT", 51)
+        top = bottom + height
+        _catalog_camera_body(ax, left, bottom, scale * cam("BODY_WIDTH", 78), height)
+        outer = left + scale * C["CAMERA_MIC_FRONT_OUTER_LEFT_INSET"]
+        inner = left + scale * C["CAMERA_MIC_FRONT_INNER_LEFT_INSET"]
+        y = top - scale * C["CAMERA_MIC_FRONT_TOP_INSET"]
+        for x in (outer, inner):
+            ax.add_patch(Circle((x, y), 0.6, color=INK))
+        radius = scale * C[entry.name] if entry.name.endswith("RADIUS") else 0
+        if radius:
+            ax.add_patch(Circle((outer, y), radius, fill=False, edgecolor=PURPLE))
+        return _catalog_scene(
+            "MISSION 1 FRONT / ESTIMATED MICROPHONE CENTERS",
+            h=(left, inner if "INNER" in entry.name else outer, 8, y),
+            v=(y, top, left - 5, outer), radial=(outer, y, 0, radius),
+            preferred="v" if entry.name.endswith("TOP_INSET") else None,
+        )
     ax.add_patch(Rectangle((28, 10), 175, 4, facecolor="#cce0ec", edgecolor=BLUE, lw=1.0))
     ax.add_patch(Rectangle((73, 14), 22, 4, facecolor="#dcebdd", edgecolor=GREEN, lw=0.9))
     ax.add_patch(Rectangle((137, 14), 22, 4, facecolor="#dcebdd", edgecolor=GREEN, lw=0.9))

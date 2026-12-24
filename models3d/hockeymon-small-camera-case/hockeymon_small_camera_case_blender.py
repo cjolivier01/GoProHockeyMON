@@ -1313,15 +1313,16 @@ CAMERA_BRACKET_REAR_LIP_MIN_SEGMENT_WIDTH = 10.0
 # Together with the rear lip it removes the remaining fore/aft rocking without
 # hiding the lens or consuming the fixed shell-rooted lower datum.
 CAMERA_BRACKET_FRONT_LOCATOR_ENABLED = True
-CAMERA_BRACKET_FRONT_LOCATOR_WIDTH = 5.0
+# Keep the tab on the lens side of the inner front microphone.
+CAMERA_BRACKET_FRONT_LOCATOR_WIDTH = 3.0
 CAMERA_BRACKET_FRONT_LOCATOR_THICKNESS = 3.0
 CAMERA_BRACKET_FRONT_LOCATOR_CLEARANCE = 0.10
 CAMERA_BRACKET_FRONT_LOCATOR_HEIGHT = 10.0
 CAMERA_BRACKET_FRONT_LOCATOR_BODY_TOP_INSET = 4.5
-CAMERA_BRACKET_FRONT_LOCATOR_MOUTH_EDGE_LAND = 0.8
+CAMERA_BRACKET_FRONT_LOCATOR_MOUTH_EDGE_LAND = 6.0
 CAMERA_BRACKET_FRONT_LOCATOR_LENS_CLEARANCE = 1.0
 CAMERA_BRACKET_FRONT_LOCATOR_PLATE_EMBED = 3.0
-CAMERA_BRACKET_FRONT_LOCATOR_BEAM_WIDTH = 8.0
+CAMERA_BRACKET_FRONT_LOCATOR_BEAM_WIDTH = 5.0
 CAMERA_BRACKET_FRONT_LOCATOR_EDGE_RADIUS = 0.6
 # Wrap each enabled side locator around the camera's rounded rear corner and
 # into its own rear-face stop.  This produces two continuous L-shaped guides:
@@ -1702,6 +1703,14 @@ AIR_GUIDE_MIN_CHANNEL_GAP = 8.0
 # A single cable-sized pinhole is not a useful cooling duct even though a
 # centerline reachability test could pass through it.
 AIR_GUIDE_MIN_DISJOINT_CORE_PATHS = 8
+
+# Estimated from the straight-on MISSION 1 PRO photo (see README). Measure
+# from the left and top of the upright body while looking into the lens.
+CAMERA_MIC_FRONT_OUTER_LEFT_INSET = 15.0
+CAMERA_MIC_FRONT_INNER_LEFT_INSET = 32.0
+CAMERA_MIC_FRONT_TOP_INSET = 7.0
+CAMERA_MIC_FRONT_PORT_RADIUS = 3.5
+CAMERA_MIC_FRONT_CLEAR_RADIUS = 1.75
 
 # Optional removable fan-side acoustic cassette.  It uses short divided inlet
 # boots, an expanded common plenum, rounded line-of-sight baffles, and broad
@@ -6228,6 +6237,11 @@ def validate_config() -> None:
                 "ring and configured axial float"
             )
     acoustic_positive = {
+        "CAMERA_MIC_FRONT_OUTER_LEFT_INSET": CAMERA_MIC_FRONT_OUTER_LEFT_INSET,
+        "CAMERA_MIC_FRONT_INNER_LEFT_INSET": CAMERA_MIC_FRONT_INNER_LEFT_INSET,
+        "CAMERA_MIC_FRONT_TOP_INSET": CAMERA_MIC_FRONT_TOP_INSET,
+        "CAMERA_MIC_FRONT_PORT_RADIUS": CAMERA_MIC_FRONT_PORT_RADIUS,
+        "CAMERA_MIC_FRONT_CLEAR_RADIUS": CAMERA_MIC_FRONT_CLEAR_RADIUS,
         "CAMERA_MIC_NO_DIRECT_JET_RADIUS": CAMERA_MIC_NO_DIRECT_JET_RADIUS,
         "CAMERA_MIC_DEFLECTOR_STANDOFF": CAMERA_MIC_DEFLECTOR_STANDOFF,
         "FAN_ACOUSTIC_DIVIDED_INLET_DEPTH": FAN_ACOUSTIC_DIVIDED_INLET_DEPTH,
@@ -16148,6 +16162,43 @@ def boolean_difference(
     )
 
 
+def front_microphones():
+    """Return the outer and lens-side apertures in lens-centered coordinates."""
+    for inset in (CAMERA_MIC_FRONT_OUTER_LEFT_INSET, CAMERA_MIC_FRONT_INNER_LEFT_INSET):
+        bounds = mission1.canonical_feature_bounds(
+            (mission1.BODY_WIDTH / 2 - inset, mission1.BODY_DEPTH,
+             mission1.BODY_HEIGHT / 2 - CAMERA_MIC_FRONT_TOP_INSET),
+            (0, 0, 0), upside_down=CAMERA_UPSIDE_DOWN,
+        )
+        yield tuple(low for low, high in bounds)
+
+
+def front_mic_yaws(camera):
+    return adjustable_physical_yaw_samples(camera) if camera_is_adjustable(camera) else (0.0,)
+
+
+def cut_front_mic_port(base, camera):
+    # The inner mic uses the eye. Project the outer mic along the stationary
+    # eye axis so the moving camera needs only a short slot in the shell.
+    outer = next(front_microphones())
+    side = axis_point(camera["angle"], 0, 1, 0)
+    stations = [camera_local_point_world(camera, outer, yaw).dot(side)
+                for yaw in front_mic_yaws(camera)]
+    low, high = min(stations), max(stations)
+    radius = CAMERA_MIC_FRONT_PORT_RADIUS
+    center = (low + high) / 2
+    width = high - low + 2 * radius
+    if abs(center - camera["eye_tangent"]) - width / 2 < EYE_MOUTH_WIDTH / 2 + BODY_WALL_THICKNESS:
+        raise ValueError("Front microphone port leaves insufficient wall beside the eye")
+    port = rounded_rectangle_prism_axis(
+        f"Eye_{camera['index']}_Outer_Mic", camera["angle"],
+        *eye_mouth_cutter_radial_bounds(camera), width, 2 * radius, radius,
+        camera_eye_center_z() + outer[2], center_tangent=center,
+    )
+    boolean_difference(base, [port], f"Eye_{camera['index']}_Outer_Mic_Cut", solver="MANIFOLD")
+    print(f"FRONT_MIC_PORT camera={camera['index']} size=({width:.2f},{2*radius:.2f})mm")
+
+
 def add_camera_openings_and_visors(base, cameras, footprint):
     """Cut the direct eye mouths and add only the optional eyelid visors.
 
@@ -16182,6 +16233,7 @@ def add_camera_openings_and_visors(base, cameras, footprint):
             center_tangent=camera["eye_tangent"],
         )
         boolean_difference(base, [mouth], f"Eye_{index}_Direct_Mouth_Cut")
+        cut_front_mic_port(base, camera)
         print(
             f"EYE_DIRECT_MOUTH {index}: size="
             f"({EYE_MOUTH_WIDTH:.2f},{EYE_MOUTH_HEIGHT:.2f}) "
@@ -19350,6 +19402,38 @@ def segment_intersects_bvh_record(start, end, record, endpoint_margin=0.02):
         max(length - endpoint_margin, 0.0),
     )
     return distance is not None and distance <= length - endpoint_margin
+
+
+def validate_front_mic_paths(cameras, parts):
+    """Probe the center and rim of each clear path through the closed case."""
+    radius = CAMERA_MIC_FRONT_CLEAR_RADIUS
+    offsets = [(0, 0)] + [(radius * math.cos(a), radius * math.sin(a))
+                          for a in (i * math.pi / 4 for i in range(8))]
+    records = [(part.name, object_bvh_record(part)) for part in parts]
+    tested = 0
+    try:
+        for camera in cameras:
+            forward = axis_point(camera["angle"], BODY_DEPTH, 0, 0)
+            for yaw in front_mic_yaws(camera):
+                for mic, (radial, tangent, vertical) in enumerate(front_microphones(), 1):
+                    for dt, dz in offsets:
+                        # In the rotating camera frame the ray turns by -yaw.
+                        # Keep it outside the entire projecting lens housing.
+                        at_face = tangent + dt + radial * math.tan(math.radians(yaw))
+                        if min(abs(tangent + dt), abs(at_face)) <= mission1.LENS_FACE_WIDTH / 2:
+                            raise RuntimeError("Front microphone path crosses the lens housing")
+                        start = camera_local_point_world(
+                            camera, (radial, tangent + dt, vertical + dz), yaw)
+                        for name, record in records:
+                            if segment_intersects_bvh_record(start, start + forward, record):
+                                raise RuntimeError(
+                                    f"Camera {camera['index']} front mic {mic} blocked by "
+                                    f"{name} at yaw {yaw:+.1f} deg, offset=({dt:.2f},{dz:.2f})")
+                        tested += 1
+    finally:
+        for _, (_, _, bm) in records:
+            bm.free()
+    print(f"FRONT_MIC_PATHS PASS rays={tested} clear_radius={radius:.2f}mm")
 
 
 def validate_fan_acoustic_line_of_sight(cassette, cameras):
@@ -41393,6 +41477,7 @@ def build_hockeymon_small_camera_case():
     )
     validate_object(base)
     validate_lower_front_wall(base, footprint)
+    validate_front_mic_paths(cameras, (base, lid, *camera_brackets))
     validate_final_worm_hardware_cavities(base, mechanism)
     validate_worm_input_knob(
         camera_worm_input_knob,
